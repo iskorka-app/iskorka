@@ -60,6 +60,7 @@ describe('SettingsStore', () => {
       snippetsFolder: '/Users/someone/snippets',
       keybindings: { run: 'CmdOrCtrl+Enter', stop: '' },
       elixirPath: '/opt/homebrew/bin',
+      checkForUpdates: false,
     };
     new SettingsStore(newRoot()).save(saved);
     expect(new SettingsStore(root as string).load()).toEqual(saved);

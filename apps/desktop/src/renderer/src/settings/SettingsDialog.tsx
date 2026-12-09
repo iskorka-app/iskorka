@@ -216,6 +216,18 @@ function GeneralSection({ settings, onChange }: SectionProps) {
         <Checkbox label="Show undefined" checked={settings.showUndefined} testId="show-undefined" onChange={(showUndefined) => onChange({ showUndefined })} />
       </fieldset>
       <SnippetsFolder settings={settings} onChange={onChange} />
+      <fieldset>
+        <legend>Updates</legend>
+        <Checkbox
+          label="Check for updates automatically"
+          checked={settings.checkForUpdates}
+          testId="check-for-updates"
+          onChange={(checkForUpdates) => onChange({ checkForUpdates })}
+        />
+        <span className="settings-hint">
+          Asks GitHub for the latest release when the app starts and every 6 hours. Off, the app makes no such request; Check for Updates… in the menu still asks.
+        </span>
+      </fieldset>
     </>
   );
 }

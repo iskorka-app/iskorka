@@ -89,6 +89,7 @@ const VALIDATORS: { [Key in keyof Settings]: (value: unknown) => value is Settin
   keybindings: (value): value is Keybindings => typeof value === 'object' && value !== null && !Array.isArray(value),
   snippetsFolder: (value): value is string | null => isAbsolutePathOrNull(value),
   elixirPath: (value): value is string | null => isAbsolutePathOrNull(value),
+  checkForUpdates: isBoolean,
 };
 
 function assignValidated<Key extends keyof Settings>(settings: Settings, key: Key, value: unknown): void {

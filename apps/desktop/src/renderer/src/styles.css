@@ -207,6 +207,49 @@ body,
   text-decoration: underline;
 }
 
+/* An update, or what Check for Updates… found: a quiet line along the bottom of the window, under the code and the output. */
+.update-notice {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Selectable, for whoever copies it by hand. */
+.update-notice-command {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--code-font, monospace);
+  user-select: text;
+}
+
+.update-notice button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.update-notice button:hover {
+  text-decoration: underline;
+}
+
+/* Later and Dismiss at the far end, where a notice closes. */
+.update-notice-dismiss {
+  margin-left: auto;
+}
+
 /* The page of a Browser draft is drawn over this box by main; the box shows while it is away. */
 .web-view-slot {
   min-height: 0;

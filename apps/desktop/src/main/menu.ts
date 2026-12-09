@@ -20,11 +20,12 @@ function command(id: MenuCommand, shortcutOf: ShortcutOf, label = COMMANDS.find(
 }
 
 // Electron's appMenu role has no Settings item, so the macOS app menu is spelled out.
-function macAppMenu(about: MenuItemConstructorOptions, settings: MenuItemConstructorOptions): MenuItemConstructorOptions {
+function macAppMenu(about: MenuItemConstructorOptions, checkForUpdates: MenuItemConstructorOptions, settings: MenuItemConstructorOptions): MenuItemConstructorOptions {
   return {
     label: app.name,
     submenu: [
       about,
+      checkForUpdates,
       { type: 'separator' },
       settings,
       { type: 'separator' },
@@ -81,8 +82,15 @@ function openRecentMenu({ files, open, clear }: RecentFilesMenu): MenuItemConstr
   };
 }
 
+/** Check for Updates…: off where the app checks nothing (development builds). */
+export interface UpdatesMenu {
+  enabled: boolean;
+  check: () => void;
+}
+
 export interface ApplicationMenuState {
   recent: RecentFilesMenu;
+  updates: UpdatesMenu;
   keybindings: Keybindings;
   /** A shortcut is being recorded in the settings: the menu must not run what the user presses. */
   recording: boolean;
@@ -92,7 +100,8 @@ export interface ApplicationMenuState {
 // Window owned Cmd+W; here they run the draft and close the draft. Settings sit
 // in the app menu on macOS and in File elsewhere, as each platform expects;
 // About, in the app menu on macOS and in Help elsewhere, opens the settings'
-// About section, with the app's version and licenses, instead of Electron's panel.
+// About section, with the app's version and licenses, instead of Electron's panel;
+// Check for Updates… follows it.
 // Installed again whenever the recent files or the keybindings change.
 //
 // The menu runs the commands' shortcuts, even with the focus
@@ -100,16 +109,17 @@ export interface ApplicationMenuState {
 // (renderer/editor/keybindings.ts): a key goes to the page first, so where
 // the editor would take a chord for itself, it runs the command instead and
 // the menu stays silent. Either way a command runs once.
-export function installApplicationMenu({ recent, keybindings, recording }: ApplicationMenuState): void {
+export function installApplicationMenu({ recent, updates, keybindings, recording }: ApplicationMenuState): void {
   const isMac = process.platform === 'darwin';
   const shortcutOf: ShortcutOf = (id) => (recording ? undefined : acceleratorOf(chordOf(id, keybindings)));
   const settings = command('open-settings', shortcutOf, isMac ? 'Settings…' : 'Settings');
   const about: MenuItemConstructorOptions = { id: 'open-about', label: `About ${app.name}`, click: sendCommand('open-about') };
+  const checkForUpdates: MenuItemConstructorOptions = { id: 'check-for-updates', label: 'Check for Updates…', enabled: updates.enabled, click: updates.check };
   const fileEnd: MenuItemConstructorOptions[] = isMac
     ? [{ role: 'close', accelerator: 'CmdOrCtrl+Shift+W' }]
     : [{ type: 'separator' }, settings, { type: 'separator' }, { role: 'quit' }];
   const template: MenuItemConstructorOptions[] = [
-    ...(isMac ? [macAppMenu(about, settings)] : []),
+    ...(isMac ? [macAppMenu(about, checkForUpdates, settings)] : []),
     {
       label: 'File',
       submenu: [
@@ -144,7 +154,7 @@ export function installApplicationMenu({ recent, keybindings, recording }: Appli
       submenu: [...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as const]), { role: 'togglefullscreen' }],
     },
     { role: 'windowMenu' },
-    ...(isMac ? [] : [{ label: 'Help', submenu: [about] }]),
+    ...(isMac ? [] : [{ label: 'Help', submenu: [about, checkForUpdates] }]),
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

@@ -112,6 +112,7 @@ import { PackageInstaller, packageFolders } from './package-installer.ts';
 import type { StoreRequest } from './package-installer.ts';
 import { InvalidSettingsError, SettingsStore, parseSettings } from './settings-store.ts';
 import { OLD_PROFILE_NAMES, migrateUserData } from './user-data-migration.ts';
+import { registerUpdates } from './updates-ipc.ts';
 
 // The built renderer is served from a privileged custom scheme instead of
 // file://, so it gets a real origin and a CSP header (Electron's security
@@ -365,7 +366,12 @@ function openRecentFile(recent: RecentFiles, file: string, window: BrowserWindow
 
 // The application menu follows the recent files, the keybindings and the
 // recording of a shortcut.
-let menuState: ApplicationMenuState = { recent: { files: [], open: () => undefined, clear: () => undefined }, keybindings: {}, recording: false };
+let menuState: ApplicationMenuState = {
+  recent: { files: [], open: () => undefined, clear: () => undefined },
+  updates: { enabled: false, check: () => undefined },
+  keybindings: {},
+  recording: false,
+};
 
 function updateApplicationMenu(change: Partial<ApplicationMenuState>): void {
   menuState = { ...menuState, ...change };
@@ -695,6 +701,7 @@ function createWindow(theme: ThemeDefinition): void {
     },
   });
   window.once('ready-to-show', () => revealWindow(window));
+  window.once('show', () => startUpdateChecks());
   // Unsaved file tabs: the window closes once the page has
   // settled each of them with the user (Save, Don't Save), and stays on Cancel.
   window.on('close', (event) => {
@@ -718,6 +725,9 @@ function createWindow(theme: ThemeDefinition): void {
 
 lockDownWebContents();
 
+/** Starts the update checks once a window shows (they start once a run); set at startup. */
+let startUpdateChecks = (): void => undefined;
+
 /** Windows whose page agreed to close; any other close first asks the page about unsaved tabs. */
 const closingConfirmed = new Set<number>();
 /** Set by Quit: once the page agrees, the window closes and the app quits. */
@@ -738,7 +748,10 @@ void app.whenReady().then(() => {
   const recent = new RecentFiles(app.getPath('userData'));
   registerIpc(draftsStore, settings, environment, recent);
   registerAboutIpc(mainDirectory, isTrustedSender);
-  menuState = { ...menuState, keybindings: settings.load().keybindings };
+  // Updates: checked from launch while the setting allows (read at each check); Check for Updates… asks at any time.
+  const updates = registerUpdates(isTrustedSender);
+  startUpdateChecks = () => updates.start(() => settings.load().checkForUpdates);
+  menuState = { ...menuState, keybindings: settings.load().keybindings, updates: { enabled: updates.checks, check: () => void updates.check({ manual: true }) } };
   registerRecentFiles(recent, draftsStore);
   // The snippets folder is a setting; a saved change moves the store there.
   const snippetsFolderOf = (saved: Settings): string => saved.snippetsFolder ?? path.join(app.getPath('userData'), SNIPPETS_FOLDER);

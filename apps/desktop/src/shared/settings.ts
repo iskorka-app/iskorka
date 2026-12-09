@@ -83,6 +83,8 @@ export interface Settings {
   keybindings: Keybindings;
   /** The folder with `elixir`; null: found where people install it. */
   elixirPath: string | null;
+  /** Ask GitHub for the latest release at launch and every 6 hours; off, the app asks only from Check for Updates…. */
+  checkForUpdates: boolean;
 }
 
 export interface IntegerRange {
@@ -133,6 +135,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   snippetsFolder: null,
   keybindings: {},
   elixirPath: null,
+  checkForUpdates: true,
 };
 
 export function isIntegerWithin(range: IntegerRange, value: unknown): value is number {

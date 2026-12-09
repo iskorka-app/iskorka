@@ -74,6 +74,9 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   // for access to it); on Linux a test must not wait for a keyring daemon.
   if (process.platform === 'darwin') chromiumSwitches.push('--use-mock-keychain');
   if (process.platform === 'linux') chromiumSwitches.push('--password-store=basic');
+  // No test reaches GitHub, a packaged app's included: no update checks unless
+  // a test serves releases of its own (e2e/updates.spec.ts).
+  env.ISKORKA_UPDATE_FEED = 'off';
   Object.assign(env, options.extraEnv);
   const switches = [...chromiumSwitches, ...(options.extraSwitches ?? [])];
   const app = await electron.launch(

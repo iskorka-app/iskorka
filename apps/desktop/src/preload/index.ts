@@ -75,6 +75,8 @@ import {
 import type { FolderMoveResult, OpenedFile, SaveResult, UnsavedChoice } from '../shared/files.ts';
 import { SETTINGS_LOAD_CHANNEL, SETTINGS_SAVE_CHANNEL } from '../shared/settings.ts';
 import type { Settings } from '../shared/settings.ts';
+import { UPDATE_DISMISS_CHANNEL, UPDATE_NOTICE_CHANGED_CHANNEL, UPDATE_NOTICE_CHANNEL, UPDATE_RESTART_CHANNEL } from '../shared/updates.ts';
+import type { UpdateNotice } from '../shared/updates.ts';
 
 // MessagePorts cannot cross contextBridge; the documented way to reach the
 // main world of a context-isolated page is window.postMessage with transfer.
@@ -187,6 +189,14 @@ const api: IskorkaApi = {
   thirdPartyNotices: () => ipcRenderer.invoke(THIRD_PARTY_NOTICES_CHANNEL) as Promise<ThirdPartyNotices>,
   openLink: (url) => ipcRenderer.send(OPEN_LINK_CHANNEL, url),
   openLicenseFile: (file) => ipcRenderer.send(OPEN_LICENSE_FILE_CHANNEL, file),
+  updateNotice: () => ipcRenderer.invoke(UPDATE_NOTICE_CHANNEL) as Promise<UpdateNotice | null>,
+  onUpdateNoticeChange: (listener) => {
+    const handler = (_event: IpcRendererEvent, notice: UpdateNotice | null): void => listener(notice);
+    ipcRenderer.on(UPDATE_NOTICE_CHANGED_CHANNEL, handler);
+    return () => ipcRenderer.removeListener(UPDATE_NOTICE_CHANGED_CHANNEL, handler);
+  },
+  restartToUpdate: () => ipcRenderer.send(UPDATE_RESTART_CHANNEL),
+  dismissUpdateNotice: () => ipcRenderer.send(UPDATE_DISMISS_CHANNEL),
 };
 
 contextBridge.exposeInMainWorld('iskorka', api);

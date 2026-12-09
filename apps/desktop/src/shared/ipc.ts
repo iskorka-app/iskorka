@@ -9,6 +9,7 @@ import type { PrettierConfig } from './formatting.ts';
 import type { Snippet, SnippetFields, SnippetsExportResult, SnippetsImportResult, SnippetsResult } from './snippets.ts';
 import type { InstalledPackage, PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from './packages.ts';
 import type { Settings } from './settings.ts';
+import type { UpdateNotice } from './updates.ts';
 
 export const APP_INFO_CHANNEL = 'app:info';
 /** Renderer → main: connect a draft to its engine host (payload: draft id, chosen working folder or nothing). */
@@ -211,4 +212,11 @@ export interface IskorkaApi {
   openLink: (url: string) => void;
   /** Opens a license file the app ships but does not show, in the default app for it. */
   openLicenseFile: (file: LicenseFile) => void;
+  /** What the update notice shows now, and its changes; null for nothing. */
+  updateNotice: () => Promise<UpdateNotice | null>;
+  onUpdateNoticeChange: (listener: (notice: UpdateNotice | null) => void) => () => void;
+  /** Quits and installs the downloaded update, then starts the new version. */
+  restartToUpdate: () => void;
+  /** Later: hides the notice; the same update stays hidden until the next launch. */
+  dismissUpdateNotice: () => void;
 }

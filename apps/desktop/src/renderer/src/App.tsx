@@ -38,6 +38,7 @@ import { useSnippets } from './snippets/use-snippets.ts';
 import { useSettings } from './settings/use-settings.ts';
 import { PaneSplitter } from './layout/PaneSplitter.tsx';
 import { useTheme } from './theme/use-theme.ts';
+import { UpdateNotice } from './updates/UpdateNotice.tsx';
 
 const NO_LOGPOINTS: readonly number[] = [];
 
@@ -253,6 +254,17 @@ export function App() {
     },
     [activate, current, saveDraft],
   );
+  // Restart to update quits the app: unsaved file tabs are settled first, as on a quit,
+  // since the installer starts before the window closes and a Cancel then could not stop it.
+  const restartToUpdate = useCallback(() => {
+    const unsaved = (current()?.open ?? []).filter((draft) => isUnsavedRef.current(draft)).map((draft) => draft.id);
+    settleUnsaved(unsaved).then(
+      (settled) => {
+        if (settled) window.iskorka.restartToUpdate();
+      },
+      (error: unknown) => console.error('cannot settle unsaved tabs', error),
+    );
+  }, [current, settleUnsaved]);
   const closeTab = useCallback(
     (id: string) => {
       void settleUnsaved([id]).then((settled) => {
@@ -508,6 +520,7 @@ export function App() {
             ))}
         </main>
       </div>
+      {appInfo ? <UpdateNotice appName={appInfo.name} onRestart={restartToUpdate} /> : null}
       {settings ? <SettingsDialog request={settingsRequest} settings={settings} appInfo={appInfo} onChange={updateSettings} onOpenChange={setSettingsOpen} /> : null}
     </div>
   );

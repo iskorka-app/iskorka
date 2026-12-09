@@ -71,6 +71,7 @@ Packages install into the app's package store (the Packages panel in the sidebar
 | `ISKORKA_INVISIBLE_WINDOW=1` | The window is transparent, takes no focus and ignores the mouse: for automated runs |
 | `ISKORKA_ARROW_CURSOR=1` or `0` | Turns the arrow-only cursor on or off. By default it is on only on macOS 26 and newer, where other cursors flicker ([electron#54817](https://github.com/electron/electron/issues/54817)) |
 | `ISKORKA_ERRORS_TO_STDERR=1` | An uncaught exception of the main process goes to stderr instead of Electron's error dialog. The E2E launcher sets it, so a failing test never puts a dialog on the screen |
+| `ISKORKA_UPDATE_FEED` | For tests. A base URL replaces `https://api.github.com` for the update check, which then asks it for the latest release on every platform, run from source too (otherwise only packaged builds check). Any other value turns update checks off; the E2E launcher sets `off`, so no test reaches GitHub |
 | `ISKORKA_REAL_MOUSE=1` | For `pnpm test:e2e pointer-flicker`: measures the system cursor on macOS. The window shows on screen and the test takes over the pointer for a few seconds |
 
 ## Layout
