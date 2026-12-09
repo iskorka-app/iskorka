@@ -1,7 +1,13 @@
 {
   "name": "@iskorka/desktop",
   "productName": "Iskorka",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "A scratchpad for JavaScript, TypeScript, Elixir and Gleam: every line shows its value as you type",
+  "homepage": "https://github.com/iskorka-app/iskorka",
+  "author": {
+    "name": "Alexander Sharabarov",
+    "email": "9094917+alcovegan@users.noreply.github.com"
+  },
   "private": true,
   "license": "MIT",
   "type": "module",

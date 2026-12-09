@@ -1,4 +1,6 @@
-# Packaging with electron-builder: an unsigned arm64 macOS app for now.
+# Packaging with electron-builder. The architecture comes from the command
+# line (--arm64, --x64): each one is built on a machine of that architecture,
+# so the native bindings pnpm installs there are the right ones.
 
 # The product name comes from package.json (productName), so `pnpm start` and
 # the packaged app share one profile folder and one keychain entry.
@@ -55,6 +57,10 @@ extraResources:
 
 mac:
   category: public.app-category.developer-tools
+  # A zip: install.sh downloads it and unpacks the app into /Applications.
+  # Its default name (Iskorka-<version>-arm64-mac.zip, Iskorka-<version>-mac.zip
+  # for Intel) is what install.sh looks for.
+  target: zip
   # The app's mark: every size from 16 to 1024 px, the two smallest drawn to
   # the pixel grid.
   icon: resources/icon.icns
@@ -67,3 +73,31 @@ mac:
   # The hardened runtime is for notarization, which an ad-hoc build cannot
   # have; with it, library validation would refuse oxc's ad-hoc signed bindings.
   hardenedRuntime: false
+
+win:
+  target: nsis
+  # Built from the PNG: electron-builder makes the .ico.
+  icon: resources/icon.png
+
+nsis:
+  # Per user, no admin rights, no questions: like other developer tools.
+  oneClick: true
+  perMachine: false
+
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: resources/icon.png
+  category: Development
+  executableName: iskorka
+  synopsis: A scratchpad where every line shows its value
+
+deb:
+  packageName: iskorka
+
+# Where releases live: the update metadata in each build points here.
+publish:
+  provider: github
+  owner: iskorka-app
+  repo: iskorka
