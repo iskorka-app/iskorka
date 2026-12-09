@@ -1,3 +1,4 @@
+import { FuseState, FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
 import { expect, test } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -89,6 +90,19 @@ test('should be signed ad hoc as a whole bundle', () => {
   const shown = spawnSync('codesign', ['--display', '--verbose=2', BUNDLE], { encoding: 'utf8' }).stderr;
   expect(shown).toContain('Signature=adhoc');
   expect(shown).toMatch(/Sealed Resources version=2/);
+});
+
+// The fuses of electron-builder.yml. This build keeps the inspector on for
+// Playwright (package.json, test:packaged); a release build has it off too.
+test('should run only its own checked archive, never as plain Node', async () => {
+  const wire = await getCurrentFuseWire(BUNDLE);
+  expect(wire[FuseV1Options.RunAsNode]).toBe(FuseState.DISABLE);
+  expect(wire[FuseV1Options.EnableNodeOptionsEnvironmentVariable]).toBe(FuseState.DISABLE);
+  expect(wire[FuseV1Options.EnableEmbeddedAsarIntegrityValidation]).toBe(FuseState.ENABLE);
+  expect(wire[FuseV1Options.OnlyLoadAppFromAsar]).toBe(FuseState.ENABLE);
+  expect(wire[FuseV1Options.GrantFileProtocolExtraPrivileges]).toBe(FuseState.DISABLE);
+  // The hash the archive is checked against travels in the bundle.
+  expect(readFileSync(path.join(BUNDLE, 'Contents', 'Info.plist'), 'utf8')).toContain('ElectronAsarIntegrity');
 });
 
 test('should run a Node draft with its values', async () => {

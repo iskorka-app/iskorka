@@ -21,13 +21,13 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "perf": "playwright test --config playwright.perf.config.ts",
     "package:mac": "electron-vite build && electron-builder --mac --arm64 --dir",
-    "test:packaged": "pnpm package:mac && ISKORKA_PACKAGED_APP=dist/mac-arm64/Iskorka.app/Contents/MacOS/Iskorka playwright test e2e/packaged.spec.ts"
+    "test:packaged": "electron-vite build && electron-builder --mac --arm64 --dir -c.electronFuses.enableNodeCliInspectArguments=true && ISKORKA_PACKAGED_APP=dist/mac-arm64/Iskorka.app/Contents/MacOS/Iskorka playwright test e2e/packaged.spec.ts"
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@iskorka/engine-gleam": "workspace:*",
     "@iskorka/engine-js": "workspace:*",
     "@iskorka/engine-protocol": "workspace:*",
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@npmcli/arborist": "^10.0.5",
     "@npmcli/config": "^11.2.1",
     "cjs-module-lexer": "^2.3.0",
@@ -45,6 +45,7 @@
     "semver": "^7.8.6"
   },
   "devDependencies": {
+    "@electron/fuses": "^2.1.3",
     "@iskorka/perf-kit": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.2",

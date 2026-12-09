@@ -29,6 +29,20 @@ files:
   - '!node_modules/@fontsource-variable{,/**}'
   - '!node_modules/@iskorka{,/**}'
 
+# Fuses, switches baked into the Electron binary: the packaged app runs only
+# its own archive, checked against the hash in the bundle, and the binary
+# cannot be reused as a plain Node or opened to a debugger. The app needs
+# none of these: its Node code runs in utility processes. The packaged-app
+# test turns the inspector back on for its own build (package.json,
+# test:packaged), since Playwright drives Electron through it.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+
 # Native code cannot run from inside the archive: oxc's bindings and esbuild's
 # executable.
 asarUnpack:
@@ -95,6 +109,8 @@ linux:
 
 deb:
   packageName: iskorka
+  # The default name comes from the package name, @iskorka/desktop.
+  artifactName: iskorka_${version}_${arch}.${ext}
 
 # Where releases live: the update metadata in each build points here.
 publish:
