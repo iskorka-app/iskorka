@@ -186,7 +186,7 @@ function satisfies(tree, isAcceptable) {
   return tree.children.some((child) => satisfies(child, isAcceptable));
 }
 
-function evaluateLicense(license, isAcceptable) {
+export function evaluateLicense(license, isAcceptable) {
   try {
     return { ok: satisfies(parseExpression(license), isAcceptable) };
   } catch (error) {
