@@ -105,7 +105,9 @@ export class MainErrorReport {
 
   #hideHome(text: string): string {
     const { home } = this.#options;
-    return home ? text.replaceAll(home, '~') : text;
+    if (!home) return text;
+    // A file:// URL in a Windows stack spells the home folder with forward slashes.
+    return text.replaceAll(home, '~').replaceAll(home.replaceAll('\\', '/'), '~');
   }
 
   #log(file: string, entry: string): void {

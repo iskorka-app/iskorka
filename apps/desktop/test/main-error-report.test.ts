@@ -98,6 +98,16 @@ describe('MainErrorReport', () => {
     expect(details).not.toContain(HOME);
   });
 
+  it('should hide a Windows home folder however the stack spells it', () => {
+    const { errors } = report({ home: 'C:\\Users\\someone' });
+    const error = new Error('boom');
+    error.stack = 'Error: boom\n    at C:\\Users\\someone\\app\\main.js:1:1\n    at file:///C:/Users/someone/app/index.js:2:2';
+    errors.report(error, 'uncaught');
+    const details = errors.notice()?.details ?? '';
+    expect(details).toContain('at ~\\app\\main.js:1:1');
+    expect(details).toContain('at file:///~/app/index.js:2:2');
+  });
+
   it('should move a full main.log to main.1.log and start a new one', () => {
     const { errors, logFolder, log } = report({ maxLogBytes: 300 });
     errors.report(thrown('first'), 'uncaught');
