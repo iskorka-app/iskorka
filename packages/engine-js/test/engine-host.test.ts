@@ -15,6 +15,8 @@ import type {
 } from '@iskorka/engine-protocol';
 
 import { startEngineHost } from '../src/host/engine-host.ts';
+import { createWorkerExecutor } from '../src/host/run-executor.ts';
+import type { RunExecutor } from '../src/host/run-executor.ts';
 import { createTabFixture } from './helpers/tab-fixture.ts';
 import type { TabFixture } from './helpers/tab-fixture.ts';
 
@@ -39,12 +41,13 @@ afterEach(() => {
 });
 
 // The contract seen by any client: drives the JS engine over the protocol
-// from plain Node, without Electron.
-function openSession(environment?: () => Readonly<Record<string, string>>): Session {
+// from plain Node, without Electron. `wrap` stands between the host and its
+// run workers, to change the order in which their events arrive.
+function openSession(environment?: () => Readonly<Record<string, string>>, wrap?: (executor: RunExecutor) => RunExecutor): Session {
   fixture = createTabFixture('none');
   const { port1, port2 } = new MessageChannel();
   const host = startEngineHost(nodePortTransport(port1), {
-    runWorkerUrl: RUN_WORKER_URL,
+    ...(wrap ? { executor: wrap(createWorkerExecutor(RUN_WORKER_URL)) } : { runWorkerUrl: RUN_WORKER_URL }),
     workingDirectory: fixture.workingDirectory,
     packageStoreDirectory: fixture.packageStoreDirectory,
     ...(environment ? { environment } : {}),
@@ -272,6 +275,21 @@ describe('error messages of probed code', () => {
 
   it('should name the code in an error thrown later from a timer', async () => {
     const session = openSession();
+    await session.run('r1', 'const fn = 5\nsetTimeout(() => fn /*?*/ (), 0)').result;
+    expect(session.errors.get('r1')).toEqual([expect.objectContaining({ name: 'TypeError', message: 'fn is not a function', line: 2 })]);
+  });
+
+  // A worker's uncaught error and its messages arrive by different ways, and a
+  // slow host can get the error before the message with the run's probes.
+  it('should name the code in an error thrown from a timer even when the probes arrive after it', async () => {
+    const lateMessages = (executor: RunExecutor): RunExecutor => ({
+      ...executor,
+      start(request) {
+        const execution = executor.start(request);
+        return { ...execution, onMessage: (listener) => execution.onMessage((message) => setTimeout(() => listener(message), 200)) };
+      },
+    });
+    const session = openSession(undefined, lateMessages);
     await session.run('r1', 'const fn = 5\nsetTimeout(() => fn /*?*/ (), 0)').result;
     expect(session.errors.get('r1')).toEqual([expect.objectContaining({ name: 'TypeError', message: 'fn is not a function', line: 2 })]);
   });

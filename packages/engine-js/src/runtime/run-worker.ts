@@ -72,6 +72,17 @@ async function run({ request, loopGuardBuffer }: StartRunMessage, post: (message
     });
     ({ probes, imports } = instrumented);
     setErrorTextRestorer((message, stack) => restoreTabText(message, tabPositionFromStack(stack)?.line, probes));
+    // A later uncaught error (a timer's, a rejection's) reaches the host as
+    // the worker's 'error' event, by another way than the messages: a busy
+    // host can get it before the probes posted below. The tab's code goes
+    // back into its message here, so the host needs no probes for it.
+    process.on('uncaughtExceptionMonitor', (error) => {
+      if (!(error instanceof Error)) return;
+      const message = restoreTabText(error.message, tabPositionFromStack(error.stack)?.line, probes);
+      if (message === error.message) return;
+      if (error.stack !== undefined) error.stack = error.stack.replace(error.message, message);
+      error.message = message;
+    });
     post({ type: 'instrumented', probes, diagnostics: instrumented.diagnostics });
     registerTabModuleHooks({
       workingDirectory: request.workingDirectory,
