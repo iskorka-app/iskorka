@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 
 import { launchApp, openSettings } from './app.ts';
@@ -172,6 +172,8 @@ for (const stage of ['load', 'ready'] as const) {
     await window.getByRole('button', { name: 'Quit' }).click();
     expect(await exited).toBe(0);
     errors.length = 0;
+    // The app is gone, so close() has nothing to close: only its throwaway profile is left to remove.
     launched = undefined;
+    rmSync(userDataDirectory, { recursive: true, force: true });
   });
 }

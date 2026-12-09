@@ -75,12 +75,11 @@ export class MainErrorReport {
     const time = this.#options.now().toISOString();
     const { version, platform } = this.#options;
     const stack = this.#hideHome(text);
-    const logFile = path.join(this.#options.logFolder(), LOG_FILE);
-    this.#log(logFile, `${time} ${source} Iskorka ${version} ${platform}\n${stack}\n\n`);
+    const logFile = this.#log(`${time} ${source} Iskorka ${version} ${platform}\n${stack}\n\n`);
     const key = errorKey(source, text);
     if (key === this.#dismissedKey) return;
     const count = key === this.#key && this.#notice ? this.#notice.count + 1 : 1;
-    const details = [`Iskorka ${version} on ${platform}`, `${time}, ${source}`, stack, `Log: ${this.#hideHome(logFile)}`].join('\n');
+    const details = [`Iskorka ${version} on ${platform}`, `${time}, ${source}`, stack, this.#logLine(logFile)].join('\n');
     this.#key = key;
     this.#set({ message: firstLine(message), details, count });
   }
@@ -112,6 +111,12 @@ export class MainErrorReport {
     }
   }
 
+  /** Where the log is, for the details: or that this error did not get there. */
+  #logLine({ file, written }: { file: string | null; written: boolean }): string {
+    if (!file) return 'Log: not written';
+    return written ? `Log: ${this.#hideHome(file)}` : `Log: not written to ${this.#hideHome(file)}`;
+  }
+
   #hideHome(text: string): string {
     const { home } = this.#options;
     if (!home) return text;
@@ -119,14 +124,19 @@ export class MainErrorReport {
     return text.replaceAll(home, '~').replaceAll(home.replaceAll('\\', '/'), '~');
   }
 
-  #log(file: string, entry: string): void {
+  /** Appends to main.log: which file, if its folder could be named, and whether the entry got there. */
+  #log(entry: string): { file: string | null; written: boolean } {
+    let file: string | null = null;
     try {
+      file = path.join(this.#options.logFolder(), LOG_FILE);
       mkdirSync(path.dirname(file), { recursive: true });
       const size = statSync(file, { throwIfNoEntry: false })?.size ?? 0;
       if (size > 0 && size + Buffer.byteLength(entry) > this.#options.maxLogBytes) renameSync(file, path.join(path.dirname(file), OLD_LOG_FILE));
       appendFileSync(file, entry);
+      return { file, written: true };
     } catch (error) {
-      console.error(`cannot write ${file}`, error);
+      console.error(`cannot write ${file ?? 'the log'}`, error);
+      return { file, written: false };
     }
   }
 }

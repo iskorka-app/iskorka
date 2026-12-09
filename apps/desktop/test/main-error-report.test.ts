@@ -94,7 +94,8 @@ describe('MainErrorReport', () => {
     expect(details).toContain('Iskorka 0.1.0 on darwin-arm64');
     expect(details).toContain('2026-12-09T12:00:00.000Z, rejection');
     expect(details).toContain('at tick (~/Applications/Iskorka.app/main/updates.js:10:5)');
-    expect(details).toContain(`Log: ${path.join('~', 'Library', 'Iskorka', 'logs', 'main.log')}`);
+    // That folder cannot be written in a test, which the details say along with where the log should be.
+    expect(details).toContain(`Log: not written to ${path.join('~', 'Library', 'Iskorka', 'logs', 'main.log')}`);
     expect(details).not.toContain(HOME);
   });
 
@@ -144,6 +145,21 @@ describe('MainErrorReport', () => {
     first.cause = second;
     expect(() => errors.report(first, 'uncaught')).not.toThrow();
     expect(log()).toContain('Caused by: Error: second');
+  });
+
+  it('should still show the error when the log folder cannot even be named', () => {
+    const errors = new MainErrorReport({
+      logFolder: () => {
+        throw new Error('no userData yet');
+      },
+      version: '0.1.0',
+      platform: 'linux-x64',
+      home: HOME,
+      now: () => NOW,
+    });
+    expect(() => errors.report(thrown('boom'), 'uncaught')).not.toThrow();
+    expect(errors.notice()).toMatchObject({ message: 'boom', count: 1 });
+    expect(errors.notice()?.details).toMatch(/\nLog: not written$/);
   });
 
   it('should take a rejection that is not an Error', () => {

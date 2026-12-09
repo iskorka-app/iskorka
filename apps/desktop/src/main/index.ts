@@ -153,8 +153,8 @@ const SHOW_FALLBACK_DELAY_MS = 1000;
 const mainDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rendererDirectory = path.join(mainDirectory, '../renderer');
 const preloadPath = path.join(mainDirectory, '../preload/index.cjs');
-// For tests: a main that fails while it loads or once the app is ready.
-const failStartupAt = process.env.ISKORKA_TEST_FAIL_STARTUP;
+// For tests only (the E2E launcher sets ISKORKA_ERRORS_TO_STDERR): a main that fails while it loads or once the app is ready.
+const failStartupAt = process.env.ISKORKA_ERRORS_TO_STDERR === '1' ? process.env.ISKORKA_TEST_FAIL_STARTUP : undefined;
 if (failStartupAt === 'load') throw new Error('startup failed on purpose at load');
 
 // Set by `electron-vite dev`; absent in a built app.

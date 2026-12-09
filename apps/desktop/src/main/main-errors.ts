@@ -73,7 +73,12 @@ export function reportMainError(error: unknown, source: string): void {
   } catch {
     // stderr itself is gone (a closed pipe): the log and the window still get it.
   }
-  report.report(error, source);
+  try {
+    report.report(error, source);
+  } catch (failure) {
+    // A throw out of an uncaughtException listener ends the process: whatever went wrong here stays here.
+    console.error('cannot report a main process error', failure);
+  }
   if (!started && !startupFailureShown) {
     app
       .whenReady()
