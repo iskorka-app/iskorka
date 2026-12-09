@@ -24,26 +24,36 @@ jobs:
         include:
           # Each Mac build runs on its own architecture, so every native
           # binding (oxc, esbuild) is the one pnpm installs there.
+          # `executable`: the app electron-builder lays out with --dir, which
+          # the packaged-app tests start.
           - name: mac-arm64
             runs-on: macos-latest
             args: --mac --arm64
+            executable: dist/mac-arm64/Iskorka.app/Contents/MacOS/Iskorka
           - name: mac-x64
             runs-on: macos-15-intel
             args: --mac --x64
+            executable: dist/mac/Iskorka.app/Contents/MacOS/Iskorka
           - name: windows-x64
             runs-on: windows-latest
             args: --win --x64
+            executable: dist/win-unpacked/Iskorka.exe
           - name: linux-x64
             runs-on: ubuntu-24.04
             args: --linux --x64
+            executable: dist/linux-unpacked/iskorka
           - name: linux-arm64
             runs-on: ubuntu-24.04-arm
             args: --linux --arm64
+            executable: dist/linux-arm64-unpacked/iskorka
     runs-on: ${{ matrix.runs-on }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
+    env:
+      # Electron tests start real windows; on Linux they need a virtual display.
+      RUN_WITH_DISPLAY: ${{ startsWith(matrix.name, 'linux') && 'xvfb-run -a' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -96,6 +106,34 @@ jobs:
             apps/desktop/dist/latest*.yml
             !apps/desktop/dist/latest-mac.yml
           if-no-files-found: error
+          retention-days: 7
+      # Then the app is started, on each platform: what packaging can break
+      # shows only in a running app. Elixir, for the BEAM runner the app
+      # builds from its resources.
+      - uses: erlef/setup-beam@v1
+        if: runner.os != 'macOS'
+        with:
+          version-file: engines/beam/.tool-versions
+          version-type: strict
+          install-hex: false
+          install-rebar: false
+      - run: brew install elixir
+        if: runner.os == 'macOS'
+      # As in ci.yml: Chromium's sandbox needs user namespaces on Ubuntu 24.04.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        if: runner.os == 'Linux'
+      # The same app laid out once more, with the inspector fuse on: Playwright
+      # drives Electron through it. The files uploaded above keep it off.
+      - name: test the packaged app
+        working-directory: apps/desktop
+        run: |
+          pnpm exec electron-builder ${{ matrix.args }} --dir --publish never -c.electronFuses.enableNodeCliInspectArguments=true
+          ISKORKA_PACKAGED_APP="$PWD/${{ matrix.executable }}" $RUN_WITH_DISPLAY pnpm exec playwright test e2e/packaged.spec.ts
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.name }}
+          path: apps/desktop/playwright-report
           retention-days: 7
 
   draft:

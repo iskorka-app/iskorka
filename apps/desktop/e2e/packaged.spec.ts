@@ -21,12 +21,16 @@ import { installReact } from './react-store.ts';
 // The packaged app: what packaging can break. Native bindings and esbuild
 // run from outside the archive, workers and utility processes from inside
 // it, the BEAM runner is built from the resources.
-// Runs only against a packaged app: `pnpm test:packaged` packages one first.
+// Runs only against a packaged app: `pnpm test:packaged` packages one first on
+// macOS; the release workflow runs it on every platform it builds.
 const EXECUTABLE = process.env.ISKORKA_PACKAGED_APP;
 /** The icon electron-builder puts in the bundle (electron-builder.yml, mac.icon). */
 const APP_ICON = fileURLToPath(new URL('../resources/icon.icns', import.meta.url));
-/** The bundle around the executable: <name>.app/Contents/MacOS/<name>. */
-const BUNDLE = EXECUTABLE ? path.resolve(EXECUTABLE, '..', '..', '..') : '';
+const IS_MAC = process.platform === 'darwin';
+/** The app around the executable: <name>.app/Contents/MacOS/<name> on macOS, its folder elsewhere. */
+const BUNDLE = EXECUTABLE ? (IS_MAC ? path.resolve(EXECUTABLE, '..', '..', '..') : path.dirname(EXECUTABLE)) : '';
+/** Where electron-builder puts the app's resources (extraResources). */
+const RESOURCES = IS_MAC ? path.join(BUNDLE, 'Contents', 'Resources') : path.join(BUNDLE, 'resources');
 
 let launched: LaunchedApp | undefined;
 let registry: LocalRegistry | undefined;
@@ -62,8 +66,8 @@ async function changedSince(since: number): Promise<string[]> {
 }
 
 test('should carry the licenses of Electron and Chromium', () => {
-  expect(existsSync(path.join(BUNDLE, 'Contents', 'Resources', 'LICENSE.electron.txt'))).toBe(true);
-  expect(existsSync(path.join(BUNDLE, 'Contents', 'Resources', 'LICENSES.chromium.html'))).toBe(true);
+  expect(existsSync(path.join(RESOURCES, 'LICENSE.electron.txt'))).toBe(true);
+  expect(existsSync(path.join(RESOURCES, 'LICENSES.chromium.html'))).toBe(true);
 });
 
 // The build writes the notices of Settings → About into out/, which is
@@ -84,16 +88,17 @@ test('should carry the third-party notices with the license texts of bundled pac
 });
 
 test("should show the brand's icon, not Electron's", () => {
+  test.skip(!IS_MAC, 'the icon of a macOS bundle');
   const plist = path.join(BUNDLE, 'Contents', 'Info.plist');
   const iconFile = execFileSync('plutil', ['-extract', 'CFBundleIconFile', 'raw', plist], { encoding: 'utf8' }).trim();
-  const shipped = readFileSync(path.join(BUNDLE, 'Contents', 'Resources', iconFile.endsWith('.icns') ? iconFile : `${iconFile}.icns`));
+  const shipped = readFileSync(path.join(RESOURCES, iconFile.endsWith('.icns') ? iconFile : `${iconFile}.icns`));
   expect(shipped.equals(readFileSync(APP_ICON))).toBe(true);
 });
 
 // The compiler reads the stdlib's cache without checking it against the
 // sources: the bundle must carry the vendored set as is.
 test('should carry the vendored Gleam compiler and stdlib byte for byte', () => {
-  const vendor = path.join(BUNDLE, 'Contents', 'Resources', 'gleam');
+  const vendor = path.join(RESOURCES, 'gleam');
   const manifest: { files: Record<string, string> } = JSON.parse(readFileSync(path.join(vendor, 'manifest.json'), 'utf8'));
   const changed = Object.entries(manifest.files).filter(([file, sha256]) => createHash('sha256').update(readFileSync(path.join(vendor, file))).digest('hex') !== sha256);
   expect(Object.keys(manifest.files).length).toBeGreaterThan(50);
@@ -103,7 +108,7 @@ test('should carry the vendored Gleam compiler and stdlib byte for byte', () => 
 // Ad hoc, but the whole bundle: a downloaded copy is then "not verified" for
 // Gatekeeper and opens from System Settings, instead of being "damaged".
 test('should be signed ad hoc as a whole bundle', () => {
-  test.skip(process.platform !== 'darwin', 'macOS signatures only');
+  test.skip(!IS_MAC, 'macOS signatures only');
   expect(() => execFileSync('codesign', ['--verify', '--deep', '--strict', BUNDLE], { stdio: 'pipe' })).not.toThrow();
   // codesign prints what it displays to stderr.
   const shown = spawnSync('codesign', ['--display', '--verbose=2', BUNDLE], { encoding: 'utf8' }).stderr;
@@ -114,14 +119,16 @@ test('should be signed ad hoc as a whole bundle', () => {
 // The fuses of electron-builder.yml. This build keeps the inspector on for
 // Playwright (package.json, test:packaged); a release build has it off too.
 test('should run only its own checked archive, never as plain Node', async () => {
-  const wire = await getCurrentFuseWire(BUNDLE);
+  if (!EXECUTABLE) throw new Error('no packaged app');
+  const wire = await getCurrentFuseWire(IS_MAC ? BUNDLE : EXECUTABLE);
   expect(wire[FuseV1Options.RunAsNode]).toBe(FuseState.DISABLE);
   expect(wire[FuseV1Options.EnableNodeOptionsEnvironmentVariable]).toBe(FuseState.DISABLE);
   expect(wire[FuseV1Options.EnableEmbeddedAsarIntegrityValidation]).toBe(FuseState.ENABLE);
   expect(wire[FuseV1Options.OnlyLoadAppFromAsar]).toBe(FuseState.ENABLE);
   expect(wire[FuseV1Options.GrantFileProtocolExtraPrivileges]).toBe(FuseState.DISABLE);
-  // The hash the archive is checked against travels in the bundle.
-  expect(readFileSync(path.join(BUNDLE, 'Contents', 'Info.plist'), 'utf8')).toContain('ElectronAsarIntegrity');
+  // The hash the archive is checked against travels in the bundle (on
+  // Windows in the executable's resources, on Linux Electron has no check).
+  if (IS_MAC) expect(readFileSync(path.join(BUNDLE, 'Contents', 'Info.plist'), 'utf8')).toContain('ElectronAsarIntegrity');
 });
 
 test('should run a Node draft with its values', async () => {
@@ -135,7 +142,7 @@ test('should run a Node draft with its values', async () => {
   expect(errors).toEqual([]);
 });
 
-// The compiler, its worker and the stdlib come from Resources/gleam, read only.
+// The compiler, its worker and the stdlib come from the resources' gleam/, read only.
 test('should run a Gleam draft with the compiler it carries', async () => {
   const before = Date.now();
   const { window, errors } = await launchPackaged('import gleam/int\nlet x = int.add(20, 1)\nx * 2', 'gleam-js');
@@ -160,7 +167,7 @@ test('should bundle a package of the store for a Browser draft', async () => {
 // bundle's signature rewrites the library. Electron's own ffmpeg is nearly
 // twice the size of the open-codecs one (2.3 against 1.3 MB in 45.4.1).
 test('should carry the ffmpeg without proprietary codecs', async () => {
-  test.skip(process.platform !== 'darwin', 'the bundle layout of macOS');
+  test.skip(!IS_MAC, 'the bundle layout of macOS');
   const library = path.join('Contents', 'Frameworks', 'Electron Framework.framework', 'Versions', 'A', 'Libraries', 'libffmpeg.dylib');
   const electronDist = fileURLToPath(new URL('../node_modules/electron/dist/Electron.app', import.meta.url));
   const { version } = JSON.parse(readFileSync(fileURLToPath(new URL('../node_modules/electron/package.json', import.meta.url)), 'utf8'));
@@ -212,7 +219,7 @@ test('should build the BEAM runner from its resources and leave the bundle as it
   }
 });
 
-// Gleam's libraries are built into the runner from Resources/gleam/erlang/erl.
+// Gleam's libraries are built into the runner from the resources' gleam/erlang/erl.
 test('should run a Gleam draft on the BEAM with the libraries built from its resources', async () => {
   test.skip(!elixirInstalled(), 'Elixir is not installed here');
   const cache = mkdtempSync(path.join(os.tmpdir(), 'iskorka-packaged-gleam-runner-'));
