@@ -88,15 +88,19 @@ describe('MainErrorReport', () => {
   });
 
   it('should put the version, platform, stack and log in the details, with the home folder as ~', () => {
-    const { errors } = report({ logFolder: () => path.join(HOME, 'Library', 'Iskorka', 'logs') });
-    errors.report(thrown('boom'), 'rejection');
+    // A home of its own in the temporary folder, so the log really is written there and no test writes outside it.
+    root = mkdtempSync(path.join(os.tmpdir(), 'iskorka-main-errors-'));
+    const home = root;
+    const errors = new MainErrorReport({ logFolder: () => path.join(home, 'Library', 'Iskorka', 'logs'), version: '0.1.0', platform: 'darwin-arm64', home, now: () => NOW });
+    const error = new Error('boom');
+    error.stack = `Error: boom\n    at tick (${home}/Applications/Iskorka.app/main/updates.js:10:5)`;
+    errors.report(error, 'rejection');
     const details = errors.notice()?.details ?? '';
     expect(details).toContain('Iskorka 0.1.0 on darwin-arm64');
     expect(details).toContain('2026-12-09T12:00:00.000Z, rejection');
     expect(details).toContain('at tick (~/Applications/Iskorka.app/main/updates.js:10:5)');
-    // That folder cannot be written in a test, which the details say along with where the log should be.
-    expect(details).toContain(`Log: not written to ${path.join('~', 'Library', 'Iskorka', 'logs', 'main.log')}`);
-    expect(details).not.toContain(HOME);
+    expect(details).toContain(`Log: ${path.join('~', 'Library', 'Iskorka', 'logs', 'main.log')}`);
+    expect(details).not.toContain(home);
   });
 
   it('should hide a Windows home folder however the stack spells it', () => {
@@ -128,6 +132,8 @@ describe('MainErrorReport', () => {
     const errors = new MainErrorReport({ logFolder: () => blocked, version: '0.1.0', platform: 'linux-x64', home: HOME, now: () => NOW });
     expect(() => errors.report(thrown('boom'), 'uncaught')).not.toThrow();
     expect(errors.notice()).toMatchObject({ message: 'boom', count: 1 });
+    // The details say the log did not get it, and where it should have been.
+    expect(errors.notice()?.details).toContain(`Log: not written to ${path.join(blocked, 'main.log')}`);
   });
 
   it('should log the error it was caused by', () => {
