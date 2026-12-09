@@ -55,7 +55,7 @@ export function UpdateNotice({ appName, onRestart }: UpdateNoticeProps) {
   if (!notice) return null;
   const update = notice.kind === 'available' || notice.kind === 'ready';
   return (
-    <div className="update-notice" role="status" data-testid="update-notice" data-kind={notice.kind}>
+    <div className="notice-line" role="status" data-testid="update-notice" data-kind={notice.kind}>
       <span data-testid="update-notice-text">{noticeText(notice, appName)}</span>
       {notice.kind === 'available' ? (
         <>
@@ -82,7 +82,7 @@ export function UpdateNotice({ appName, onRestart }: UpdateNoticeProps) {
           Restart to update
         </button>
       ) : null}
-      <button type="button" className="update-notice-dismiss" data-testid="update-dismiss" onClick={() => window.iskorka.dismissUpdateNotice()}>
+      <button type="button" className="notice-line-dismiss" data-testid="update-dismiss" onClick={() => window.iskorka.dismissUpdateNotice()}>
         {update ? 'Later' : 'Dismiss'}
       </button>
     </div>

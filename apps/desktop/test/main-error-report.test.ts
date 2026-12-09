@@ -1,0 +1,140 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { MainErrorReport } from '../src/main/main-error-report.ts';
+import type { MainErrorReportOptions } from '../src/main/main-error-report.ts';
+import type { MainErrorNotice } from '../src/shared/main-errors.ts';
+
+const HOME = '/Users/someone';
+const NOW = new Date('2026-12-09T12:00:00.000Z');
+
+let root: string | undefined;
+
+afterEach(() => {
+  if (root) rmSync(root, { recursive: true, force: true });
+  root = undefined;
+});
+
+function report(options: Partial<MainErrorReportOptions> = {}) {
+  root = mkdtempSync(path.join(os.tmpdir(), 'iskorka-main-errors-'));
+  const logFolder = path.join(root, 'logs');
+  const errors = new MainErrorReport({ logFolder: () => logFolder, version: '0.1.0', platform: 'darwin-arm64', home: HOME, now: () => NOW, ...options });
+  const log = (name = 'main.log'): string => readFileSync(path.join(logFolder, name), 'utf8');
+  return { errors, logFolder, log };
+}
+
+/** An error whose stack names a place in the user's home, as a real one does. */
+function thrown(message: string, place = 'updates.js:10:5'): Error {
+  const error = new Error(message);
+  error.stack = `Error: ${message}\n    at tick (${HOME}/Applications/Iskorka.app/main/${place})`;
+  return error;
+}
+
+describe('MainErrorReport', () => {
+  it('should write the time, source, version and stack to main.log', () => {
+    const { errors, log } = report();
+    errors.report(thrown('boom'), 'uncaught');
+    const written = log();
+    expect(written).toContain('2026-12-09T12:00:00.000Z uncaught Iskorka 0.1.0 darwin-arm64');
+    expect(written).toContain('Error: boom');
+    expect(written).toContain('at tick (');
+  });
+
+  it('should show the first line of the message in the notice', () => {
+    const { errors } = report();
+    errors.report(thrown('cannot read the file\nmore lines here'), 'uncaught');
+    expect(errors.notice()).toMatchObject({ message: 'cannot read the file', count: 1 });
+  });
+
+  it('should count a repeat of the same error instead of showing another', () => {
+    const { errors } = report();
+    errors.report(thrown('boom'), 'uncaught');
+    errors.report(thrown('boom'), 'uncaught');
+    expect(errors.notice()).toMatchObject({ message: 'boom', count: 2 });
+  });
+
+  it('should show a different error in place of the last one', () => {
+    const { errors } = report();
+    errors.report(thrown('boom'), 'uncaught');
+    errors.report(thrown('boom', 'file-watch.js:3:1'), 'uncaught');
+    expect(errors.notice()).toMatchObject({ message: 'boom', count: 1 });
+  });
+
+  it('should keep a dismissed error hidden when it repeats, and show a new one', () => {
+    const { errors, log } = report();
+    errors.report(thrown('every tick'), 'uncaught');
+    errors.dismiss();
+    expect(errors.notice()).toBeNull();
+    errors.report(thrown('every tick'), 'uncaught');
+    expect(errors.notice()).toBeNull();
+    // Hidden is not lost: the log has each one.
+    expect(log().match(/every tick/g)).toHaveLength(2);
+    errors.report(thrown('something else'), 'rejection');
+    expect(errors.notice()).toMatchObject({ message: 'something else', count: 1 });
+  });
+
+  it('should tell its listeners about each change', () => {
+    const { errors } = report();
+    const seen: Array<MainErrorNotice | null> = [];
+    const off = errors.onChange((notice) => seen.push(notice));
+    errors.report(thrown('boom'), 'uncaught');
+    errors.dismiss();
+    off();
+    errors.report(thrown('later'), 'uncaught');
+    expect(seen.map((notice) => notice?.message ?? null)).toEqual(['boom', null]);
+  });
+
+  it('should put the version, platform, stack and log in the details, with the home folder as ~', () => {
+    const { errors } = report({ logFolder: () => path.join(HOME, 'Library', 'Iskorka', 'logs') });
+    errors.report(thrown('boom'), 'rejection');
+    const details = errors.notice()?.details ?? '';
+    expect(details).toContain('Iskorka 0.1.0 on darwin-arm64');
+    expect(details).toContain('2026-12-09T12:00:00.000Z, rejection');
+    expect(details).toContain('at tick (~/Applications/Iskorka.app/main/updates.js:10:5)');
+    expect(details).toContain('Log: ~/Library/Iskorka/logs/main.log');
+    expect(details).not.toContain(HOME);
+  });
+
+  it('should move a full main.log to main.1.log and start a new one', () => {
+    const { errors, logFolder, log } = report({ maxLogBytes: 300 });
+    errors.report(thrown('first'), 'uncaught');
+    errors.report(thrown('second'), 'uncaught');
+    errors.report(thrown('third'), 'uncaught');
+    expect(statSync(path.join(logFolder, 'main.log')).size).toBeLessThanOrEqual(300);
+    expect(log()).toContain('third');
+    expect(log('main.1.log')).toContain('second');
+    expect(existsSync(path.join(logFolder, 'main.2.log'))).toBe(false);
+  });
+
+  it('should still show the error when the log cannot be written', () => {
+    root = mkdtempSync(path.join(os.tmpdir(), 'iskorka-main-errors-'));
+    // A file where the folder should be: every write fails.
+    const blocked = path.join(root, 'logs');
+    writeFileSync(blocked, '');
+    const errors = new MainErrorReport({ logFolder: () => blocked, version: '0.1.0', platform: 'linux-x64', home: HOME, now: () => NOW });
+    expect(() => errors.report(thrown('boom'), 'uncaught')).not.toThrow();
+    expect(errors.notice()).toMatchObject({ message: 'boom', count: 1 });
+  });
+
+  it('should take a rejection that is not an Error', () => {
+    const { errors, log } = report();
+    errors.report('plain text reason', 'rejection');
+    errors.report(undefined, 'rejection');
+    errors.report({ toString: () => { throw new Error('no text'); } }, 'rejection');
+    expect(errors.notice()?.message).toBe('[object with no text]');
+    expect(log()).toContain('plain text reason');
+    expect(log()).toContain('undefined');
+  });
+
+  it('should not let a failing listener stop the report', () => {
+    const { errors, log } = report();
+    errors.onChange(() => {
+      throw new Error('listener broke');
+    });
+    expect(() => errors.report(thrown('boom'), 'uncaught')).not.toThrow();
+    expect(log()).toContain('boom');
+    expect(errors.notice()).toMatchObject({ message: 'boom' });
+  });
+});

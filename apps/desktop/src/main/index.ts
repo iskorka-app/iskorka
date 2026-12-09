@@ -1,3 +1,6 @@
+// First: its error listeners must be in place before any other module runs.
+import { registerMainErrorsIpc } from './main-errors.ts';
+
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, nativeTheme, net, protocol, session } from 'electron';
 import type { WebContents, WebFrameMain } from 'electron';
 import { statSync } from 'node:fs';
@@ -148,14 +151,6 @@ const SHOW_FALLBACK_DELAY_MS = 1000;
 const mainDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rendererDirectory = path.join(mainDirectory, '../renderer');
 const preloadPath = path.join(mainDirectory, '../preload/index.cjs');
-// Electron shows an uncaught exception of main as a native dialog on top of
-// everything, which an invisible test window does not hide. Test runs
-// (ISKORKA_ERRORS_TO_STDERR=1, set by the E2E launcher) get it on stderr
-// instead, where the launcher turns it into a test failure.
-if (process.env.ISKORKA_ERRORS_TO_STDERR === '1') {
-  process.on('uncaughtException', (error) => console.error(`[iskorka:uncaught] ${error.stack ?? String(error)}`));
-}
-
 // Set by `electron-vite dev`; absent in a built app.
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 // E2E tests point the app at a throwaway profile instead of the user's data.
@@ -748,6 +743,7 @@ void app.whenReady().then(() => {
   const recent = new RecentFiles(app.getPath('userData'));
   registerIpc(draftsStore, settings, environment, recent);
   registerAboutIpc(mainDirectory, isTrustedSender);
+  registerMainErrorsIpc(isTrustedSender);
   // Updates: checked from launch while the setting allows (read at each check); Check for Updates… asks at any time.
   const updates = registerUpdates(isTrustedSender);
   startUpdateChecks = () => updates.start(() => settings.load().checkForUpdates);

@@ -77,6 +77,8 @@ import { SETTINGS_LOAD_CHANNEL, SETTINGS_SAVE_CHANNEL } from '../shared/settings
 import type { Settings } from '../shared/settings.ts';
 import { UPDATE_DISMISS_CHANNEL, UPDATE_NOTICE_CHANGED_CHANNEL, UPDATE_NOTICE_CHANNEL, UPDATE_RESTART_CHANNEL } from '../shared/updates.ts';
 import type { UpdateNotice } from '../shared/updates.ts';
+import { MAIN_ERROR_DISMISS_CHANNEL, MAIN_ERROR_NOTICE_CHANGED_CHANNEL, MAIN_ERROR_NOTICE_CHANNEL } from '../shared/main-errors.ts';
+import type { MainErrorNotice } from '../shared/main-errors.ts';
 
 // MessagePorts cannot cross contextBridge; the documented way to reach the
 // main world of a context-isolated page is window.postMessage with transfer.
@@ -197,6 +199,13 @@ const api: IskorkaApi = {
   },
   restartToUpdate: () => ipcRenderer.send(UPDATE_RESTART_CHANNEL),
   dismissUpdateNotice: () => ipcRenderer.send(UPDATE_DISMISS_CHANNEL),
+  mainErrorNotice: () => ipcRenderer.invoke(MAIN_ERROR_NOTICE_CHANNEL) as Promise<MainErrorNotice | null>,
+  onMainErrorNoticeChange: (listener) => {
+    const handler = (_event: IpcRendererEvent, notice: MainErrorNotice | null): void => listener(notice);
+    ipcRenderer.on(MAIN_ERROR_NOTICE_CHANGED_CHANNEL, handler);
+    return () => ipcRenderer.removeListener(MAIN_ERROR_NOTICE_CHANGED_CHANNEL, handler);
+  },
+  dismissMainErrorNotice: () => ipcRenderer.send(MAIN_ERROR_DISMISS_CHANNEL),
 };
 
 contextBridge.exposeInMainWorld('iskorka', api);

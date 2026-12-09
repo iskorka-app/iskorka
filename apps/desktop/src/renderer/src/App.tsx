@@ -39,6 +39,7 @@ import { useSettings } from './settings/use-settings.ts';
 import { PaneSplitter } from './layout/PaneSplitter.tsx';
 import { useTheme } from './theme/use-theme.ts';
 import { UpdateNotice } from './updates/UpdateNotice.tsx';
+import { MainErrorNotice } from './main-errors/MainErrorNotice.tsx';
 
 const NO_LOGPOINTS: readonly number[] = [];
 
@@ -520,6 +521,7 @@ export function App() {
             ))}
         </main>
       </div>
+      {appInfo ? <MainErrorNotice appName={appInfo.name} /> : null}
       {appInfo ? <UpdateNotice appName={appInfo.name} onRestart={restartToUpdate} /> : null}
       {settings ? <SettingsDialog request={settingsRequest} settings={settings} appInfo={appInfo} onChange={updateSettings} onOpenChange={setSettingsOpen} /> : null}
     </div>

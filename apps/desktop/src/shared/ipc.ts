@@ -10,6 +10,7 @@ import type { Snippet, SnippetFields, SnippetsExportResult, SnippetsImportResult
 import type { InstalledPackage, PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from './packages.ts';
 import type { Settings } from './settings.ts';
 import type { UpdateNotice } from './updates.ts';
+import type { MainErrorNotice } from './main-errors.ts';
 
 export const APP_INFO_CHANNEL = 'app:info';
 /** Renderer → main: connect a draft to its engine host (payload: draft id, chosen working folder or nothing). */
@@ -219,4 +220,9 @@ export interface IskorkaApi {
   restartToUpdate: () => void;
   /** Later: hides the notice; the same update stays hidden until the next launch. */
   dismissUpdateNotice: () => void;
+  /** The error of main the window shows now, and its changes; null for none. */
+  mainErrorNotice: () => Promise<MainErrorNotice | null>;
+  onMainErrorNoticeChange: (listener: (notice: MainErrorNotice | null) => void) => () => void;
+  /** Hides the line; the same error stays hidden if it repeats. */
+  dismissMainErrorNotice: () => void;
 }

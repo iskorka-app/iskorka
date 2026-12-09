@@ -207,8 +207,8 @@ body,
   text-decoration: underline;
 }
 
-/* An update, or what Check for Updates… found: a quiet line along the bottom of the window, under the code and the output. */
-.update-notice {
+/* A quiet line along the bottom of the window, under the code and the output: an update, or an error of main. */
+.notice-line {
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -232,7 +232,7 @@ body,
   user-select: text;
 }
 
-.update-notice button {
+.notice-line button {
   padding: 0;
   border: none;
   background: none;
@@ -241,13 +241,31 @@ body,
   cursor: pointer;
 }
 
-.update-notice button:hover {
+.notice-line button:hover {
   text-decoration: underline;
 }
 
 /* Later and Dismiss at the far end, where a notice closes. */
-.update-notice-dismiss {
+.notice-line-dismiss {
   margin-left: auto;
+}
+
+/* An error of main: the message itself in the text colour, marked by a small dot in the error colour. */
+.main-error-mark {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--error);
+}
+
+.main-error-message {
+  color: var(--fg);
+  user-select: text;
+}
+
+.main-error-count {
+  margin-left: 6px;
 }
 
 /* The page of a Browser draft is drawn over this box by main; the box shows while it is away. */
