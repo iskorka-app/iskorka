@@ -6,6 +6,8 @@ import path from 'node:path';
 import { MAIN_ERROR_DISMISS_CHANNEL, MAIN_ERROR_NOTICE_CHANGED_CHANNEL, MAIN_ERROR_NOTICE_CHANNEL } from '../shared/main-errors.ts';
 import type { MainErrorNotice } from '../shared/main-errors.ts';
 import { MainErrorReport } from './main-error-report.ts';
+import { startupFailurePage } from './startup-failure-page.ts';
+import { revealWindow } from './window-visibility.ts';
 
 // The main process's last resort. Without a listener of its own, Electron
 // shows an uncaught exception in a native dialog on top of everything, and an
@@ -15,12 +17,47 @@ import { MainErrorReport } from './main-error-report.ts';
 // are in place before any other module runs.
 
 const report = new MainErrorReport({
-  // userData is read at each report: main/index.ts may point it at a test profile after this module loads.
-  logFolder: () => path.join(app.getPath('userData'), 'logs'),
+  // A test profile counts from the start: main/index.ts points userData at it only after this module, and an error may come first.
+  logFolder: () => path.join(process.env.ISKORKA_USER_DATA_DIR || app.getPath('userData'), 'logs'),
   version: app.getVersion(),
   platform: `${process.platform}-${process.arch}`,
   home: os.homedir(),
 });
+
+/** Set once main has opened its window; an error before that may have stopped it from ever opening one. */
+let started = false;
+let startupFailureShown = false;
+
+const STARTUP_FAILURE_WIDTH = 640;
+const STARTUP_FAILURE_HEIGHT = 420;
+
+/** main/index.ts calls this once its window is created. */
+export function markStarted(): void {
+  started = true;
+}
+
+// Main failed before its window: without one, the app would be a process with
+// nothing on screen. A window of its own says so, with the details, and Quit.
+// It waits a turn after ready, so an error that did not stop the start (a
+// rejection while the window is being made) finds the window there.
+function showStartupFailure(): void {
+  if (started || startupFailureShown || BrowserWindow.getAllWindows().length > 0) return;
+  startupFailureShown = true;
+  const window = new BrowserWindow({
+    width: STARTUP_FAILURE_WIDTH,
+    height: STARTUP_FAILURE_HEIGHT,
+    show: false,
+    title: `${app.name} could not start`,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
+  });
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.once('ready-to-show', () => revealWindow(window));
+  window.once('closed', () => app.quit());
+  const details = report.notice()?.details ?? 'No details: see the log in the logs folder of the profile.';
+  const page = `data:text/html;charset=utf-8,${encodeURIComponent(startupFailurePage(app.name, details))}`;
+  window.loadURL(page).catch((error: unknown) => console.error('cannot show the startup failure', error));
+}
 
 // Test runs (ISKORKA_ERRORS_TO_STDERR=1, set by the E2E launcher) also get a
 // marked line on stderr, which the launcher turns into a test failure.
@@ -35,6 +72,12 @@ export function reportMainError(error: unknown, source: string): void {
     // stderr itself is gone (a closed pipe): the log and the window still get it.
   }
   report.report(error, source);
+  if (!started && !startupFailureShown) {
+    app
+      .whenReady()
+      .then(() => setImmediate(showStartupFailure))
+      .catch((failure: unknown) => console.error('cannot show the startup failure', failure));
+  }
 }
 
 process.on('uncaughtException', (error) => reportMainError(error, 'uncaught'));

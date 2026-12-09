@@ -71,6 +71,7 @@ Packages install into the app's package store (the Packages panel in the sidebar
 | `ISKORKA_INVISIBLE_WINDOW=1` | The window is transparent, takes no focus and ignores the mouse: for automated runs |
 | `ISKORKA_ARROW_CURSOR=1` or `0` | Turns the arrow-only cursor on or off. By default it is on only on macOS 26 and newer, where other cursors flicker ([electron#54817](https://github.com/electron/electron/issues/54817)) |
 | `ISKORKA_ERRORS_TO_STDERR=1` | An uncaught exception or unhandled rejection of the main process is also printed to stderr as a `[iskorka:uncaught]` line (it is always logged to `logs/main.log` in the profile and shown as a line in the window, never as Electron's error dialog). The E2E launcher sets it and fails the test on such a line |
+| `ISKORKA_TEST_FAIL_STARTUP=load` or `ready` | For tests. Main throws while its modules load or once the app is ready, before its window, to check the window that says the app could not start |
 | `ISKORKA_UPDATE_FEED` | For tests. A base URL replaces `https://api.github.com` for the update check, which then asks it for the latest release on every platform, run from source too (otherwise only packaged builds check). Any other value turns update checks off; the E2E launcher sets `off`, so no test reaches GitHub |
 | `ISKORKA_REAL_MOUSE=1` | For `pnpm test:e2e pointer-flicker`: measures the system cursor on macOS. The window shows on screen and the test takes over the pointer for a few seconds |
 

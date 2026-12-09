@@ -129,3 +129,28 @@ test('should copy the details of the error: version, stack and where the log is'
   expect(copied).toMatch(/\nLog: .*main\.log$/);
   errors.length = 0;
 });
+
+// A main that fails while it starts used to leave a process with no window,
+// or Electron's dialog. It opens a window of its own that says so instead.
+for (const stage of ['load', 'ready'] as const) {
+  test(`should open a window that says the app could not start when main fails at ${stage}`, async () => {
+    launched = await launchApp({ extraEnv: { ISKORKA_TEST_FAIL_STARTUP: stage } });
+    const { app, window, errors, userDataDirectory } = launched;
+
+    await expect(window.getByRole('heading')).toHaveText(/could not start/);
+    await expect(window.getByTestId('startup-failure-details')).toContainText(`startup failed on purpose at ${stage}`);
+    await expect(window.getByTestId('startup-failure-details')).toContainText('main.log');
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+    expect(mainLog(userDataDirectory)).toContain(`Error: startup failed on purpose at ${stage}`);
+    // A failure at load is printed before Playwright hands over the process's stderr; the log above has it.
+    if (stage === 'ready') await expect.poll(() => errors.find((error) => error.includes(`startup failed on purpose at ${stage}`))).toBeTruthy();
+    await test.info().attach(`startup failure at ${stage}`, { body: await window.screenshot(), contentType: 'image/png' });
+
+    // Quit ends the process: nothing is left running without a window.
+    const exited = new Promise<number | null>((resolve) => app.process().once('exit', resolve));
+    await window.getByRole('button', { name: 'Quit' }).click();
+    expect(await exited).toBe(0);
+    errors.length = 0;
+    launched = undefined;
+  });
+}

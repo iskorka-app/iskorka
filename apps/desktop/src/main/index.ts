@@ -1,5 +1,5 @@
 // First: its error listeners must be in place before any other module runs.
-import { registerMainErrorsIpc } from './main-errors.ts';
+import { markStarted, registerMainErrorsIpc } from './main-errors.ts';
 
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, nativeTheme, net, protocol, session } from 'electron';
 import type { WebContents, WebFrameMain } from 'electron';
@@ -116,6 +116,7 @@ import type { StoreRequest } from './package-installer.ts';
 import { InvalidSettingsError, SettingsStore, parseSettings } from './settings-store.ts';
 import { OLD_PROFILE_NAMES, migrateUserData } from './user-data-migration.ts';
 import { registerUpdates } from './updates-ipc.ts';
+import { revealWindow } from './window-visibility.ts';
 
 // The built renderer is served from a privileged custom scheme instead of
 // file://, so it gets a real origin and a CSP header (Electron's security
@@ -151,6 +152,10 @@ const SHOW_FALLBACK_DELAY_MS = 1000;
 const mainDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rendererDirectory = path.join(mainDirectory, '../renderer');
 const preloadPath = path.join(mainDirectory, '../preload/index.cjs');
+// For tests: a main that fails while it loads or once the app is ready.
+const failStartupAt = process.env.ISKORKA_TEST_FAIL_STARTUP;
+if (failStartupAt === 'load') throw new Error('startup failed on purpose at load');
+
 // Set by `electron-vite dev`; absent in a built app.
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 // E2E tests point the app at a throwaway profile instead of the user's data.
@@ -162,23 +167,6 @@ else {
   const movedFrom = migrateUserData(app.getPath('userData'), OLD_PROFILE_NAMES.map((name) => path.join(appData, name)));
   if (movedFrom) console.info(`moved the app's files from ${movedFrom} to ${app.getPath('userData')}`);
 }
-// Automated tests must never flash windows over the user's desktop or take
-// focus: the window is shown fully transparent, inactive and click-through,
-// and on macOS the app stays out of the Dock. Chromium keeps rendering, so
-// screenshots and frame timing still work.
-const isInvisibleWindowMode = process.env.ISKORKA_INVISIBLE_WINDOW === '1';
-if (isInvisibleWindowMode && process.platform === 'darwin') app.setActivationPolicy('accessory');
-
-function revealWindow(window: BrowserWindow): void {
-  if (!isInvisibleWindowMode) {
-    window.show();
-    return;
-  }
-  window.setOpacity(0);
-  window.setIgnoreMouseEvents(true);
-  window.showInactive();
-}
-
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } },
   // The Browser environment's pages (main/runner-pages.ts).
@@ -735,6 +723,7 @@ let packageInstaller: PackageInstaller | undefined;
 
 void app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  if (failStartupAt === 'ready') throw new Error('startup failed on purpose at ready');
   serveRenderer();
   const environment = new EnvironmentStore(app.getPath('userData'), electronSecrets);
   void environment.load();
@@ -777,6 +766,7 @@ void app.whenReady().then(() => {
   registerEnvironmentIpc(environment, installer);
   registerPackagesIpc(installer, draftsStore);
   createWindow(initialTheme(settings));
+  markStarted();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(initialTheme(settings));
   });
