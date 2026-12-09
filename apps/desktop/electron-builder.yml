@@ -101,6 +101,9 @@ nsis:
   # Per user, no admin rights, no questions: like other developer tools.
   oneClick: true
   perMachine: false
+  # No spaces: GitHub turns them into dots on upload, and the updater would
+  # then look for a file named as in latest.yml, with dashes.
+  artifactName: ${productName}-Setup-${version}.${ext}
 
 linux:
   target:

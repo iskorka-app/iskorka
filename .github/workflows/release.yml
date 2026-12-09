@@ -156,9 +156,13 @@ jobs:
           version=$(node -p "require('./apps/desktop/package.json').version")
           tag="v$version"
           ls -l files
-          # One draft per version: a rerun replaces its files.
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" files/* --clobber
-          else
-            gh release create "$tag" files/* --draft --title "Iskorka $version" --notes "Draft built from ${{ github.sha }}."
+          # One draft per version: a rerun replaces it whole, so no file of an
+          # earlier run stays. A published release is never touched.
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+            gh release delete "$tag" --yes
           fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already published; raise the version in apps/desktop/package.json" >&2
+            exit 1
+          fi
+          gh release create "$tag" files/* --draft --title "Iskorka $version" --notes "Draft built from ${{ github.sha }}."
