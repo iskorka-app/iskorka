@@ -129,6 +129,23 @@ describe('MainErrorReport', () => {
     expect(errors.notice()).toMatchObject({ message: 'boom', count: 1 });
   });
 
+  it('should log the error it was caused by', () => {
+    const { errors, log } = report();
+    errors.report(new Error('The drafts were not saved', { cause: thrown('ENOSPC: no space left on device') }), 'ipc:drafts:save');
+    expect(errors.notice()?.message).toBe('The drafts were not saved');
+    expect(log()).toMatch(/Error: The drafts were not saved\n[\s\S]*Caused by: Error: ENOSPC: no space left on device\n\s+at tick/);
+    expect(errors.notice()?.details).toContain('Caused by: Error: ENOSPC');
+  });
+
+  it('should stop following causes that go round in a circle', () => {
+    const { errors, log } = report();
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+    expect(() => errors.report(first, 'uncaught')).not.toThrow();
+    expect(log()).toContain('Caused by: Error: second');
+  });
+
   it('should take a rejection that is not an Error', () => {
     const { errors, log } = report();
     errors.report('plain text reason', 'rejection');

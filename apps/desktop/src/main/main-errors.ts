@@ -1,10 +1,12 @@
 import { BrowserWindow, app, ipcMain } from 'electron';
-import type { WebFrameMain } from 'electron';
+import type { IpcMainEvent, WebFrameMain } from 'electron';
 import os from 'node:os';
 import path from 'node:path';
 
 import { MAIN_ERROR_DISMISS_CHANNEL, MAIN_ERROR_NOTICE_CHANGED_CHANNEL, MAIN_ERROR_NOTICE_CHANNEL } from '../shared/main-errors.ts';
 import type { MainErrorNotice } from '../shared/main-errors.ts';
+import { sendToAllWindows } from './broadcast.ts';
+import { guarded } from './guarded.ts';
 import { MainErrorReport } from './main-error-report.ts';
 import { startupFailurePage } from './startup-failure-page.ts';
 import { revealWindow } from './window-visibility.ts';
@@ -80,6 +82,14 @@ export function reportMainError(error: unknown, source: string): void {
   }
 }
 
+/**
+ * ipcMain.on with the listener guarded: a listener that throws (or rejects)
+ * would be an uncaught exception of main; this reports it as `ipc:<channel>`.
+ */
+export function guardedOn(channel: string, listener: (event: IpcMainEvent, ...args: unknown[]) => unknown): void {
+  ipcMain.on(channel, guarded(`ipc:${channel}`, listener, reportMainError));
+}
+
 process.on('uncaughtException', (error) => reportMainError(error, 'uncaught'));
 process.on('unhandledRejection', (reason) => reportMainError(reason, 'rejection'));
 
@@ -89,16 +99,12 @@ export function registerMainErrorsIpc(isTrustedSender: (frame: WebFrameMain | nu
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${MAIN_ERROR_NOTICE_CHANNEL}`);
     return report.notice();
   });
-  ipcMain.on(MAIN_ERROR_DISMISS_CHANNEL, (event) => {
+  guardedOn(MAIN_ERROR_DISMISS_CHANNEL, (event) => {
     if (!isTrustedSender(event.senderFrame)) {
       console.warn(`ignored ${MAIN_ERROR_DISMISS_CHANNEL} from an untrusted sender`);
       return;
     }
     report.dismiss();
   });
-  report.onChange((notice) => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (!window.webContents.isDestroyed()) window.webContents.send(MAIN_ERROR_NOTICE_CHANGED_CHANNEL, notice);
-    }
-  });
+  report.onChange((notice) => sendToAllWindows(MAIN_ERROR_NOTICE_CHANGED_CHANNEL, notice));
 }

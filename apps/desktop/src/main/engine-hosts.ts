@@ -25,6 +25,7 @@ import type {
 import { ENGINE_PORT_CHANNEL } from '../shared/ipc.ts';
 import type { EnginePortAnswer, ViewBounds } from '../shared/ipc.ts';
 import { unpackedEsbuildBinary } from './esbuild-binary.ts';
+import { reportMainError } from './main-errors.ts';
 import { packageStoreDirectory as packageStorePath } from './package-installer.ts';
 import { createRunnerPage } from './runner-pages.ts';
 import type { RunnerPage } from './runner-pages.ts';
@@ -109,6 +110,9 @@ function esbuildBinaryEnvironment(): NodeJS.ProcessEnv {
   }
 }
 
+/** A host that got no settings never answers its tab: say why, rather than lose it. */
+const reportConnectFailure = (error: unknown): void => reportMainError(new Error('The engine for this tab did not start', { cause: error }), 'engine:connect');
+
 interface EngineHost {
   process: UtilityProcess;
   /** The draft's page, for a Browser host. */
@@ -147,7 +151,8 @@ function servePage(host: UtilityProcess, page: RunnerPage): void {
     const answer = (message: EngineHostMessage, ports: Electron.MessagePortMain[] = []): void => {
       if (host.pid !== undefined) host.postMessage(message, ports);
     };
-    const work = request.action === 'fresh' ? page.freshPage().then((port) => [port]) : page.reset().then(() => []);
+    // Begun inside a promise, so a page that throws at once still gets its answer.
+    const work = Promise.resolve().then(() => (request.action === 'fresh' ? page.freshPage().then((port) => [port]) : page.reset().then(() => [])));
     work.then(
       (ports) => answer({ type: 'page', id: request.id }, ports),
       (error: unknown) => answer({ type: 'page', id: request.id, error: error instanceof Error ? error.message : String(error) }),
@@ -229,7 +234,7 @@ export function connectEngineHost(
     engineHost.page?.destroy();
   });
 
-  void environment.then((variables) => {
+  environment.then((variables) => {
     // Replaced or disconnected while the variables loaded.
     if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
     const settings: EngineHostSettings = {
@@ -245,7 +250,7 @@ export function connectEngineHost(
     host.postMessage(message, [port1]);
     // The request id lets the renderer hand the port to the request it answers.
     contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
-  });
+  }).catch(reportConnectFailure);
 }
 
 // The host of an Elixir tab starts the BEAM runner itself; it gets the
@@ -264,14 +269,14 @@ function connectBeamHost(
   host.once('exit', () => {
     if (hosts.get(key) === engineHost) hosts.delete(key);
   });
-  void Promise.all([environment, beamLaunch()]).then(([variables, { launch, unavailable }]) => {
+  Promise.all([environment, beamLaunch()]).then(([variables, { launch, unavailable }]) => {
     if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
     const settings: BeamHostSettings = { launch, ...(unavailable ? { unavailable } : {}), workingDirectory, environment: variables };
     const { port1, port2 } = new MessageChannelMain();
     const message: EngineHostMessage = { type: 'beam-settings', settings };
     host.postMessage(message, [port1]);
     contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
-  });
+  }).catch(reportConnectFailure);
 }
 
 // The host of a Gleam tab gets a port to the app's one compiler beside the
@@ -288,7 +293,7 @@ function connectGleamHost(contents: WebContents, request: EnginePortAnswer, key:
     releaseGleamCompiler();
     if (hosts.get(key) === engineHost) hosts.delete(key);
   });
-  void environment.then((variables) => {
+  environment.then((variables) => {
     if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
     const packageStoreDirectory = packageStorePath();
     const settings: GleamHostSettings = { vendorRoot: gleamVendorRoot(), runWorkerPath: gleamRunWorkerPath, workingDirectory, packageStoreDirectory, environment: variables };
@@ -296,7 +301,7 @@ function connectGleamHost(contents: WebContents, request: EnginePortAnswer, key:
     const message: EngineHostMessage = { type: 'gleam-settings', settings };
     host.postMessage(message, [port1, compilerPort]);
     contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
-  });
+  }).catch(reportConnectFailure);
 }
 
 // The host of a Gleam tab on the BEAM gets both: the compiler's port, and the
@@ -319,14 +324,14 @@ function connectGleamBeamHost(
     releaseGleamCompiler();
     if (hosts.get(key) === engineHost) hosts.delete(key);
   });
-  void Promise.all([environment, beamLaunch()]).then(([variables, { launch, unavailable }]) => {
+  Promise.all([environment, beamLaunch()]).then(([variables, { launch, unavailable }]) => {
     if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
     const settings: GleamBeamHostSettings = { launch, ...(unavailable ? { unavailable } : {}), workingDirectory, environment: variables, vendorRoot: gleamVendorRoot() };
     const { port1, port2 } = new MessageChannelMain();
     const message: EngineHostMessage = { type: 'gleam-beam-settings', settings };
     host.postMessage(message, [port1, compilerPort]);
     contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
-  });
+  }).catch(reportConnectFailure);
 }
 
 /** Sends changed environment variables to every engine host; each tab's next run sees them. */

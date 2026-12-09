@@ -78,9 +78,12 @@ export class BeamService {
     if (this.check && !fresh) return this.check;
     const check = this.run(fresh);
     this.check = check;
-    void check.finally(() => {
-      if (this.check === check) this.check = null;
-    });
+    // Whoever awaits the check gets its failure; this chain only clears it, and must not be a second, unhandled one.
+    check
+      .finally(() => {
+        if (this.check === check) this.check = null;
+      })
+      .catch(() => undefined);
     return check;
   }
 

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { LICENSE_FILES, OPEN_LICENSE_FILE_CHANNEL, OPEN_LINK_CHANNEL, THIRD_PARTY_NOTICES_CHANNEL, THIRD_PARTY_NOTICES_FILE, isHttpsUrl } from '../shared/about.ts';
 import type { LicenseFile, ThirdPartyNotices } from '../shared/about.ts';
 import { gleamVendorRoot } from './engine-hosts.ts';
+import { guardedOn } from './main-errors.ts';
 
 // Not `require`: electron-vite puts a `const require` shim at the top of the
 // built main, and a second declaration of it in the bundle is a SyntaxError.
@@ -45,14 +46,14 @@ export function registerAboutIpc(mainDirectory: string, isTrustedSender: (frame:
     );
     return notices;
   });
-  ipcMain.on(OPEN_LINK_CHANNEL, (event, url: unknown) => {
+  guardedOn(OPEN_LINK_CHANNEL, (event, url: unknown) => {
     if (!isTrustedSender(event.senderFrame) || !isHttpsUrl(url)) {
       console.warn(`ignored ${OPEN_LINK_CHANNEL} from an untrusted sender or with a link that is not https`);
       return;
     }
     shell.openExternal(url).catch((error: unknown) => console.error(`cannot open ${url}`, error));
   });
-  ipcMain.on(OPEN_LICENSE_FILE_CHANNEL, (event, file: unknown) => {
+  guardedOn(OPEN_LICENSE_FILE_CHANNEL, (event, file: unknown) => {
     if (!isTrustedSender(event.senderFrame) || !isLicenseFile(file)) {
       console.warn(`ignored ${OPEN_LICENSE_FILE_CHANNEL} from an untrusted sender or for an unknown file`);
       return;

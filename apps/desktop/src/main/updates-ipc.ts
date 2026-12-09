@@ -1,8 +1,10 @@
-import { BrowserWindow, app, ipcMain, net } from 'electron';
+import { app, ipcMain, net } from 'electron';
 import type { WebFrameMain } from 'electron';
 
 import { UPDATE_DISMISS_CHANNEL, UPDATE_NOTICE_CHANGED_CHANNEL, UPDATE_NOTICE_CHANNEL, UPDATE_RESTART_CHANNEL } from '../shared/updates.ts';
 import type { UpdateNotice } from '../shared/updates.ts';
+import { sendToAllWindows } from './broadcast.ts';
+import { guardedOn } from './main-errors.ts';
 import { UpdateService, updateMode } from './updates.ts';
 import type { SelfUpdater } from './updates.ts';
 
@@ -34,22 +36,20 @@ export function registerUpdates(isTrustedSender: (frame: WebFrameMain | null) =>
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${UPDATE_NOTICE_CHANNEL}`);
     return updates.notice();
   });
-  ipcMain.on(UPDATE_RESTART_CHANNEL, (event) => {
+  guardedOn(UPDATE_RESTART_CHANNEL, (event) => {
     if (!isTrustedSender(event.senderFrame)) {
       console.warn(`ignored ${UPDATE_RESTART_CHANNEL} from an untrusted sender`);
       return;
     }
     updates.restart();
   });
-  ipcMain.on(UPDATE_DISMISS_CHANNEL, (event) => {
+  guardedOn(UPDATE_DISMISS_CHANNEL, (event) => {
     if (!isTrustedSender(event.senderFrame)) {
       console.warn(`ignored ${UPDATE_DISMISS_CHANNEL} from an untrusted sender`);
       return;
     }
     updates.dismiss();
   });
-  updates.onChange((notice) => {
-    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(UPDATE_NOTICE_CHANGED_CHANNEL, notice);
-  });
+  updates.onChange((notice) => sendToAllWindows(UPDATE_NOTICE_CHANGED_CHANNEL, notice));
   return updates;
 }

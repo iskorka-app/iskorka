@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { launchApp } from './app.ts';
+import { launchApp, openSettings } from './app.ts';
 import type { LaunchedApp } from './app.ts';
 
 interface MainProbe {
@@ -130,6 +130,28 @@ test('should copy the details of the error: version, stack and where the log is'
   errors.length = 0;
 });
 
+// A failure with an owner says what it cost: here a settings save that cannot
+// write (a folder where its temporary file goes). Main stays up and runs code.
+test('should say the settings were not saved when they cannot be written, and keep working', async () => {
+  launched = await launchApp();
+  const { app, window, errors, userDataDirectory } = launched;
+  await recordErrorBoxes(app);
+  mkdirSync(path.join(userDataDirectory, 'settings.json.tmp'));
+
+  await openSettings(app, window, 'general');
+  await window.getByTestId('show-undefined').check();
+
+  await expect(window.getByTestId('main-error-message')).toHaveText('The settings were not saved');
+  expect(mainLog(userDataDirectory)).toMatch(/ipc:settings:save .*\nError: The settings were not saved\n[\s\S]*Caused by: Error: E\w+: .*settings\.json\.tmp/);
+  await window.keyboard.press('Escape');
+  await window.getByTestId('code-editor').locator('.view-lines').click();
+  await window.keyboard.type('1 + 2');
+  await expect(window.locator('[data-testid="output-line"][data-line="1"]')).toHaveText('3');
+  expect(await shownErrorBoxes(app)).toEqual([]);
+  expect(errors.filter((error) => !error.includes('The settings were not saved'))).toEqual([]);
+  errors.length = 0;
+});
+
 // A main that fails while it starts used to leave a process with no window,
 // or Electron's dialog. It opens a window of its own that says so instead.
 for (const stage of ['load', 'ready'] as const) {
@@ -142,8 +164,7 @@ for (const stage of ['load', 'ready'] as const) {
     await expect(window.getByTestId('startup-failure-details')).toContainText('main.log');
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
     expect(mainLog(userDataDirectory)).toContain(`Error: startup failed on purpose at ${stage}`);
-    // A failure at load is printed before Playwright hands over the process's stderr; the log above has it.
-    if (stage === 'ready') await expect.poll(() => errors.find((error) => error.includes(`startup failed on purpose at ${stage}`))).toBeTruthy();
+    // Not checked on stderr: a failure this early can be printed before Playwright hands over the process's stderr. The log above has it.
     await test.info().attach(`startup failure at ${stage}`, { body: await window.screenshot(), contentType: 'image/png' });
 
     // Quit ends the process: nothing is left running without a window.

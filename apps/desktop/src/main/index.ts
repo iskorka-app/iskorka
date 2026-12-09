@@ -1,5 +1,5 @@
 // First: its error listeners must be in place before any other module runs.
-import { markStarted, registerMainErrorsIpc } from './main-errors.ts';
+import { guardedOn, markStarted, registerMainErrorsIpc, reportMainError } from './main-errors.ts';
 
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, nativeTheme, net, protocol, session } from 'electron';
 import type { WebContents, WebFrameMain } from 'electron';
@@ -115,6 +115,7 @@ import { PackageInstaller, packageFolders } from './package-installer.ts';
 import type { StoreRequest } from './package-installer.ts';
 import { InvalidSettingsError, SettingsStore, parseSettings } from './settings-store.ts';
 import { OLD_PROFILE_NAMES, migrateUserData } from './user-data-migration.ts';
+import { sendToAllWindows } from './broadcast.ts';
 import { registerUpdates } from './updates-ipc.ts';
 import { revealWindow } from './window-visibility.ts';
 
@@ -237,7 +238,11 @@ function saveDraftsFrom(drafts: DraftsStore, frame: WebFrameMain | null, channel
     console.warn(`ignored ${channel} from an untrusted sender`);
     return;
   }
-  drafts.save(parseDraftsState(state));
+  try {
+    drafts.save(parseDraftsState(state));
+  } catch (error) {
+    throw new Error('The drafts were not saved', { cause: error });
+  }
 }
 
 function registerEnvironmentIpc(environment: EnvironmentStore, installer: PackageInstaller): void {
@@ -291,7 +296,7 @@ function registerPackagesIpc(installer: PackageInstaller, drafts: DraftsStore): 
   // After a change every window hears of it: the packages panel and the editor's types.
   const change = async (request: StoreRequest): Promise<PackagesResult> => {
     const result = await installer.store(request);
-    if (result.ok) for (const window of BrowserWindow.getAllWindows()) window.webContents.send(PACKAGES_CHANGED_CHANNEL, result.installed);
+    if (result.ok) sendToAllWindows(PACKAGES_CHANGED_CHANNEL, result.installed);
     return result;
   };
   const invalid: PackagesResult = { ok: false, error: { code: 'EINVALIDSPEC', message: 'Expected a list of package names.' } };
@@ -394,7 +399,7 @@ function registerRecentFiles(recent: RecentFiles, drafts: DraftsStore): void {
   const updateMenu = (files: readonly string[]): void => updateApplicationMenu({ recent: { files, open: openInWindow, clear: () => recent.clear() } });
   recent.onChange((files) => {
     updateMenu(files);
-    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(RECENT_FILES_CHANGED_CHANNEL, files);
+    sendToAllWindows(RECENT_FILES_CHANGED_CHANNEL, files);
   });
   updateMenu(recent.list());
 }
@@ -443,9 +448,7 @@ function registerSnippets(store: SnippetStore): void {
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${SNIPPETS_IMPORT_CHANNEL}`);
     return importSnippets(BrowserWindow.fromWebContents(event.sender), store);
   });
-  store.onChange((snippets) => {
-    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(SNIPPETS_CHANGED_CHANNEL, snippets);
-  });
+  store.onChange((snippets) => sendToAllWindows(SNIPPETS_CHANGED_CHANNEL, snippets));
   store.watch();
 }
 
@@ -486,9 +489,7 @@ function registerBeam(beam: BeamService): void {
     await beam.prepare({ fresh: true });
     return beam.current();
   });
-  beam.onChange((status) => {
-    for (const window of BrowserWindow.getAllWindows()) window.webContents.send(BEAM_STATUS_CHANGED_CHANNEL, status);
-  });
+  beam.onChange((status) => sendToAllWindows(BEAM_STATUS_CHANGED_CHANNEL, status));
 }
 
 function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: EnvironmentStore, recent: RecentFiles): void {
@@ -500,9 +501,9 @@ function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: 
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${DRAFTS_LOAD_CHANNEL}`);
     return drafts.load();
   });
-  ipcMain.on(DRAFTS_SAVE_CHANNEL, (event, state: unknown) => saveDraftsFrom(drafts, event.senderFrame, DRAFTS_SAVE_CHANNEL, state));
+  guardedOn(DRAFTS_SAVE_CHANNEL, (event, state: unknown) => saveDraftsFrom(drafts, event.senderFrame, DRAFTS_SAVE_CHANNEL, state));
   // The renderer blocks on this channel, so it must get a reply on every path.
-  ipcMain.on(DRAFTS_SAVE_NOW_CHANNEL, (event, state: unknown) => {
+  guardedOn(DRAFTS_SAVE_NOW_CHANNEL, (event, state: unknown) => {
     try {
       saveDraftsFrom(drafts, event.senderFrame, DRAFTS_SAVE_NOW_CHANNEL, state);
     } finally {
@@ -513,7 +514,7 @@ function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: 
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${SETTINGS_LOAD_CHANNEL}`);
     return settings.load();
   });
-  ipcMain.on(SETTINGS_SAVE_CHANNEL, (event, value: unknown) => {
+  guardedOn(SETTINGS_SAVE_CHANNEL, (event, value: unknown) => {
     if (!isTrustedSender(event.senderFrame)) {
       console.warn(`ignored ${SETTINGS_SAVE_CHANNEL} from an untrusted sender`);
       return;
@@ -521,37 +522,37 @@ function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: 
     try {
       settings.save(parseSettings(value));
     } catch (error) {
-      if (!(error instanceof InvalidSettingsError)) throw error;
+      if (!(error instanceof InvalidSettingsError)) throw new Error('The settings were not saved', { cause: error });
       console.warn(`ignored ${SETTINGS_SAVE_CHANNEL} with invalid settings`, error);
     }
   });
   // While the settings record a shortcut, the menu must not run what the user presses.
-  ipcMain.on(SHORTCUT_RECORDING_CHANNEL, (event, recording: unknown) => {
+  guardedOn(SHORTCUT_RECORDING_CHANNEL, (event, recording: unknown) => {
     if (!isTrustedSender(event.senderFrame) || typeof recording !== 'boolean') return;
     if (recording !== menuState.recording) updateApplicationMenu({ recording });
   });
-  ipcMain.on(NATIVE_APPEARANCE_CHANNEL, (event, appearance: unknown) => {
+  guardedOn(NATIVE_APPEARANCE_CHANNEL, (event, appearance: unknown) => {
     if (!isTrustedSender(event.senderFrame) || !NATIVE_APPEARANCES.some((known) => known === appearance)) return;
     nativeTheme.themeSource = appearance as NativeAppearance;
   });
-  ipcMain.on(APP_MENU_CHANNEL, (event, x: unknown, y: unknown) => {
+  guardedOn(APP_MENU_CHANNEL, (event, x: unknown, y: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!isTrustedSender(event.senderFrame) || !window || !Number.isInteger(x) || !Number.isInteger(y)) return;
     Menu.getApplicationMenu()?.popup({ window, x: x as number, y: y as number });
   });
-  ipcMain.on(TITLE_BAR_COLORS_CHANNEL, (event, background: unknown, foreground: unknown) => {
+  guardedOn(TITLE_BAR_COLORS_CHANNEL, (event, background: unknown, foreground: unknown) => {
     if (!isTrustedSender(event.senderFrame) || !isHexColor(background) || !isHexColor(foreground)) return;
     if (process.platform === 'darwin') return;
     BrowserWindow.fromWebContents(event.sender)?.setTitleBarOverlay({ color: background, symbolColor: foreground, height: TITLE_BAR_HEIGHT });
   });
-  ipcMain.on(CLIPBOARD_WRITE_CHANNEL, (event, text: unknown) => {
+  guardedOn(CLIPBOARD_WRITE_CHANNEL, (event, text: unknown) => {
     if (!isTrustedSender(event.senderFrame) || typeof text !== 'string' || text.length > MAX_CLIPBOARD_TEXT_LENGTH) {
       console.warn(`ignored ${CLIPBOARD_WRITE_CHANNEL} from an untrusted sender or with bad text`);
       return;
     }
     clipboard.writeText(text).catch((error: unknown) => console.error('cannot copy to the clipboard', error));
   });
-  ipcMain.on(ENGINE_CONNECT_CHANNEL, (event, draftId: unknown, workingDirectory: unknown, draftEnvironment: unknown, requestId: unknown) => {
+  guardedOn(ENGINE_CONNECT_CHANNEL, (event, draftId: unknown, workingDirectory: unknown, draftEnvironment: unknown, requestId: unknown) => {
     if (
       !isTrustedSender(event.senderFrame) ||
       !isDraftId(draftId) ||
@@ -601,11 +602,11 @@ function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: 
     const { response } = window ? await dialog.showMessageBox(window, options) : await dialog.showMessageBox(options);
     return response === 0 ? 'save' : response === 1 ? 'discard' : 'cancel';
   });
-  ipcMain.on(FILE_WATCH_CHANNEL, (event, paths: unknown) => {
+  guardedOn(FILE_WATCH_CHANNEL, (event, paths: unknown) => {
     if (!isTrustedSender(event.senderFrame) || !Array.isArray(paths) || paths.length > MAX_WATCHED_FILES) return;
     watchFilesOf(event.sender, paths.filter((file): file is string => isFolderPath(file) && isCodeFile(file)));
   });
-  ipcMain.on(WINDOW_CLOSE_ANSWER_CHANNEL, (event, close: unknown) => {
+  guardedOn(WINDOW_CLOSE_ANSWER_CHANNEL, (event, close: unknown) => {
     if (!isTrustedSender(event.senderFrame)) return;
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!window) return;
@@ -625,14 +626,14 @@ function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: 
     const result = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
-  ipcMain.on(RUNNER_VIEW_CHANNEL, (event, draftId: unknown, bounds: unknown) => {
+  guardedOn(RUNNER_VIEW_CHANNEL, (event, draftId: unknown, bounds: unknown) => {
     if (!isTrustedSender(event.senderFrame) || !isDraftId(draftId) || (bounds !== null && !isViewBounds(bounds))) {
       console.warn(`ignored ${RUNNER_VIEW_CHANNEL} from an untrusted sender or with bad bounds`);
       return;
     }
     placeRunnerPage(event.sender, draftId, bounds);
   });
-  ipcMain.on(ENGINE_DISCONNECT_CHANNEL, (event, draftId: unknown) => {
+  guardedOn(ENGINE_DISCONNECT_CHANNEL, (event, draftId: unknown) => {
     if (!isTrustedSender(event.senderFrame) || !isDraftId(draftId)) return;
     disconnectEngineHost(event.sender, draftId);
   });
@@ -703,7 +704,7 @@ function createWindow(theme: ThemeDefinition): void {
       revealWindow(window);
     }, SHOW_FALLBACK_DELAY_MS);
   });
-  void window.loadURL(devServerUrl ?? APP_ENTRY_URL);
+  window.loadURL(devServerUrl ?? APP_ENTRY_URL).catch((error: unknown) => reportMainError(new Error('The window did not load', { cause: error }), 'window:load'));
 }
 
 lockDownWebContents();
@@ -726,7 +727,7 @@ void app.whenReady().then(() => {
   if (failStartupAt === 'ready') throw new Error('startup failed on purpose at ready');
   serveRenderer();
   const environment = new EnvironmentStore(app.getPath('userData'), electronSecrets);
-  void environment.load();
+  environment.load().catch((error: unknown) => reportMainError(new Error('The environment variables were not loaded', { cause: error }), 'environment:load'));
   const settings = new SettingsStore(app.getPath('userData'));
   const draftsStore = new DraftsStore(app.getPath('userData'));
   const recent = new RecentFiles(app.getPath('userData'));

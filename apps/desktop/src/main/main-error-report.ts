@@ -27,8 +27,17 @@ export interface MainErrorReportOptions {
 }
 
 /** Text of whatever was thrown or rejected; a value whose toString throws still gets one. */
+/** Causes followed past the error itself; a chain can loop. */
+const MAX_CAUSES = 5;
+
+/** An error's stack, and the stacks of the errors it was caused by. */
+function stackOf(error: Error, depth = 0): string {
+  const stack = error.stack ?? `${error.name}: ${error.message}`;
+  return error.cause instanceof Error && depth < MAX_CAUSES ? `${stack}\nCaused by: ${stackOf(error.cause, depth + 1)}` : stack;
+}
+
 function describe(error: unknown): { message: string; text: string } {
-  if (error instanceof Error) return { message: error.message, text: error.stack ?? `${error.name}: ${error.message}` };
+  if (error instanceof Error) return { message: error.message, text: stackOf(error) };
   try {
     const text = String(error);
     return { message: text, text };
