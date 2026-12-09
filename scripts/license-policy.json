@@ -38,6 +38,12 @@
   "scan": {
     "$comment": "For scripts/check-scancode.mjs: SPDX ids ScanCode may not find in the files the app ships (regular expressions, case-insensitive), and reviewed exceptions: a path pattern, the exact expression found there and why it is fine.",
     "denyPatterns": ["^GPL-", "^LGPL-", "^AGPL-", "^SSPL-", "^BUSL-", "^CC-BY-NC", "Commons-Clause", "^LicenseRef-scancode-(proprietary|commercial)-license"],
-    "exceptions": []
+    "exceptions": [
+      {
+        "path": "/node_modules/@npmcli/package-json/lib/license\\.js$",
+        "expression": "LicenseRef-scancode-proprietary-license",
+        "reason": "Code that validates a package.json license field and accepts the string \"UNLICENSED\"; ScanCode reads the string as a license. The package is ISC."
+      }
+    ]
   }
 }
