@@ -25,6 +25,7 @@ import type { AppInfo } from '../../../shared/ipc.ts';
 import { SYSTEM_THEME, THEMES } from '../../../shared/themes.ts';
 import type { ThemeKind } from '../../../shared/themes.ts';
 import { EnvironmentPicker } from '../drafts/EnvironmentPicker.tsx';
+import { AboutSection } from './AboutSection.tsx';
 import { ElixirSection } from './ElixirSection.tsx';
 import { EnvironmentSection } from './EnvironmentSection.tsx';
 
@@ -572,12 +573,18 @@ const SECTIONS = [
   { id: 'keys', label: 'Keyboard Shortcuts' },
   { id: 'elixir', label: 'Elixir' },
   { id: 'environment', label: 'Environment variables' },
+  { id: 'about', label: 'About' },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
 
+/** Each new count opens the dialog (if it is closed), on `section` if it names one, else where it was. */
+export interface SettingsRequest {
+  count: number;
+  section: SectionId | null;
+}
+
 interface SettingsDialogProps {
-  /** Each increment opens the dialog (if it is closed). */
-  openRequests: number;
+  request: SettingsRequest;
   appInfo: AppInfo | null;
   settings: Settings;
   onChange: (change: Partial<Settings>) => void;
@@ -589,7 +596,7 @@ interface SettingsDialogProps {
 // gets Esc and a focus trap from the platform and needs no extra preload or
 // IPC trust. Sections on the left; the dialog remembers the
 // last one while the app runs.
-export function SettingsDialog({ openRequests, settings, appInfo, onChange, onOpenChange }: SettingsDialogProps) {
+export function SettingsDialog({ request, settings, appInfo, onChange, onOpenChange }: SettingsDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => onOpenChange(open), [open, onOpenChange]);
@@ -597,12 +604,13 @@ export function SettingsDialog({ openRequests, settings, appInfo, onChange, onOp
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (openRequests > 0 && !dialog.open) {
+    if (!dialog || request.count === 0) return;
+    if (request.section) setSection(request.section);
+    if (!dialog.open) {
       dialog.showModal();
       setOpen(true);
     }
-  }, [openRequests]);
+  }, [request]);
 
   // Up and down move between sections, like in a vertical tab list.
   const onNavKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
@@ -646,6 +654,7 @@ export function SettingsDialog({ openRequests, settings, appInfo, onChange, onOp
           {section === 'keys' ? <KeybindingsSection settings={settings} onChange={onChange} /> : null}
           {section === 'elixir' ? <ElixirSection settings={settings} onChange={onChange} /> : null}
           {section === 'environment' ? <EnvironmentSection open={open} /> : null}
+          {section === 'about' ? <AboutSection appInfo={appInfo} /> : null}
         </div>
       </div>
       <div className="settings-actions">

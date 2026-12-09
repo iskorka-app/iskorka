@@ -87,6 +87,7 @@ import {
 import type { PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from '../shared/packages.ts';
 import { SETTINGS_LOAD_CHANNEL, SETTINGS_SAVE_CHANNEL } from '../shared/settings.ts';
 import type { Settings } from '../shared/settings.ts';
+import { registerAboutIpc } from './about.ts';
 import { needsArrowCursor } from './arrow-cursor.ts';
 import { allowWriting, openCodeFiles, readCodeFile, saveCodeFile, saveCodeFileAs } from './code-files.ts';
 import { offerDraftFolderMove } from './draft-folder-move.ts';
@@ -496,7 +497,7 @@ function registerBeam(beam: BeamService): void {
 function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: EnvironmentStore, recent: RecentFiles): void {
   ipcMain.handle(APP_INFO_CHANNEL, (event): AppInfo => {
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${APP_INFO_CHANNEL}`);
-    return { electron: process.versions.electron, node: process.versions.node, chrome: process.versions.chrome };
+    return { name: app.name, version: app.getVersion(), electron: process.versions.electron, node: process.versions.node, chrome: process.versions.chrome };
   });
   ipcMain.handle(DRAFTS_LOAD_CHANNEL, (event): DraftsState => {
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${DRAFTS_LOAD_CHANNEL}`);
@@ -728,6 +729,7 @@ void app.whenReady().then(() => {
   const draftsStore = new DraftsStore(app.getPath('userData'));
   const recent = new RecentFiles(app.getPath('userData'));
   registerIpc(draftsStore, settings, environment, recent);
+  registerAboutIpc(mainDirectory, isTrustedSender);
   menuState = { ...menuState, keybindings: settings.load().keybindings };
   registerRecentFiles(recent, draftsStore);
   // The snippets folder is a setting; a saved change moves the store there.

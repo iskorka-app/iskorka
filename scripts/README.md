@@ -4,6 +4,7 @@
 |---|---|---|---:|---:|---:|---|
 | `scripts/check-licenses.mjs` | active | Checks the licenses of prod and dev dependencies against `scripts/license-policy.json`. Exits with code 1 on a violation | yes | not needed, read-only | not needed | 2026-11-23 |
 | `scripts/check-scancode.mjs` | active | Checks a ScanCode scan of the packaged app's files against the `scan` section of `scripts/license-policy.json` (run by the release workflow). Exits with code 1 on a denied license | yes | not needed, read-only | not needed | 2026-12-09 |
+| `scripts/generate-third-party-notices.mjs` | active | Writes the third-party notices of the desktop app (name, version, license, homepage and full texts of everything it ships) into one JSON file. Runs on every build of the app (`apps/desktop/build/third-party-notices.ts`) | yes | not needed, writes one build output | not needed, takes under a second | 2026-12-09 |
 | `scripts/vendor-gleam.mjs` | active | Puts compiler-wasm, the prelude, the stdlib and the stdlib cache from the native `gleam` of the same version into `packages/engine-gleam/vendor/`, with a sha256 manifest. Run it only when versions change, on macOS or Linux | yes | yes (`--dry-run`) | not needed, takes seconds | 2026-11-25 |
 
 ## License policy

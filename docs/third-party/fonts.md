@@ -9,7 +9,7 @@ The default font of the editor and the output is JetBrains Mono. It is bundled w
 ## OFL-1.1 terms
 
 - **Distribution.** The font may be bundled with the app, but it may not be sold on its own.
-- **Copyright and license.** They must ship with the font. The text is in the package's `LICENSE` file and goes on the app's About → Licenses screen.
+- **Copyright and license.** They must ship with the font. The text is in the package's `LICENSE` file and is shown in the app's Settings → About, under Open-source licenses, with the font's name from the table above.
 - **Font name.** JetBrains Mono has no Reserved Font Name. Fontsource splits the font into subsets by `unicode-range`; this does not require renaming it.
 
 A production dependency under OFL-1.1 passes the license check only through a per-package exception in `scripts/license-policy.json`.

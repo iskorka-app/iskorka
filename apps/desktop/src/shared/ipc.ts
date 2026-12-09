@@ -1,5 +1,6 @@
 // IPC contract between main, preload and renderer.
 
+import type { LicenseFile, ThirdPartyNotices } from './about.ts';
 import type { DraftsState, Environment } from './drafts.ts';
 import type { EnvironmentStatus } from './environment.ts';
 import type { FolderMoveResult, OpenedFile, SaveResult, UnsavedChoice } from './files.ts';
@@ -69,7 +70,9 @@ export type MenuCommand =
   | 'open-file'
   | 'save'
   | 'save-as'
-  | 'format-document';
+  | 'format-document'
+  /** About in the app's menu: the settings, on their About section. No shortcut, so not in the keybindings. */
+  | 'open-about';
 
 /** Data of the window message that carries a draft's engine port. */
 export interface EnginePortMessage {
@@ -89,6 +92,9 @@ export interface EnginePortAnswer {
 export const ENGINE_REQUEST_ID_PATTERN = /^[0-9a-f-]{36}$/;
 
 export interface AppInfo {
+  /** The product name and version of package.json, as app.name and app.getVersion() give them. */
+  name: string;
+  version: string;
   electron: string;
   node: string;
   chrome: string;
@@ -199,4 +205,10 @@ export interface IskorkaApi {
   setRecordingShortcut: (recording: boolean) => void;
   /** Subscribes to menu commands; returns an unsubscribe function. */
   onMenuCommand: (listener: (command: MenuCommand) => void) => () => void;
+  /** The licenses of what the app ships from others, for Settings → About. */
+  thirdPartyNotices: () => Promise<ThirdPartyNotices>;
+  /** Opens an https link in the system browser; main refuses any other. */
+  openLink: (url: string) => void;
+  /** Opens a license file the app ships but does not show, in the default app for it. */
+  openLicenseFile: (file: LicenseFile) => void;
 }

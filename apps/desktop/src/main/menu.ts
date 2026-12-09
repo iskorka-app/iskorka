@@ -20,11 +20,11 @@ function command(id: MenuCommand, shortcutOf: ShortcutOf, label = COMMANDS.find(
 }
 
 // Electron's appMenu role has no Settings item, so the macOS app menu is spelled out.
-function macAppMenu(settings: MenuItemConstructorOptions): MenuItemConstructorOptions {
+function macAppMenu(about: MenuItemConstructorOptions, settings: MenuItemConstructorOptions): MenuItemConstructorOptions {
   return {
     label: app.name,
     submenu: [
-      { role: 'about' },
+      about,
       { type: 'separator' },
       settings,
       { type: 'separator' },
@@ -90,7 +90,9 @@ export interface ApplicationMenuState {
 
 // Replaces Electron's default menu: View → Reload owned Cmd+R and File → Close
 // Window owned Cmd+W; here they run the draft and close the draft. Settings sit
-// in the app menu on macOS and in File elsewhere, as each platform expects.
+// in the app menu on macOS and in File elsewhere, as each platform expects;
+// About, in the app menu on macOS and in Help elsewhere, opens the settings'
+// About section, with the app's version and licenses, instead of Electron's panel.
 // Installed again whenever the recent files or the keybindings change.
 //
 // The menu runs the commands' shortcuts, even with the focus
@@ -102,11 +104,12 @@ export function installApplicationMenu({ recent, keybindings, recording }: Appli
   const isMac = process.platform === 'darwin';
   const shortcutOf: ShortcutOf = (id) => (recording ? undefined : acceleratorOf(chordOf(id, keybindings)));
   const settings = command('open-settings', shortcutOf, isMac ? 'Settings…' : 'Settings');
+  const about: MenuItemConstructorOptions = { id: 'open-about', label: `About ${app.name}`, click: sendCommand('open-about') };
   const fileEnd: MenuItemConstructorOptions[] = isMac
     ? [{ role: 'close', accelerator: 'CmdOrCtrl+Shift+W' }]
     : [{ type: 'separator' }, settings, { type: 'separator' }, { role: 'quit' }];
   const template: MenuItemConstructorOptions[] = [
-    ...(isMac ? [macAppMenu(settings)] : []),
+    ...(isMac ? [macAppMenu(about, settings)] : []),
     {
       label: 'File',
       submenu: [
@@ -141,6 +144,7 @@ export function installApplicationMenu({ recent, keybindings, recording }: Appli
       submenu: [...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as const]), { role: 'togglefullscreen' }],
     },
     { role: 'windowMenu' },
+    ...(isMac ? [] : [{ label: 'Help', submenu: [about] }]),
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

@@ -707,6 +707,7 @@ body,
 .settings select,
 .settings input[type='number'],
 .settings input[type='password'],
+.settings input[type='search'],
 .settings input:not([type]) {
   padding: 3px 6px;
   border: 1px solid var(--border);
@@ -852,6 +853,79 @@ body,
   background: var(--bg);
   font-family: var(--code-font);
   font-size: 11px;
+  white-space: pre-wrap;
+}
+
+/* About: the app, then the licenses of what it ships, each opened in place. */
+.settings a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.settings a:hover {
+  text-decoration: underline;
+}
+
+.settings input[type='search'] {
+  flex: 1;
+}
+
+.notice-group {
+  margin: 8px 0 2px;
+  font-size: inherit;
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.notice-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notice summary {
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.notice summary:hover {
+  background: var(--hover);
+}
+
+.notice-version,
+.notice-license {
+  color: var(--muted);
+}
+
+.notice-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 4px 10px 18px;
+  overflow-wrap: anywhere;
+}
+
+.notice-file {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: 2px;
+}
+
+.notice-text {
+  max-height: 200px;
+  margin: 0;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  /* Flowing paragraphs (readableLicenseText) read better in the UI's font. */
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.45;
   white-space: pre-wrap;
 }
 

@@ -17,4 +17,4 @@ The app's themes (`apps/desktop/src/shared/themes.ts`) are our own palettes, car
 | GitHub Dark, GitHub Light | github.com/primer/github-vscode-theme | MIT |
 | Solarized Light | ethanschoonover.com/solarized, github.com/altercation/solarized | MIT |
 
-Add a new theme only if it has an open license, and only with an entry here.
+Add a new theme only if it has an open license, and only with an entry here. The table is the list of palettes in the app's Settings → About (`scripts/generate-third-party-notices.mjs` reads it), and its test checks that every theme of the app has a row.

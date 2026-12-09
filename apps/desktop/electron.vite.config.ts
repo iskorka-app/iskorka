@@ -3,6 +3,7 @@ import { defineConfig } from 'electron-vite';
 
 import { editorTypes } from './build/editor-types.ts';
 import { runnerPage } from './build/runner-page.ts';
+import { thirdPartyNotices } from './build/third-party-notices.ts';
 
 // Non-standard port, checked free with `lsof` on 2026-11-23 (3000/5173 & co. are
 // taken by other projects). strictPort makes a clash fail loudly.
@@ -15,7 +16,7 @@ const WORKSPACE_PACKAGES = ['@iskorka/engine-js', '@iskorka/engine-protocol', '@
 
 export default defineConfig({
   main: {
-    plugins: [runnerPage()],
+    plugins: [runnerPage(), thirdPartyNotices()],
     build: { externalizeDeps: { exclude: WORKSPACE_PACKAGES } },
   },
   preload: {

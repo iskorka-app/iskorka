@@ -189,7 +189,8 @@ test('should move between settings sections with the arrow keys', async () => {
   await expect(window.getByTestId('theme')).toBeVisible();
   await window.keyboard.press('ArrowUp');
   await window.keyboard.press('ArrowUp');
-  await expect(window.getByTestId('settings-section-environment')).toHaveAttribute('aria-selected', 'true');
-  await expect(window.getByTestId('environment')).toBeVisible();
+  // Up from the first section goes round to the last one.
+  await expect(window.getByTestId('settings-section-about')).toHaveAttribute('aria-selected', 'true');
+  await expect(window.getByTestId('about')).toBeVisible();
   expect(launched.errors).toEqual([]);
 });

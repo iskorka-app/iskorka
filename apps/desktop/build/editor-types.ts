@@ -40,6 +40,11 @@ function packagesOf(set: string): Array<[string, string]> {
   throw new Error(`unknown editor typings ${set}`);
 }
 
+/** Folders of the packages whose typings the renderer bundles: their licenses go into the app's notices. */
+export function editorTypePackages(): string[] {
+  return ['node', 'react'].flatMap((set) => packagesOf(set).map(([, directory]) => directory));
+}
+
 /**
  * `virtual:editor-types/node` and `virtual:editor-types/react`: a default
  * export mapping `file:///node_modules/<package>/<file>` to its text.

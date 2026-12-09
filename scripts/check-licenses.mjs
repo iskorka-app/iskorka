@@ -4,7 +4,7 @@
  * Script: Check dependency licenses against the project license policy.
  *
  * Created: 2026-11-23
- * Last updated: 2026-11-24 (runs pnpm through a shell on Windows)
+ * Last updated: 2026-12-09 (exports readLicensesReport for the app's notices)
  * Status: active
  * Owner/author: Claude (agent) for Iskorka
  *
@@ -65,6 +65,7 @@
  *   - scripts/check-licenses.test.mjs
  *   - scripts/README.md
  *   - docs/third-party/fonts.md, docs/third-party/npm.md (terms of the exceptions)
+ *   - scripts/generate-third-party-notices.mjs (lists the same packages with their texts)
  *
  * Removal/deprecation:
  *   Keep for the life of the project. Replace only with an equivalent gate.
@@ -114,15 +115,22 @@ function parseArgs(argv) {
   return options;
 }
 
-function readLicensesReport(scope, inputPath) {
+/**
+ * The packages of one scope (prod or dev) with their licenses, from pnpm or
+ * from a saved report. `filter` narrows the workspace to the projects pnpm's
+ * --filter selects, e.g. `@iskorka/desktop...` for the app and the workspace
+ * packages it depends on. `paths` are the installed folders, one per version.
+ */
+export function readLicensesReport(scope, inputPath, { filter } = {}) {
+  const args = [...(filter ? ['--filter', filter] : []), 'licenses', 'list', `--${scope}`, '--json'];
   const raw = inputPath
     ? fs.readFileSync(inputPath, 'utf8')
     : // pnpm is pnpm.cmd on Windows, which Node starts only through a shell.
-      execFileSync('pnpm', ['licenses', 'list', `--${scope}`, '--json'], { encoding: 'utf8', shell: process.platform === 'win32' });
+      execFileSync('pnpm', args, { encoding: 'utf8', shell: process.platform === 'win32' });
   if (raw.trim().startsWith(NO_PACKAGES_MARKER)) return [];
   const byLicense = JSON.parse(raw);
   return Object.entries(byLicense).flatMap(([license, packages]) =>
-    packages.map((pkg) => ({ name: pkg.name, versions: pkg.versions, license })),
+    packages.map((pkg) => ({ name: pkg.name, versions: pkg.versions, paths: pkg.paths ?? [], license })),
   );
 }
 

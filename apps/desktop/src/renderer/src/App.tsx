@@ -31,6 +31,7 @@ import type { SidePanelId } from './layout/ActivityBar.tsx';
 import { SidePanel } from './layout/SidePanel.tsx';
 import { EnvironmentSection } from './settings/EnvironmentSection.tsx';
 import { SettingsDialog } from './settings/SettingsDialog.tsx';
+import type { SettingsRequest } from './settings/SettingsDialog.tsx';
 import { SnippetsPanel } from './snippets/SnippetsPanel.tsx';
 import type { NewSnippet } from './snippets/SnippetsPanel.tsx';
 import { useSnippets } from './snippets/use-snippets.ts';
@@ -46,7 +47,7 @@ export function App() {
   const [editorFooterSlot, setEditorFooterSlot] = useState<HTMLElement | null>(null);
   // A count rather than a flag: Esc and Cmd+, in a row would otherwise batch
   // into "still open" and the dialog would not reopen.
-  const [settingsRequests, setSettingsRequests] = useState(0);
+  const [settingsRequest, setSettingsRequest] = useState<SettingsRequest>({ count: 0, section: null });
   const { settings, update: updateSettings } = useSettings();
   const shown = settings ?? DEFAULT_SETTINGS;
   const settingsRef = useRef(settings);
@@ -98,7 +99,8 @@ export function App() {
     [],
   );
   const activeSession = (): DraftSessionControls | undefined => (activeId ? sessionsRef.current.get(activeId) : undefined);
-  const openSettings = useCallback(() => setSettingsRequests((count) => count + 1), []);
+  const openSettings = useCallback(() => setSettingsRequest(({ count }) => ({ count: count + 1, section: null })), []);
+  const openAbout = useCallback(() => setSettingsRequest(({ count }) => ({ count: count + 1, section: 'about' })), []);
   const recentFiles = useRecentFiles();
   const changeWebViewShare = useCallback((share: number) => updateSettings({ webViewShare: share }), [updateSettings]);
   const showWebView = useCallback(() => updateSettings({ showWebView: true }), [updateSettings]);
@@ -329,6 +331,7 @@ export function App() {
       else if (command === 'new-draft') create();
       else if (command === 'reopen-draft') reopen();
       else if (command === 'open-settings') openSettings();
+      else if (command === 'open-about') openAbout();
       else if (command === 'toggle-logpoint') editorControlsRef.current?.toggleLogpointAtCursor();
       else if (command === 'clear-logpoints') editorControlsRef.current?.clearLogpoints();
       else if (command === 'choose-working-folder' && activeId) chooseFolderFor(activeId);
@@ -342,7 +345,7 @@ export function App() {
         if (shown) void saveDraft(shown, command === 'save-as');
       }
     },
-    [activeId, chooseFolderFor, closeTab, create, current, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory],
+    [activeId, chooseFolderFor, closeTab, create, current, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory],
   );
   const runCommandRef = useRef(runCommand);
   runCommandRef.current = runCommand;
@@ -505,7 +508,7 @@ export function App() {
             ))}
         </main>
       </div>
-      {settings ? <SettingsDialog openRequests={settingsRequests} settings={settings} appInfo={appInfo} onChange={updateSettings} onOpenChange={setSettingsOpen} /> : null}
+      {settings ? <SettingsDialog request={settingsRequest} settings={settings} appInfo={appInfo} onChange={updateSettings} onOpenChange={setSettingsOpen} /> : null}
     </div>
   );
 }

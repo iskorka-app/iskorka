@@ -66,6 +66,23 @@ test('should carry the licenses of Electron and Chromium', () => {
   expect(existsSync(path.join(BUNDLE, 'Contents', 'Resources', 'LICENSES.chromium.html'))).toBe(true);
 });
 
+// The build writes the notices of Settings → About into out/, which is
+// packed into the archive; main reads them from there.
+test('should carry the third-party notices with the license texts of bundled packages', async () => {
+  launched = await launchApp({ executablePath: EXECUTABLE });
+  // The page is `page`: inside evaluate, `window` is the app's own window.
+  const { window: page, errors } = launched;
+  const { groups } = await page.evaluate(() => window.iskorka.thirdPartyNotices());
+  const notices = groups.flatMap((group) => group.notices);
+  // Bundled into the renderer: the packed node_modules does not have it, so its license travels only here.
+  const monaco = notices.find((notice) => notice.name === 'monaco-editor');
+  expect(monaco?.texts.map((text) => text.file)).toContain('LICENSE');
+  expect(monaco?.texts[0]?.text).toContain('Copyright (c) 2016 - present Microsoft Corporation');
+  expect(notices.find((notice) => notice.name === 'electron')?.texts[0]?.text).toContain('Copyright (c) Electron contributors');
+  expect(notices.find((notice) => notice.name === 'Chromium')?.file).toBe('chromium');
+  expect(errors).toEqual([]);
+});
+
 test("should show the brand's icon, not Electron's", () => {
   const plist = path.join(BUNDLE, 'Contents', 'Info.plist');
   const iconFile = execFileSync('plutil', ['-extract', 'CFBundleIconFile', 'raw', plist], { encoding: 'utf8' }).trim();

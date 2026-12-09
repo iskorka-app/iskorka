@@ -32,4 +32,6 @@ The full list, with the texts, is `gleam-licences.html`. There is no copyleft st
 
 **The glance fork** is a modified work under Apache-2.0. The changes are in `glance-fork/glance.patch`; a notice about them sits at the top of the modified `glance.gleam` (Apache-2.0 §4(b)).
 
+The first table is also what the app's Settings → About says about each file in `licences/`, and the crates table is its note on `gleam-licences.html`: `scripts/generate-third-party-notices.mjs` reads them on every build and fails on a file the table does not list.
+
 Add a new version of the compiler or of a package only with an entry here and a rerun of `node scripts/vendor-gleam.mjs`. `packages/engine-gleam/test/vendor.test.ts` checks the files against the manifest, and `e2e/packaged.spec.ts` checks them against the build.

@@ -24,7 +24,7 @@
       },
       "spdx-exceptions": {
         "license": "CC-BY-3.0",
-        "reason": "A JSON list of SPDX license exception ids, pulled in by @npmcli/arborist and pacote through @npmcli/package-json. Data, not code; CC-BY needs only attribution, which docs/third-party/npm.md records for the app's About → Licenses screen."
+        "reason": "A JSON list of SPDX license exception ids, pulled in by @npmcli/arborist and pacote through @npmcli/package-json. Data, not code; CC-BY needs only attribution, which docs/third-party/npm.md records and the app shows in Settings → About."
       }
     }
   },

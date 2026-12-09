@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { IpcRendererEvent } from 'electron';
 
+import { OPEN_LICENSE_FILE_CHANNEL, OPEN_LINK_CHANNEL, THIRD_PARTY_NOTICES_CHANNEL } from '../shared/about.ts';
+import type { ThirdPartyNotices } from '../shared/about.ts';
 import { DRAFTS_LOAD_CHANNEL, DRAFTS_SAVE_CHANNEL, DRAFTS_SAVE_NOW_CHANNEL } from '../shared/drafts.ts';
 import type { DraftsState } from '../shared/drafts.ts';
 import { BEAM_CHECK_CHANNEL, BEAM_STATUS_CHANGED_CHANNEL, BEAM_STATUS_CHANNEL } from '../shared/beam.ts';
@@ -182,6 +184,9 @@ const api: IskorkaApi = {
     ipcRenderer.on(MENU_COMMAND_CHANNEL, handler);
     return () => ipcRenderer.removeListener(MENU_COMMAND_CHANNEL, handler);
   },
+  thirdPartyNotices: () => ipcRenderer.invoke(THIRD_PARTY_NOTICES_CHANNEL) as Promise<ThirdPartyNotices>,
+  openLink: (url) => ipcRenderer.send(OPEN_LINK_CHANNEL, url),
+  openLicenseFile: (file) => ipcRenderer.send(OPEN_LICENSE_FILE_CHANNEL, file),
 };
 
 contextBridge.exposeInMainWorld('iskorka', api);

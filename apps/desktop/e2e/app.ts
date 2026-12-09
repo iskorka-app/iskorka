@@ -77,6 +77,7 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   const app = await electron.launch(
     options.executablePath === undefined ? { args: [MAIN_ENTRY, ...switches], env } : { executablePath: options.executablePath, args: switches, env },
   );
+  const errors: string[] = [];
   if (process.env.CI) {
     // In CI the app's own logs are the only clue when a window misbehaves.
     app.process().stdout?.on('data', (chunk: Buffer) => process.stdout.write(`[app] ${chunk}`));
@@ -101,7 +102,6 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
     });
     expect(state).toEqual({ opacity: 0, focused: false });
   }
-  const errors: string[] = [];
   window.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
@@ -127,7 +127,7 @@ export async function clickMenuItem(app: ElectronApplication, id: string): Promi
   await app.evaluate(({ Menu }, itemId) => Menu.getApplicationMenu()?.getMenuItemById(itemId)?.click(), id);
 }
 
-export type SettingsSection = 'general' | 'appearance' | 'run' | 'formatting' | 'keys' | 'elixir' | 'environment';
+export type SettingsSection = 'general' | 'appearance' | 'run' | 'formatting' | 'keys' | 'elixir' | 'environment' | 'about';
 
 /** Opens the settings from the application menu on one of their sections. */
 export async function openSettings(app: ElectronApplication, window: Page, section: SettingsSection): Promise<void> {
