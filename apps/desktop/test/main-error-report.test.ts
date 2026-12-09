@@ -7,7 +7,8 @@ import { MainErrorReport } from '../src/main/main-error-report.ts';
 import type { MainErrorReportOptions } from '../src/main/main-error-report.ts';
 import type { MainErrorNotice } from '../src/shared/main-errors.ts';
 
-const HOME = '/Users/someone';
+// Built with the platform's separator, as os.homedir() and the profile path are.
+const HOME = path.join(path.sep, 'Users', 'someone');
 const NOW = new Date('2026-12-09T12:00:00.000Z');
 
 let root: string | undefined;
@@ -93,7 +94,7 @@ describe('MainErrorReport', () => {
     expect(details).toContain('Iskorka 0.1.0 on darwin-arm64');
     expect(details).toContain('2026-12-09T12:00:00.000Z, rejection');
     expect(details).toContain('at tick (~/Applications/Iskorka.app/main/updates.js:10:5)');
-    expect(details).toContain('Log: ~/Library/Iskorka/logs/main.log');
+    expect(details).toContain(`Log: ${path.join('~', 'Library', 'Iskorka', 'logs', 'main.log')}`);
     expect(details).not.toContain(HOME);
   });
 
