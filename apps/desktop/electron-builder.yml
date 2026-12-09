@@ -43,6 +43,10 @@ electronFuses:
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
 
+# Swaps Electron's ffmpeg for its build without proprietary codecs
+# (build/after-pack.mjs).
+afterPack: build/after-pack.mjs
+
 # Native code cannot run from inside the archive: oxc's bindings and esbuild's
 # executable.
 asarUnpack:

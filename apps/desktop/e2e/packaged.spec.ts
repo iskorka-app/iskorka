@@ -1,5 +1,7 @@
 import { FuseState, FuseV1Options, getCurrentFuseWire } from '@electron/fuses';
+import { downloadArtifact } from '@electron/get';
 import { expect, test } from '@playwright/test';
+import extract from 'extract-zip';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -133,6 +135,27 @@ test('should bundle a package of the store for a Browser draft', async () => {
   const { window, errors } = launched;
   await expect(outputLine(window, 2)).toHaveText('function', { timeout: 30_000 });
   expect(errors).toEqual([]);
+});
+
+// build/after-pack.mjs: the app ships Electron's ffmpeg without proprietary
+// codecs. Not checked through the page: canPlayType answers from Chromium's
+// build flags, and macOS decodes H.264 itself. Not byte for byte either: the
+// bundle's signature rewrites the library. Electron's own ffmpeg is nearly
+// twice the size of the open-codecs one (2.3 against 1.3 MB in 45.4.1).
+test('should carry the ffmpeg without proprietary codecs', async () => {
+  test.skip(process.platform !== 'darwin', 'the bundle layout of macOS');
+  const library = path.join('Contents', 'Frameworks', 'Electron Framework.framework', 'Versions', 'A', 'Libraries', 'libffmpeg.dylib');
+  const electronDist = fileURLToPath(new URL('../node_modules/electron/dist/Electron.app', import.meta.url));
+  const { version } = JSON.parse(readFileSync(fileURLToPath(new URL('../node_modules/electron/package.json', import.meta.url)), 'utf8'));
+  // Cached by the build that ran the hook: no download here.
+  const zip = await downloadArtifact({ version, artifactName: 'ffmpeg', platform: 'darwin', arch: process.arch });
+  root = mkdtempSync(path.join(os.tmpdir(), 'iskorka-ffmpeg-'));
+  await extract(zip, { dir: root });
+  const shipped = statSync(path.join(BUNDLE, library)).size;
+  const openCodecs = statSync(path.join(root, 'libffmpeg.dylib')).size;
+  const stock = statSync(path.join(electronDist, library)).size;
+  expect(Math.abs(shipped - openCodecs)).toBeLessThan(64 * 1024);
+  expect(stock - shipped).toBeGreaterThan(512 * 1024);
 });
 
 // The page is `page`: inside evaluate, `window` is the app's own window.

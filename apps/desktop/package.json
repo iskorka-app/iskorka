@@ -46,6 +46,7 @@
   },
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
+    "@electron/get": "^5.1.0",
     "@iskorka/perf-kit": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.2",
@@ -55,6 +56,7 @@
     "electron": "^45.4.1",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "extract-zip": "^2.0.1",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
