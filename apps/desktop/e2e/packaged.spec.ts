@@ -238,3 +238,37 @@ test('should run a Gleam draft on the BEAM with the libraries built from its res
     rmSync(cache, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   }
 });
+
+// Electron's own error dialog would be the packaged app's: main's errors go
+// to the log in the profile and to a line in the window instead.
+test('should show an error of main as a line in the window and log it, with no dialog', async () => {
+  launched = await launchApp({ executablePath: EXECUTABLE });
+  const { app, window, errors, userDataDirectory } = launched;
+  await app.evaluate(({ dialog }) => {
+    const shown: string[] = [];
+    (globalThis as { shownErrorBoxes?: string[] }).shownErrorBoxes = shown;
+    dialog.showErrorBox = (title, content) => shown.push(`${title}: ${content}`);
+    setTimeout(() => {
+      throw new Error('thrown in the packaged main by a test');
+    });
+  });
+  await expect(window.getByTestId('main-error-notice')).toContainText('Something went wrong inside Iskorka: thrown in the packaged main by a test');
+  expect(readFileSync(path.join(userDataDirectory, 'logs', 'main.log'), 'utf8')).toContain('Error: thrown in the packaged main by a test');
+  expect(await app.evaluate(() => (globalThis as { shownErrorBoxes?: string[] }).shownErrorBoxes)).toEqual([]);
+  errors.length = 0;
+});
+
+// A packaged app loads main without Electron's default app: an error while
+// main's modules load must still reach main's own handler, and its window.
+test('should open its own window when main fails while it loads', async () => {
+  launched = await launchApp({ executablePath: EXECUTABLE, extraEnv: { ISKORKA_TEST_FAIL_STARTUP: 'load' } });
+  const { app, window, userDataDirectory, errors } = launched;
+  await expect(window.getByRole('heading')).toHaveText('Iskorka could not start');
+  await expect(window.getByTestId('startup-failure-details')).toContainText('startup failed on purpose at load');
+  expect(readFileSync(path.join(userDataDirectory, 'logs', 'main.log'), 'utf8')).toContain('Error: startup failed on purpose at load');
+  const exited = new Promise<number | null>((resolve) => app.process().once('exit', resolve));
+  await window.getByRole('button', { name: 'Quit' }).click();
+  expect(await exited).toBe(0);
+  errors.length = 0;
+  launched = undefined;
+});
