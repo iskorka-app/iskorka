@@ -68,6 +68,15 @@ jobs:
       - run: pnpm check:licenses
       - run: pnpm --filter @iskorka/desktop exec electron-vite build
       - run: pnpm --filter @iskorka/desktop exec electron-builder ${{ matrix.args }} --publish never
+      # electron-updater finds the releases through this file, which
+      # electron-builder writes from `publish` for the installers only (not
+      # for the --dir layout the packaged-app tests use below).
+      - name: check where the updates come from
+        if: runner.os != 'macOS'
+        run: |
+          config=$(ls apps/desktop/dist/*-unpacked/resources/app-update.yml)
+          cat "$config"
+          grep -q 'owner: iskorka-app' "$config" && grep -q 'repo: iskorka' "$config"
       # ScanCode reads the licenses in the files the app ships, not what the
       # packages declare: the app's archive, its unpacked native code and its
       # own resources. Electron's binaries are left out; their licenses ship
@@ -79,6 +88,10 @@ jobs:
           resources=apps/desktop/dist/linux-unpacked/resources
           mkdir -p scan
           npx --yes @electron/asar@4.3.4 extract "$resources/app.asar" scan/app
+          # The About screen's copy of every license text, each of which is
+          # scanned where its package lies; together they read as one big
+          # license (an MPL text names the GPL, for one).
+          rm scan/app/out/third-party-notices.json
           cp -R "$resources/app.asar.unpacked" scan/app.asar.unpacked
           cp -R "$resources/gleam" "$resources/beam-runner" scan/
           pipx install scancode-toolkit==33.0.0

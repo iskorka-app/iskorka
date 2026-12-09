@@ -65,16 +65,6 @@ async function changedSince(since: number): Promise<string[]> {
     .filter((file) => statSync(file).mtimeMs > since);
 }
 
-// electron-updater finds the releases through this file, which electron-builder
-// writes from electron-builder.yml's `publish`.
-test('should know where its updates come from', () => {
-  test.skip(IS_MAC, 'a Mac build tells of a new version but does not install it');
-  const config = readFileSync(path.join(RESOURCES, 'app-update.yml'), 'utf8');
-  expect(config).toContain('provider: github');
-  expect(config).toContain('owner: iskorka-app');
-  expect(config).toContain('repo: iskorka');
-});
-
 test('should carry the licenses of Electron and Chromium', () => {
   expect(existsSync(path.join(RESOURCES, 'LICENSE.electron.txt'))).toBe(true);
   expect(existsSync(path.join(RESOURCES, 'LICENSES.chromium.html'))).toBe(true);
