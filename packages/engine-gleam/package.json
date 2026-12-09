@@ -1,0 +1,31 @@
+{
+  "name": "@iskorka/engine-gleam",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./vendor": "./src/vendor.ts",
+    "./compiler": "./src/compiler.ts",
+    "./compiler-service": "./src/compiler-service.ts",
+    "./script-parser": "./src/script-parser.ts",
+    "./executor": "./src/executor.ts",
+    "./prepare": "./src/prepare.ts",
+    "./beam-run": "./src/beam-run.ts",
+    "./record-labels": "./src/record-labels.ts",
+    "./run-worker": "./src/run-worker.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "@iskorka/engine-js": "workspace:*",
+    "@iskorka/engine-protocol": "workspace:*"
+  }
+}

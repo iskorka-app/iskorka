@@ -1,0 +1,185 @@
+diff -ruN a/src/glance.gleam b/src/glance.gleam
+--- a/src/glance.gleam	2026-11-25 21:05:25
++++ b/src/glance.gleam	2026-11-25 21:05:35
+@@ -1,3 +1,9 @@
++// Modified by Iskorka (2026-11-25) from glance 7.0.0 (Apache-2.0,
++// https://github.com/lpil/glance): adds `script`, which parses statements at
++// the top level as well, keeping every top-level item in source order; and
++// counts span offsets in the lexer's units (UTF-16 code units on JavaScript,
++// bytes on Erlang) instead of adding byte sizes to UTF-16 positions.
++
+ import gleam/int
+ import gleam/list
+ import gleam/option.{type Option, None, Some}
+@@ -39,7 +45,8 @@
+ }
+ 
+ pub type Span {
+-  /// A span within a file, indicated by byte offsets.
++  /// A span within a file, indicated by offsets in the lexer's units: bytes
++  /// on Erlang, UTF-16 code units on JavaScript (Iskorka fork).
+   Span(start: Int, end: Int)
+ }
+ 
+@@ -358,6 +365,102 @@
+   UnexpectedToken(token: Token, position: Position)
+ }
+ 
++/// A top-level item of a script, in source order (Iskorka fork).
++pub type ScriptItem {
++  ScriptImport(Definition(Import))
++  ScriptCustomType(Definition(CustomType))
++  ScriptTypeAlias(Definition(TypeAlias))
++  ScriptConstant(Definition(Constant))
++  ScriptFunction(Definition(Function))
++  ScriptStatement(Statement)
++}
++
++/// Parses a script: what a module may hold, plus statements at the top level,
++/// every item in source order (Iskorka fork).
++pub fn script(src: String) -> Result(List(ScriptItem), Error) {
++  glexer.new(src)
++  |> glexer.discard_comments
++  |> glexer.discard_whitespace
++  |> glexer.lex
++  |> script_items([], [], _)
++}
++
++fn script_items(
++  items: List(ScriptItem),
++  attributes: List(Attribute),
++  tokens: Tokens,
++) -> Result(List(ScriptItem), Error) {
++  let empty = Module([], [], [], [], [])
++  // Each definition goes through the module parser alone, so the one item it
++  // adds is the head of its list.
++  let definition = fn(parsed, wrap) {
++    use #(module, tokens) <- result.try(parsed)
++    case wrap(module) {
++      [item] -> script_items([item, ..items], [], tokens)
++      _ -> panic as "script parser bug, one definition expected"
++    }
++  }
++  case tokens {
++    [] -> Ok(list.reverse(items))
++    [#(t.At, _), ..tokens] -> {
++      use #(attribute, tokens) <- result.try(attribute(tokens))
++      script_items(items, [attribute, ..attributes], tokens)
++    }
++    [#(t.Import, P(start)), ..tokens] ->
++      definition(import_statement(empty, attributes, tokens, start), fn(m) {
++        list.map(m.imports, ScriptImport)
++      })
++    [#(t.Pub, P(start)), #(t.Type, _), ..tokens] ->
++      definition(
++        type_definition(empty, attributes, Public, False, tokens, start),
++        script_types,
++      )
++    [#(t.Pub, P(start)), #(t.Opaque, _), #(t.Type, _), ..tokens] ->
++      definition(
++        type_definition(empty, attributes, Public, True, tokens, start),
++        script_types,
++      )
++    [#(t.Type, P(start)), ..tokens] ->
++      definition(
++        type_definition(empty, attributes, Private, False, tokens, start),
++        script_types,
++      )
++    [#(t.Pub, P(start)), #(t.Const, _), ..tokens] ->
++      definition(
++        const_definition(empty, attributes, Public, tokens, start),
++        fn(m) { list.map(m.constants, ScriptConstant) },
++      )
++    [#(t.Const, P(start)), ..tokens] ->
++      definition(
++        const_definition(empty, attributes, Private, tokens, start),
++        fn(m) { list.map(m.constants, ScriptConstant) },
++      )
++    [#(t.Pub, P(start)), #(t.Fn, _), #(t.Name(name), _), ..tokens] ->
++      definition(
++        function_definition(empty, attributes, Public, name, start, tokens),
++        fn(m) { list.map(m.functions, ScriptFunction) },
++      )
++    [#(t.Fn, P(start)), #(t.Name(name), _), ..tokens] ->
++      definition(
++        function_definition(empty, attributes, Private, name, start, tokens),
++        fn(m) { list.map(m.functions, ScriptFunction) },
++      )
++    // An attribute belongs to a definition, never to a statement.
++    [_, ..] if attributes != [] -> unexpected_error(tokens)
++    _ -> {
++      use #(statement, tokens) <- result.try(statement(tokens))
++      script_items([ScriptStatement(statement), ..items], [], tokens)
++    }
++  }
++}
++
++fn script_types(module: Module) -> List(ScriptItem) {
++  list.append(
++    list.map(module.custom_types, ScriptCustomType),
++    list.map(module.type_aliases, ScriptTypeAlias),
++  )
++}
++
+ pub fn module(src: String) -> Result(Module, Error) {
+   glexer.new(src)
+   |> glexer.discard_comments
+@@ -584,11 +687,11 @@
+ ) -> Result(#(String, Int, Tokens), Error) {
+   case tokens {
+     [#(t.Slash, _), #(t.Name(s), P(i)), ..tokens] if name != "" -> {
+-      let end = i + string.byte_size(s)
++      let end = i + source_length(s)
+       module_name(name <> "/" <> s, end, tokens)
+     }
+     [#(t.Name(s), P(i)), ..tokens] if name == "" -> {
+-      let end = i + string.byte_size(s)
++      let end = i + source_length(s)
+       module_name(s, end, tokens)
+     }
+ 
+@@ -1212,7 +1315,7 @@
+ }
+ 
+ fn span_from_string(start: Int, string: String) -> Span {
+-  Span(start:, end: start + string.byte_size(string))
++  Span(start:, end: start + source_length(string))
+ }
+ 
+ fn expression_unit(
+@@ -1580,9 +1683,16 @@
+ }
+ 
+ fn string_offset(start: Int, string: String) -> Int {
+-  start + string.byte_size(string)
++  start + source_length(string)
+ }
+ 
++/// The length of a piece of source in the units glexer's positions count
++/// (Iskorka fork): UTF-16 code units on JavaScript, bytes on Erlang.
++@external(javascript, "./glance_fork_ffi.mjs", "source_length")
++fn source_length(string: String) -> Int {
++  string.byte_size(string)
++}
++
+ fn after_expression(
+   parsed: Expression,
+   tokens: Tokens,
+@@ -2182,7 +2292,7 @@
+       comma_delimited([], tokens, type_, until: t.RightParen)
+ 
+     _ -> {
+-      let end = name_start + string.byte_size(name)
++      let end = name_start + source_length(name)
+       Ok(#([], end, tokens))
+     }
+   })
+diff -ruN a/src/glance_fork_ffi.mjs b/src/glance_fork_ffi.mjs
+--- a/src/glance_fork_ffi.mjs	1970-01-01 03:00:00
++++ b/src/glance_fork_ffi.mjs	2026-11-25 21:05:25
+@@ -0,0 +1,5 @@
++// Iskorka fork of glance: the length of source text in the units glexer
++// counts positions in on JavaScript, UTF-16 code units.
++export function source_length(string) {
++  return string.length;
++}

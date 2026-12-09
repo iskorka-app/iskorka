@@ -1,0 +1,8 @@
+{
+  "MIT": [
+    { "name": "fine-mit", "versions": ["1.0.0"], "paths": [], "license": "MIT" }
+  ],
+  "GPL-3.0-only": [
+    { "name": "fake-gpl", "versions": ["1.0.0"], "paths": [], "license": "GPL-3.0-only" }
+  ]
+}

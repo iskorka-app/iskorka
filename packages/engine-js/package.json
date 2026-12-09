@@ -1,0 +1,59 @@
+{
+  "name": "@iskorka/engine-js",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./host": "./src/host/engine-host.ts",
+    "./page-executor": "./src/host/page-executor.ts",
+    "./run-worker": "./src/runtime/run-worker.ts",
+    "./page-runtime": "./src/runtime/page-runtime.ts",
+    "./node-imports": "./src/runtime/node-imports.ts",
+    "./loop-watchdog": "./src/runtime/loop-watchdog.ts",
+    "./package-host": "./src/packages/package-host.ts",
+    "./package-names": "./src/packages/package-names.ts",
+    "./package-types": "./src/packages/package-types.ts",
+    "./testing/local-registry": "./test/helpers/local-registry.ts",
+    "./run-executor": "./src/host/run-executor.ts",
+    "./probes": "./src/runtime/probes.ts",
+    "./serialize": "./src/runtime/serialize.ts",
+    "./worker-messages": "./src/runtime/worker-messages.ts",
+    "./instrument": "./src/instrument/instrument.ts"
+  },
+  "scripts": {
+    "test": "ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "perf": "ELECTRON_RUN_AS_NODE=1 electron perf/engine.perf.ts"
+  },
+  "dependencies": {
+    "@iskorka/engine-protocol": "workspace:*",
+    "@jridgewell/remapping": "^2.3.5",
+    "@jridgewell/trace-mapping": "^0.3.31",
+    "@npmcli/arborist": "^10.0.5",
+    "@npmcli/config": "^11.2.1",
+    "cjs-module-lexer": "^2.3.0",
+    "esbuild": "^0.28.2",
+    "magic-string": "^1.4.5",
+    "npm-package-arg": "^14.0.0",
+    "npm-registry-fetch": "^20.0.1",
+    "oxc-parser": "^0.159.0",
+    "oxc-transform": "^0.159.0",
+    "pacote": "^22.0.1",
+    "semver": "^7.8.6"
+  },
+  "devDependencies": {
+    "@iskorka/perf-kit": "workspace:*",
+    "@types/node": "^24.19.2",
+    "@types/npm-package-arg": "^6.1.4",
+    "@types/npm-registry-fetch": "^8.0.9",
+    "@types/npmcli__arborist": "^6.3.3",
+    "@types/pacote": "^11.1.8",
+    "@types/semver": "^7.8.0",
+    "electron": "^45.4.1",
+    "happy-dom": "^21.0.4",
+    "tar": "^7.5.23",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}

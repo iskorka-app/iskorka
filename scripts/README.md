@@ -1,0 +1,15 @@
+# Scripts
+
+| Script | Status | Purpose | Safe to rerun | Dry-run | Resume | Last reviewed |
+|---|---|---|---:|---:|---:|---|
+| `scripts/check-licenses.mjs` | active | Checks the licenses of prod and dev dependencies against `scripts/license-policy.json`. Exits with code 1 on a violation | yes | not needed, read-only | not needed | 2026-11-23 |
+| `scripts/vendor-gleam.mjs` | active | Puts compiler-wasm, the prelude, the stdlib and the stdlib cache from the native `gleam` of the same version into `packages/engine-gleam/vendor/`, with a sha256 manifest. Run it only when versions change, on macOS or Linux | yes | yes (`--dry-run`) | not needed, takes seconds | 2026-11-25 |
+
+## License policy
+
+`scripts/license-policy.json` is the machine-readable license policy. Production dependencies are held to permissive licenses.
+
+- **prod (strict profile).** Only SPDX ids from `allow` are permitted. A package with any other license is added to `exceptions` together with its exact license string and a reason. If the package's license changes later, the exception stops applying.
+- **dev (soft profile).** Only AGPL and non-commercial licenses are denied. An unrecognized license gives a warning.
+
+Tests: `pnpm test:scripts`.

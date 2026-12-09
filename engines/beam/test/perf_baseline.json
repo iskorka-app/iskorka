@@ -1,0 +1,1 @@
+{"darwin-aarch64":{"cold_start_ms":174.5,"first_run_ms":330.5,"idle_rss_mib":57.8,"million_lines_ms":2556.7,"million_lines_rss_growth_mib":0.0,"run_after_stop_ms":7.2,"stop_ms":4.4,"warm_run_20_lines_ms":16.6,"warm_run_300_lines_ms":158.6}}

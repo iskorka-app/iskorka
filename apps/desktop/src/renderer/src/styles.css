@@ -1,0 +1,1556 @@
+/* Colours come from the theme (theme/apply-theme.ts sets the variables). */
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+}
+
+:root[data-theme-kind='dark'] {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* Every cursor but the arrow flickers on macOS 26 (Electron bug #54817,
+   main/arrow-cursor.ts). This beats Monaco's and inline cursors too. */
+:root[data-pointer='arrow'],
+:root[data-pointer='arrow'] *,
+:root[data-pointer='arrow'] *::before,
+:root[data-pointer='arrow'] *::after {
+  cursor: default !important;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* Under the tab bar: the activity bar, an optional side panel, then code and output. */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.pane {
+  min-width: 0;
+}
+
+.pane-editor {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+}
+
+.pane-output {
+  flex: 0 0 calc(var(--output-share, 0.4) * 100%);
+}
+
+/* The border between code and output; a wider invisible strip makes it easy to grab. */
+.pane-splitter {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  width: 1px;
+  background: var(--border);
+  cursor: col-resize;
+}
+
+.pane-splitter::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+}
+
+.pane-splitter:hover,
+.pane-splitter:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
+.code-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Inline mode: output without a line sits under the editor instead of in the pane. */
+.output-footer {
+  max-height: 30vh;
+  overflow: auto;
+}
+
+/* The output and the inspector use the editor's font, size and ligatures (App sets the variables). */
+.output,
+.chronological,
+.output-footer {
+  font-family: var(--code-font, monospace);
+  font-size: var(--code-font-size, 14px);
+  font-feature-settings: var(--code-font-features, normal);
+}
+
+.inline-value {
+  color: var(--fg);
+  opacity: 0.85;
+}
+
+.inline-value-stale {
+  opacity: 0.35;
+}
+
+.inline-error {
+  color: var(--error);
+}
+
+.pane-output {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Above the editor: a file changed on disk under unsaved edits, code Prettier did not format. */
+/* min-height: as an item of the editor's column, Chromium sized it as if its text stayed on one line, and wrapped text spilled over the tabs and the code. */
+.editor-banner {
+  display: flex;
+  flex: none;
+  min-height: min-content;
+  margin-bottom: 6px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.editor-banner-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A path under the text, such as the Prettier config that was not read. */
+.editor-banner-detail {
+  display: block;
+  color: var(--muted);
+}
+
+.editor-banner button {
+  font: inherit;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: default;
+}
+
+.editor-banner button:hover {
+  background: var(--hover);
+}
+
+/* The output fills what the web view leaves; without one, the whole pane. */
+.output-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* A quiet line at the top of the output: what an Elixir tab waits for. */
+.output-banner {
+  flex: none;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The page of a Browser draft that the toggle hid: a quiet line where it was. */
+.web-view-hidden {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.web-view-hidden button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.web-view-hidden button:hover {
+  text-decoration: underline;
+}
+
+/* The page of a Browser draft is drawn over this box by main; the box shows while it is away. */
+.web-view-slot {
+  min-height: 0;
+  background: var(--surface);
+}
+
+.web-view-splitter {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: 1px;
+  background: var(--border);
+  cursor: row-resize;
+}
+
+.web-view-splitter::before {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.web-view-splitter:hover,
+.web-view-splitter:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
+.output {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.output-lines {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+.output-line {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  white-space: pre;
+  color: var(--fg);
+}
+
+.output-line-entries {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.output-line .entry-dropped {
+  flex: none;
+}
+
+.output-error {
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--error);
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+}
+
+.entry-console {
+  color: inherit;
+}
+
+.output-line .entry-console {
+  color: var(--fg);
+}
+
+.entry-level-warn {
+  color: var(--warning) !important;
+}
+
+.entry-level-error {
+  color: var(--error) !important;
+}
+
+.output-unattributed {
+  max-height: 30%;
+  overflow: auto;
+  padding: 0 12px 4px;
+  border-top: 1px solid var(--border);
+  white-space: pre-wrap;
+}
+
+/* Says what the block is: a process's ticks with no name over them read as
+   nothing in particular. Quiet, and kept in sight while the block scrolls. */
+.output-unattributed-header {
+  position: sticky;
+  top: 0;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.output-stale .entry:not(.entry-error) {
+  opacity: 0.4;
+}
+
+.entry-error {
+  color: var(--error);
+}
+
+.entry-dropped {
+  color: var(--muted);
+}
+
+/* Values in the output, in the theme's syntax colours (output/format-value.ts). */
+.value-token-string {
+  color: var(--syntax-string);
+}
+
+.value-token-number {
+  color: var(--syntax-number);
+}
+
+.value-token-constant {
+  color: var(--syntax-constant);
+}
+
+.value-token-keyword {
+  color: var(--syntax-keyword);
+}
+
+.value-token-function {
+  color: var(--syntax-function);
+}
+
+.value-token-type {
+  color: var(--syntax-type);
+}
+
+.value-token-property {
+  color: var(--syntax-property);
+}
+
+.value-token-regexp {
+  color: var(--syntax-regexp);
+}
+
+.value-token-error {
+  color: var(--error);
+}
+
+.value-token-muted {
+  color: var(--muted);
+}
+
+/* console.warn and console.error keep one colour, and so does all output with highlighting off. */
+.entry-level-warn .value-token,
+.entry-level-error .value-token,
+.app[data-output-highlight='false'] .value-token {
+  color: inherit;
+}
+
+/* The window's title bar: the tabs, then the environment of the shown draft.
+   The window is dragged by its empty part; macOS traffic lights sit at its
+   left, Windows and Linux window controls over its right end. */
+.title-bar {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: 36px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+.app[data-platform='darwin'] .title-bar {
+  padding-left: 78px;
+}
+
+.app[data-platform='darwin'][data-full-screen='true'] .title-bar {
+  padding-left: 0;
+}
+
+.app:not([data-platform='darwin']) .title-bar {
+  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+}
+
+.tab-bar {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  min-width: 0;
+  padding-right: 8px;
+  overflow-x: auto;
+  -webkit-app-region: drag;
+}
+
+.environment-picker {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  gap: 4px;
+  margin: 0 8px;
+  padding: 3px 5px 3px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  -webkit-app-region: no-drag;
+}
+
+.environment-picker:hover,
+.environment-picker:focus-visible,
+.environment-picker[aria-expanded='true'] {
+  color: var(--fg);
+  border-color: var(--border);
+  background: var(--hover);
+}
+
+.grouped-select-chevron {
+  flex: none;
+  opacity: 0.7;
+}
+
+/* The list of a GroupedSelect: options with a line of description each. */
+.grouped-select-list {
+  position: fixed;
+  z-index: 20;
+  min-width: 240px;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13px;
+  box-shadow:
+    0 8px 24px #0003,
+    0 1px 3px #0002;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+
+/* A dark surface barely differs from the page under it: a deeper shadow sets the list apart. */
+:root[data-theme-kind='dark'] .grouped-select-list {
+  box-shadow:
+    0 8px 28px #000a,
+    0 1px 3px #0006;
+}
+
+.grouped-select-group {
+  padding: 8px 10px 3px 32px;
+  color: var(--muted-text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.grouped-select-list > [role='group']:first-child .grouped-select-group {
+  padding-top: 5px;
+}
+
+.grouped-select-option {
+  display: flex;
+  gap: 8px;
+  padding: 5px 12px 6px 8px;
+  border-radius: 5px;
+}
+
+.grouped-select-option[data-active='true'] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.grouped-select-check {
+  display: flex;
+  flex: none;
+  width: 16px;
+  padding-top: 1px;
+  color: var(--accent);
+}
+
+.grouped-select-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.3;
+}
+
+.grouped-select-description {
+  color: var(--muted-text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 220px;
+  border-right: 1px solid var(--border);
+  color: var(--muted);
+  -webkit-app-region: no-drag;
+}
+
+.app[data-platform='darwin']:not([data-full-screen='true']) .tab:first-child {
+  border-left: 1px solid var(--border);
+}
+
+.tab:hover {
+  color: var(--fg);
+}
+
+.tab-active {
+  /* One step lower than the bar: the tab joins the editor below it. */
+  margin-bottom: -1px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.tab-title,
+.tab-close,
+.tab-new {
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  border: none;
+  color: inherit;
+  padding: 4px 10px;
+  cursor: default;
+}
+
+.tab-close {
+  padding: 2px 6px;
+  margin-right: 4px;
+  border-radius: 4px;
+  visibility: hidden;
+}
+
+.tab-active .tab-close,
+.tab:hover .tab-close,
+.tab[data-unsaved='true'] .tab-close {
+  visibility: visible;
+}
+
+/* A file tab with unsaved edits: a dot in place of the close button, the button on hover. */
+.tab-unsaved {
+  display: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tab[data-unsaved='true'] .tab-close-icon {
+  display: none;
+}
+
+.tab[data-unsaved='true'] .tab-unsaved {
+  display: inline-block;
+}
+
+.tab[data-unsaved='true'] .tab-close:hover .tab-close-icon {
+  display: inline;
+}
+
+.tab[data-unsaved='true'] .tab-close:hover .tab-unsaved {
+  display: none;
+}
+
+.tab-close:hover,
+.tab-new:hover {
+  background: var(--hover);
+}
+
+.tab-new {
+  margin: 4px;
+  border-radius: 4px;
+  font-size: 16px;
+  line-height: 1;
+  -webkit-app-region: no-drag;
+}
+
+.tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-rename {
+  font: inherit;
+  font-size: 12px;
+  width: 140px;
+}
+
+.more-entries {
+  font: inherit;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.line-entries-list {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  max-height: 50%;
+  overflow: auto;
+  z-index: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px #0002;
+  white-space: pre;
+}
+
+.settings {
+  width: min(640px, calc(100vw - 48px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.settings::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+.settings h2 {
+  margin: 0;
+  padding: 14px 20px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+
+/* Sections on the left, the chosen one on the right; a fixed height keeps the window still between sections. */
+.settings-body {
+  display: flex;
+  height: min(380px, 60vh);
+}
+
+.settings-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 140px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
+}
+
+.settings-nav button {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+}
+
+.settings-nav button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.settings-nav button[aria-selected='true'] {
+  background: var(--selection);
+  color: var(--fg);
+}
+
+.settings-nav button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.settings-page {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 14px 20px;
+}
+
+/* Form controls in the theme's colours rather than the platform's. */
+.settings select,
+.settings input[type='number'],
+.settings input[type='password'],
+.settings input:not([type]) {
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.settings input[type='checkbox'],
+.settings input[type='radio'] {
+  accent-color: var(--accent);
+}
+
+.settings button:not(.settings-nav button) {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.settings button:not(.settings-nav button):hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.settings button:disabled {
+  color: var(--muted);
+}
+
+.settings fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: none;
+}
+
+.settings legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings fieldset.settings-grid {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+/* Label and its control become cells of the grid, so the fields line up. */
+.settings-cells {
+  display: contents;
+}
+
+.settings-grid select,
+.settings-grid .settings-picker {
+  grid-column: span 2;
+  justify-self: start;
+}
+
+.settings .settings-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A hint under the grid wraps to the grid's width instead of widening its columns. */
+.settings-grid .settings-hint {
+  grid-column: 1 / -1;
+  width: 0;
+  min-width: 100%;
+}
+
+.settings input[type='number'] {
+  width: 110px;
+}
+
+.settings input[aria-invalid='true'] {
+  outline: 2px solid var(--error);
+}
+
+.settings-hint {
+  opacity: 0.6;
+}
+
+/* Keyboard shortcuts: command, shortcut, Reset; a notice spans the row. */
+.settings fieldset.shortcuts {
+  display: grid;
+  grid-template-columns: 1fr max-content max-content;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* Its label, shortcut and Reset are cells of the grid, so the columns line up. */
+.shortcut-row {
+  display: contents;
+}
+
+.shortcut {
+  min-width: 110px;
+  font-family: var(--code-font);
+  text-align: center;
+}
+
+.shortcut-recording {
+  outline: 2px solid var(--accent);
+}
+
+.shortcut-notice {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  color: var(--warning);
+}
+
+.settings-folder {
+  overflow-wrap: anywhere;
+}
+
+/* Elixir: how to install it, and what mix said when the runner did not build. */
+.elixir-install {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.elixir-output {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-family: var(--code-font);
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+
+.settings-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.output-line {
+  cursor: pointer;
+}
+
+.output-line:hover,
+.chronological-row:hover {
+  background: var(--hover);
+}
+
+/* The editor line of the hovered entry. */
+.output-hover-line {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.chronological {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+.chronological-rows {
+  position: relative;
+}
+
+.chronological-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 12px;
+  padding: 0 12px;
+  white-space: pre;
+  cursor: pointer;
+  color: var(--fg);
+}
+
+.chronological-row .entry-console {
+  color: var(--fg);
+}
+
+.chronological-line {
+  flex: none;
+  min-width: 3ch;
+  text-align: right;
+  color: var(--muted);
+}
+
+.entry-menu {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 4px 12px #0003;
+}
+
+.entry-menu button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 16px;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.entry-menu button:hover {
+  background: var(--hover);
+}
+
+/* A logpoint in the glyph margin: a dot like a debugger breakpoint. */
+.logpoint-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.logpoint-glyph::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--error);
+}
+
+.entry-expandable {
+  cursor: pointer;
+}
+
+.entry-expandable:hover {
+  text-decoration: underline dotted;
+}
+
+/* The tree of an entry's value, docked at the bottom of the output. */
+.value-inspector {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  max-height: 45%;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.output-footer .value-inspector {
+  position: static;
+  max-height: 30vh;
+}
+
+.value-inspector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.value-inspector-close {
+  font: inherit;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.value-inspector-tree {
+  overflow: auto;
+  padding: 4px 8px;
+  font-family: var(--code-font, monospace);
+  font-size: var(--code-font-size, 14px);
+}
+
+/* An error in the inspector: the whole message, wrapped, then its stack. */
+.inspected-error {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inspected-error-stack {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.value-children {
+  padding-left: 16px;
+}
+
+.value-row {
+  display: flex;
+  align-items: baseline;
+  white-space: pre;
+}
+
+.value-toggle,
+.value-toggle-space {
+  flex: none;
+  width: 14px;
+}
+
+.value-toggle,
+.value-getter,
+.value-more {
+  font: inherit;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.value-getter,
+.value-more {
+  color: var(--accent);
+}
+
+.value-name {
+  color: var(--syntax-property);
+}
+
+.value-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.value-note {
+  padding-left: 14px;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.value-failure {
+  color: var(--error);
+  font-style: normal;
+}
+
+.settings-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--warning) 20%, transparent);
+}
+
+.environment-row {
+  font-family: var(--code-font, monospace);
+}
+
+.environment-name {
+  min-width: 12ch;
+}
+
+.environment-value {
+  width: 24ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-bar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 44px;
+  padding: 8px 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.activity-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.activity-button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.activity-button[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.activity-run {
+  color: var(--fg);
+}
+
+/* A running draft: the Stop square in the accent colour. No endless animation
+   here or on the tab dot: it makes the renderer draw every frame, and typing in
+   another draft got twice as slow (perf: typing latency, other draft streaming). */
+.activity-running {
+  color: var(--accent);
+}
+
+.activity-separator {
+  width: 20px;
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.activity-spacer {
+  flex: 1;
+}
+
+.side-panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 260px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.side-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px 6px 12px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.side-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 12px;
+}
+
+.panel-search {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.panel-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel-item {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px;
+  border-radius: 5px;
+}
+
+.panel-item:hover {
+  background: var(--hover);
+}
+
+.panel-item-active {
+  background: var(--selection);
+}
+
+.panel-item-title {
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.panel-item-closed .panel-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.panel-item-folder {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.panel-icon-button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.panel-icon-button:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.panel-heading {
+  margin: 14px 6px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.panel-note {
+  margin: 8px 6px;
+  color: var(--muted);
+}
+
+.panel-hint {
+  margin: -4px 2px 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.panel-error {
+  margin: 8px 6px;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+
+.panel-text-button {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.panel-text-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.panel-text-button:disabled,
+.panel-icon-button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* Snippets panel: the name and its actions on one line, the description under them. */
+.snippet-new {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.snippet-form {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 8px;
+}
+
+.snippet-form .panel-search {
+  margin-bottom: 4px;
+}
+
+.snippet-form .panel-error {
+  margin: 0 0 6px;
+}
+
+.snippet-form-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.snippet-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.snippet-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.snippets-transfer {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.snippets-transfer .panel-text-button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.snippet-description {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Packages panel: name, version and action on one line, the description under them. */
+.package-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.package-name {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.package-version {
+  flex: 1;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.package-warning {
+  display: grid;
+  place-items: center;
+  color: var(--warning);
+}
+
+.package-typings {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.package-description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 2px 0 0 22px;
+  color: var(--muted);
+  font-size: 12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.package-versions {
+  margin: 4px 0 2px 22px;
+}
+
+.package-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.package-version-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.package-version-button {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.package-version-button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.package-version-installed {
+  border-color: var(--accent);
+}
+
+/* The environment variables, narrowed to the side panel: the panel title names them. */
+.side-panel-body fieldset {
+  display: flex;
+  margin: 0;
+  border: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.side-panel-body legend {
+  display: none;
+}
+
+.side-panel-body .environment-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 2px 4px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--bg);
+}
+
+.side-panel-body .environment-name {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.side-panel-body .environment-value {
+  width: auto;
+  color: var(--muted);
+}
+
+.side-panel-body form.settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+
+.side-panel-body form.settings-row input {
+  grid-column: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.side-panel-body form.settings-row input[aria-invalid='true'] {
+  outline: 2px solid var(--error);
+}
+
+.side-panel-body form.settings-row button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: stretch;
+}
+
+.side-panel-body fieldset button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+}
+
+.side-panel-body fieldset button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.side-panel-body fieldset button:disabled {
+  color: var(--muted);
+}
+
+.side-panel-body .settings-hint {
+  color: var(--muted);
+  font-size: 12px;
+  opacity: 1;
+}
+
+/* Run status of a draft, on its tab: an accent dot while it runs, red after a failure. */
+.tab-status {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: 10px;
+  border-radius: 50%;
+  visibility: hidden;
+}
+
+.tab[data-status='running'] .tab-status {
+  visibility: visible;
+  background: var(--accent);
+}
+
+.tab[data-status='failed'] .tab-status {
+  visibility: visible;
+  background: var(--error);
+}
+
+.tab-status + .tab-title {
+  padding-left: 6px;
+}

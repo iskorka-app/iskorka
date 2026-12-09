@@ -1,0 +1,12 @@
+.DS_Store
+node_modules/
+.env
+.env.*
+!.env.example
+out/
+test-results/
+playwright-report/
+perf-results/
+dist/
+__pycache__/
+*.pyc

@@ -1,0 +1,88 @@
+# Iskorka
+
+A scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its value appears next to it: no `console.log`, no Run button.
+
+- **Values as you type.** Every top-level expression shows its value; `//?` shows any expression, even inside a declaration. Console output lands on the line that printed it.
+- **Logpoints and an inspector.** Log a line on every pass without touching the code; click a value to open it as a tree.
+- **Errors on the right line.** TypeScript checks as you type, and a thrown error shows where it was thrown.
+- **Loops you can stop.** Code runs apart from the window you type in; an endless loop never freezes the app.
+- **Environments.** Node, a browser page under the output, or both at once. A tab can run in a project folder.
+- **npm without Node.** Packages install inside the app with their types. Private registries work through `.npmrc`.
+- **Elixir and Gleam.** Elixir runs on your own Erlang/OTP, one VM per tab. Gleam runs compiled to JavaScript or on the BEAM; the compiler is built into the app.
+- **The everyday parts.** Snippets as files in a folder you choose, file tabs, Prettier, your own shortcuts, 16 themes.
+
+Iskorka (is-KOR-ka) is Russian for "a little spark".
+
+## Status
+
+There is no release yet. The first one will be for macOS, installed with one command; Windows and Linux builds follow. Until then, run it from source.
+
+## Running from source
+
+Requirements:
+
+- Node.js 24 or newer.
+- pnpm 10 (`corepack enable` installs the version from `packageManager`).
+- macOS, Linux or Windows.
+- For Elixir tabs and Gleam on the BEAM: Elixir 1.20 or newer with its Erlang/OTP.
+
+```bash
+pnpm install
+pnpm start      # builds the app and opens it as users see it
+pnpm dev        # development mode
+```
+
+### How development mode differs
+
+- **The UI** loads from Vite's dev server on port `23871` (`strictPort`): if the port is taken, the start fails instead of moving to another port.
+- **UI edits** apply live (HMR). Edits to the main process and preload need a restart of `pnpm dev`; `electron-vite dev --watch` rebuilds them but restarts the window.
+- **React StrictMode** mounts effects twice. The connection to the engine is built for it: a port is handed out by request id, and a cancelled request does not take it.
+- **DevTools** open from View → Toggle Developer Tools. On Windows and Linux the frameless window has no menu bar; the menu opens from the button at the top of the sidebar. The packaged app has no such item.
+- **Data** is the same profile `pnpm start` uses: drafts, settings and environment variables are shared. For a clean profile, set a folder: `ISKORKA_USER_DATA_DIR=/tmp/iskorka-dev pnpm dev`.
+
+## Checks
+
+```bash
+pnpm typecheck        # TypeScript in every package
+pnpm lint             # oxlint, warnings are errors
+pnpm test             # unit tests (vitest) and script tests
+pnpm build            # build
+pnpm test:e2e         # Playwright E2E on the built app
+pnpm perf             # performance suite, compared with the baseline
+pnpm check:licenses   # licenses of production dependencies
+```
+
+E2E and perf start the app in an invisible window: transparent, never focused, without a Dock icon. Tests never touch the system clipboard, dialogs or keychain.
+
+## npm packages
+
+Packages install into the app's package store (the Packages panel in the sidebar) through npm's libraries; neither a system Node nor npm is needed. Install scripts of packages do not run.
+
+- **Where they live:** `<userData>/package-store` (`package.json`, `package-lock.json`, `node_modules`); downloaded tarballs in `<userData>/download-cache`. On macOS `userData` is `~/Library/Application Support/Iskorka`.
+- **npm settings** are read as npm reads them: `<userData>/package-store/.npmrc`, then `~/.npmrc` and `npm_config_*` variables. Custom registries, scoped registries, tokens and proxies work.
+- **Tokens.** A line `//registry.example.com/:_authToken=${NPM_TOKEN}` takes `NPM_TOKEN` from the app's environment variables (the Environment variables panel, values encrypted) or from the environment the app was started in.
+- **Offline**, a package downloaded before installs from the download cache.
+
+## Environment variables
+
+| Variable | What it does |
+|---|---|
+| `ISKORKA_USER_DATA_DIR` | Profile folder instead of the standard `userData` |
+| `ISKORKA_INVISIBLE_WINDOW=1` | The window is transparent, takes no focus and ignores the mouse: for automated runs |
+| `ISKORKA_ARROW_CURSOR=1` or `0` | Turns the arrow-only cursor on or off. By default it is on only on macOS 26 and newer, where other cursors flicker ([electron#54817](https://github.com/electron/electron/issues/54817)) |
+| `ISKORKA_REAL_MOUSE=1` | For `pnpm test:e2e pointer-flicker`: measures the system cursor on macOS. The window shows on screen and the test takes over the pointer for a few seconds |
+
+## Layout
+
+- `apps/desktop`: the Electron app: main process, preload, the React and Monaco UI, E2E and perf scenarios.
+- `apps/site`: the website, static.
+- `packages/engine-js`: the JavaScript and TypeScript engine: code instrumentation, the host in a utility process, value serialization.
+- `packages/engine-gleam`: Gleam: the bundled compiler, script mode, both targets.
+- `packages/engine-protocol`: the protocol between the app and its engines ([docs/protocol](docs/protocol/engine-protocol-v0.1.md)).
+- `packages/perf-kit`: measurements and comparison with the baseline.
+- `engines/beam`: the BEAM runner behind Elixir tabs and Gleam on the BEAM.
+- `docs`: the user guide for Gleam, the engine protocol, third-party licenses.
+
+## License
+
+[MIT](LICENSE)

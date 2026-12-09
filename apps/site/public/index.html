@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iskorka — every line answers back</title>
+<meta name="description" content="A free scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its value appears next to it — no console.log, no Run button.">
+<meta name="theme-color" content="#fff8ee">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Iskorka — every line answers back">
+<meta property="og:description" content="A free scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its value appears next to it.">
+<meta property="og:url" content="https://iskorka.app/">
+<meta property="og:image" content="https://iskorka.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Every line answers back: the Iskorka window, lines of TypeScript with the value of each line next to it.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script src="site.js" defer></script>
+</head>
+<body class="lp" id="top">
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="spark" d="M0,-1 C0.2,-0.2 0.2,-0.2 1,0 C0.2,0.2 0.2,0.2 0,1 C-0.2,0.2 -0.2,0.2 -1,0 C-0.2,-0.2 -0.2,-0.2 0,-1 Z"/></defs></svg>
+<header class="wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="#top"><span class="mark" aria-hidden="true"><svg viewBox="100 100 824 824" aria-hidden="true" focusable="false"><rect x="100" y="100" width="824" height="824" fill="#fff8ee"/><rect x="322.5" y="331.8" width="51" height="360.4" fill="#1a1523"/><rect x="263.0" y="308.0" width="170" height="47.6" fill="#1a1523"/><rect x="263.0" y="668.4" width="170" height="47.6" fill="#1a1523"/><path d="M641.0,344.0 C659.5,493.5 659.5,493.5 809.0,512.0 C659.5,530.5 659.5,530.5 641.0,680.0 C622.5,530.5 622.5,530.5 473.0,512.0 C622.5,493.5 622.5,493.5 641.0,344.0 Z" fill="#e8430f"/></svg></span>iskorka</a>
+      <div class="links">
+        <a href="#how-it-works">How it works</a>
+        <a href="features.html">Features</a>
+        <a href="#ecosystems">Languages</a>
+        <a href="#free">GitHub</a>
+      </div>
+    </nav>
+</header>
+<main id="main">
+  <div class="wrap">
+    <section class="hero">
+      <h1>Every line<br><span class="hl">answers back.</span></h1>
+      <p class="sub">Iskorka is a scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its value appears next to it — no console.log, no Run button.</p>
+      <div class="hero-art">
+        <svg class="art art-hero" data-ambient="calm" data-cx="190" data-cy="160" width="380" height="320" viewBox="0 0 380 320" aria-hidden="true" focusable="false">
+          <circle class="ripple r1" cx="190.0" cy="160.0" r="58"/>
+          <circle class="ripple r2" cx="190.0" cy="160.0" r="58"/>
+          <path class="draw outline" style="animation-name:hero-outline" d="M190.0,40.0 C214.0,136.0 214.0,136.0 310.0,160.0 C214.0,184.0 214.0,184.0 190.0,280.0 C166.0,184.0 166.0,184.0 70.0,160.0 C166.0,136.0 166.0,136.0 190.0,40.0 Z" pathLength="1"/>
+          <path class="draw ray" style="animation-name:hero-ray" d="M190.0,28.0 L190.0,4.0" pathLength="1"/>
+          <path class="draw ray" style="animation-name:hero-ray" d="M235.3,114.7 L273.4,76.6" pathLength="1"/>
+          <path class="draw ray" style="animation-name:hero-ray" d="M322.0,160.0 L346.0,160.0" pathLength="1"/>
+          <path class="draw ray" style="animation-name:hero-ray" d="M235.3,205.3 L273.4,243.4" pathLength="1"/>
+          <path class="draw ray" style="animation-name:hero-ray" d="M190.0,292.0 L190.0,316.0" pathLength="1"/>
+          <path class="draw ray" style="animation-name:hero-ray" d="M144.7,205.3 L106.6,243.4" pathLength="1"/>
+          <path class="draw ray" style="animation-name:hero-ray" d="M58.0,160.0 L34.0,160.0" pathLength="1"/>
+          <path class="draw ray" style="animation-name:hero-ray" d="M144.7,114.7 L106.6,76.6" pathLength="1"/>
+          <g class="fly motion-only" style="--dx:106.7px;--dy:-4.9px;animation-delay:0.13s"><g class="fall" style="--drop:42.2px;animation-delay:0.13s"><g class="spin" style="--spin:239deg;animation-delay:0.13s"><path class="hair" d="M190.0,152.9 C191.1,158.9 191.1,158.9 197.1,160.0 C191.1,161.1 191.1,161.1 190.0,167.1 C188.9,161.1 188.9,161.1 182.9,160.0 C188.9,158.9 188.9,158.9 190.0,152.9 Z"/></g></g></g>
+          <g class="fly motion-only" style="--dx:129.7px;--dy:22.4px;animation-delay:0.02s"><g class="fall" style="--drop:25.0px;animation-delay:0.02s"><g class="spin" style="--spin:-231deg;animation-delay:0.02s"><path d="M190.0,152.4 C191.2,158.8 191.2,158.8 197.6,160.0 C191.2,161.2 191.2,161.2 190.0,167.6 C188.8,161.2 188.8,161.2 182.4,160.0 C188.8,158.8 188.8,158.8 190.0,152.4 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:121.5px;--dy:79.6px;animation-delay:0.15s"><g class="fall" style="--drop:27.5px;animation-delay:0.15s"><g class="spin" style="--spin:-237deg;animation-delay:0.15s"><path d="M190.0,153.7 C191.0,159.0 191.0,159.0 196.3,160.0 C191.0,161.0 191.0,161.0 190.0,166.3 C189.0,161.0 189.0,161.0 183.7,160.0 C189.0,159.0 189.0,159.0 190.0,153.7 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:47.4px;--dy:71.8px;animation-delay:0.03s"><g class="fall" style="--drop:30.2px;animation-delay:0.03s"><g class="spin" style="--spin:126deg;animation-delay:0.03s"><path class="hair" d="M190.0,149.2 C191.7,158.3 191.7,158.3 200.8,160.0 C191.7,161.7 191.7,161.7 190.0,170.8 C188.3,161.7 188.3,161.7 179.2,160.0 C188.3,158.3 188.3,158.3 190.0,149.2 Z"/></g></g></g>
+          <g class="fly motion-only" style="--dx:22.0px;--dy:111.0px;animation-delay:0.02s"><g class="fall" style="--drop:39.7px;animation-delay:0.02s"><g class="spin" style="--spin:-185deg;animation-delay:0.02s"><path d="M190.0,150.9 C191.5,158.5 191.5,158.5 199.1,160.0 C191.5,161.5 191.5,161.5 190.0,169.1 C188.5,161.5 188.5,161.5 180.9,160.0 C188.5,158.5 188.5,158.5 190.0,150.9 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-6.7px;--dy:120.6px;animation-delay:0.12s"><g class="fall" style="--drop:39.8px;animation-delay:0.12s"><g class="spin" style="--spin:170deg;animation-delay:0.12s"><path d="M190.0,151.3 C191.4,158.6 191.4,158.6 198.7,160.0 C191.4,161.4 191.4,161.4 190.0,168.7 C188.6,161.4 188.6,161.4 181.3,160.0 C188.6,158.6 188.6,158.6 190.0,151.3 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-79.7px;--dy:116.1px;animation-delay:0.04s"><g class="fall" style="--drop:34.1px;animation-delay:0.04s"><g class="spin" style="--spin:-110deg;animation-delay:0.04s"><path class="hair" d="M190.0,151.6 C191.4,158.6 191.4,158.6 198.4,160.0 C191.4,161.4 191.4,161.4 190.0,168.4 C188.6,161.4 188.6,161.4 181.6,160.0 C188.6,158.6 188.6,158.6 190.0,151.6 Z"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-104.5px;--dy:68.5px;animation-delay:0.07s"><g class="fall" style="--drop:48.5px;animation-delay:0.07s"><g class="spin" style="--spin:-120deg;animation-delay:0.07s"><path d="M190.0,150.6 C191.5,158.5 191.5,158.5 199.4,160.0 C191.5,161.5 191.5,161.5 190.0,169.4 C188.5,161.5 188.5,161.5 180.6,160.0 C188.5,158.5 188.5,158.5 190.0,150.6 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-101.5px;--dy:29.9px;animation-delay:0.10s"><g class="fall" style="--drop:33.6px;animation-delay:0.10s"><g class="spin" style="--spin:-232deg;animation-delay:0.10s"><path d="M190.0,149.4 C191.7,158.3 191.7,158.3 200.6,160.0 C191.7,161.7 191.7,161.7 190.0,170.6 C188.3,161.7 188.3,161.7 179.4,160.0 C188.3,158.3 188.3,158.3 190.0,149.4 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-159.0px;--dy:-3.0px;animation-delay:0.14s"><g class="fall" style="--drop:32.8px;animation-delay:0.14s"><g class="spin" style="--spin:107deg;animation-delay:0.14s"><path class="hair" d="M190.0,148.1 C191.9,158.1 191.9,158.1 201.9,160.0 C191.9,161.9 191.9,161.9 190.0,171.9 C188.1,161.9 188.1,161.9 178.1,160.0 C188.1,158.1 188.1,158.1 190.0,148.1 Z"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-147.1px;--dy:-59.4px;animation-delay:0.01s"><g class="fall" style="--drop:37.3px;animation-delay:0.01s"><g class="spin" style="--spin:255deg;animation-delay:0.01s"><path d="M190.0,151.0 C191.4,158.6 191.4,158.6 199.0,160.0 C191.4,161.4 191.4,161.4 190.0,169.0 C188.6,161.4 188.6,161.4 181.0,160.0 C188.6,158.6 188.6,158.6 190.0,151.0 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-108.8px;--dy:-78.7px;animation-delay:0.21s"><g class="fall" style="--drop:36.5px;animation-delay:0.21s"><g class="spin" style="--spin:95deg;animation-delay:0.21s"><path d="M190.0,150.7 C191.5,158.5 191.5,158.5 199.3,160.0 C191.5,161.5 191.5,161.5 190.0,169.3 C188.5,161.5 188.5,161.5 180.7,160.0 C188.5,158.5 188.5,158.5 190.0,150.7 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-45.4px;--dy:-92.5px;animation-delay:0.05s"><g class="fall" style="--drop:41.1px;animation-delay:0.05s"><g class="spin" style="--spin:123deg;animation-delay:0.05s"><path class="hair" d="M190.0,149.6 C191.7,158.3 191.7,158.3 200.4,160.0 C191.7,161.7 191.7,161.7 190.0,170.4 C188.3,161.7 188.3,161.7 179.6,160.0 C188.3,158.3 188.3,158.3 190.0,149.6 Z"/></g></g></g>
+          <g class="fly motion-only" style="--dx:-12.2px;--dy:-101.7px;animation-delay:0.04s"><g class="fall" style="--drop:49.7px;animation-delay:0.04s"><g class="spin" style="--spin:230deg;animation-delay:0.04s"><path d="M190.0,152.0 C191.3,158.7 191.3,158.7 198.0,160.0 C191.3,161.3 191.3,161.3 190.0,168.0 C188.7,161.3 188.7,161.3 182.0,160.0 C188.7,158.7 188.7,158.7 190.0,152.0 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:10.9px;--dy:-86.3px;animation-delay:0.17s"><g class="fall" style="--drop:36.1px;animation-delay:0.17s"><g class="spin" style="--spin:187deg;animation-delay:0.17s"><path d="M190.0,151.7 C191.3,158.7 191.3,158.7 198.3,160.0 C191.3,161.3 191.3,161.3 190.0,168.3 C188.7,161.3 188.7,161.3 181.7,160.0 C188.7,158.7 188.7,158.7 190.0,151.7 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:66.4px;--dy:-68.7px;animation-delay:0.06s"><g class="fall" style="--drop:28.9px;animation-delay:0.06s"><g class="spin" style="--spin:240deg;animation-delay:0.06s"><path class="hair" d="M190.0,151.7 C191.3,158.7 191.3,158.7 198.3,160.0 C191.3,161.3 191.3,161.3 190.0,168.3 C188.7,161.3 188.7,161.3 181.7,160.0 C188.7,158.7 188.7,158.7 190.0,151.7 Z"/></g></g></g>
+          <g class="fly motion-only" style="--dx:81.0px;--dy:-68.4px;animation-delay:0.15s"><g class="fall" style="--drop:28.1px;animation-delay:0.15s"><g class="spin" style="--spin:122deg;animation-delay:0.15s"><path d="M190.0,151.8 C191.3,158.7 191.3,158.7 198.2,160.0 C191.3,161.3 191.3,161.3 190.0,168.2 C188.7,161.3 188.7,161.3 181.8,160.0 C188.7,158.7 188.7,158.7 190.0,151.8 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g class="fly motion-only" style="--dx:127.6px;--dy:-31.0px;animation-delay:0.01s"><g class="fall" style="--drop:41.3px;animation-delay:0.01s"><g class="spin" style="--spin:191deg;animation-delay:0.01s"><path d="M190.0,150.9 C191.4,158.6 191.4,158.6 199.1,160.0 C191.4,161.4 191.4,161.4 190.0,169.1 C188.6,161.4 188.6,161.4 180.9,160.0 C188.6,158.6 188.6,158.6 190.0,150.9 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g transform="translate(127.0 197.1)"><g class="tw-in"><g class="tw" style="animation-duration:1.47s;animation-delay:-0.94s"><path d="M0.0,-4.3 C0.7,-0.7 0.7,-0.7 4.3,0.0 C0.7,0.7 0.7,0.7 0.0,4.3 C-0.7,0.7 -0.7,0.7 -4.3,0.0 C-0.7,-0.7 -0.7,-0.7 0.0,-4.3 Z" fill="#1a1523" stroke="none"/></g></g></g>
+          <g transform="translate(211.3 224.2)"><g class="tw-in"><g class="tw" style="animation-duration:1.21s;animation-delay:-0.95s"><path d="M0.0,-4.0 C0.6,-0.6 0.6,-0.6 4.0,0.0 C0.6,0.6 0.6,0.6 0.0,4.0 C-0.6,0.6 -0.6,0.6 -4.0,0.0 C-0.6,-0.6 -0.6,-0.6 0.0,-4.0 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g transform="translate(235.4 210.8)"><g class="tw-in"><g class="tw" style="animation-duration:1.23s;animation-delay:-0.97s"><path d="M0.0,-7.5 C1.2,-1.2 1.2,-1.2 7.5,0.0 C1.2,1.2 1.2,1.2 0.0,7.5 C-1.2,1.2 -1.2,1.2 -7.5,0.0 C-1.2,-1.2 -1.2,-1.2 0.0,-7.5 Z" fill="#1a1523" stroke="none"/></g></g></g>
+          <g transform="translate(128.3 117.0)"><g class="tw-in"><g class="tw" style="animation-duration:1.13s;animation-delay:-0.65s"><path d="M0.0,-5.5 C0.9,-0.9 0.9,-0.9 5.5,0.0 C0.9,0.9 0.9,0.9 0.0,5.5 C-0.9,0.9 -0.9,0.9 -5.5,0.0 C-0.9,-0.9 -0.9,-0.9 0.0,-5.5 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g transform="translate(288.8 237.0)"><g class="tw-in"><g class="tw" style="animation-duration:1.79s;animation-delay:-0.53s"><path d="M0.0,-5.9 C0.9,-0.9 0.9,-0.9 5.9,0.0 C0.9,0.9 0.9,0.9 0.0,5.9 C-0.9,0.9 -0.9,0.9 -5.9,0.0 C-0.9,-0.9 -0.9,-0.9 0.0,-5.9 Z" fill="#1a1523" stroke="none"/></g></g></g>
+          <g transform="translate(257.1 192.1)"><g class="tw-in"><g class="tw" style="animation-duration:1.21s;animation-delay:-0.74s"><path d="M0.0,-7.3 C1.2,-1.2 1.2,-1.2 7.3,0.0 C1.2,1.2 1.2,1.2 0.0,7.3 C-1.2,1.2 -1.2,1.2 -7.3,0.0 C-1.2,-1.2 -1.2,-1.2 0.0,-7.3 Z" fill="#e8430f" stroke="none"/></g></g></g>
+          <g transform="translate(227.9 208.8)"><g class="tw-in"><g class="tw" style="animation-duration:1.76s;animation-delay:-0.47s"><path d="M0.0,-4.6 C0.7,-0.7 0.7,-0.7 4.6,0.0 C0.7,0.7 0.7,0.7 0.0,4.6 C-0.7,0.7 -0.7,0.7 -4.6,0.0 C-0.7,-0.7 -0.7,-0.7 0.0,-4.6 Z" fill="#1a1523" stroke="none"/></g></g></g>
+          <g class="sparks"></g>
+          <g transform="translate(190.0 160.0)"><g class="pop core" style="animation-name:hero-core"><use href="#spark" transform="scale(24)" fill="#e8430f"/></g></g>
+        </svg>
+      </div>
+      <div class="actions">
+        <div class="install">
+          <div class="cmd">
+            <span class="prompt" aria-hidden="true">$</span>
+            <code id="install-command">curl -fsSL https://iskorka.app/install.sh <span class="nowrap">| sh</span></code>
+            <button class="copy" type="button" data-copy="install-command" data-status="copy-status">Copy</button>
+          </div>
+          <p class="install-note">For macOS. Run it again to update. DMG: working on it. <a href="install.sh">Read the script</a></p>
+          <span class="sr-only" id="copy-status" aria-live="polite"></span>
+        </div>
+        <a class="btn" href="#free">View on GitHub</a>
+        <span class="note">Free. The code goes public when it’s ready.</span>
+      </div>
+    </section>
+    <figure class="window" style="--app-width: 1280">
+      <img src="images/hero.webp" width="2560" height="760" alt="Iskorka with a TypeScript tab: code on the left, the value of each line on the right — 2, 141, €141.00, little-spark.">
+    </figure>
+    <section class="section" id="how-it-works">
+      <h2>What a line can tell you</h2>
+      <div class="feats">
+        <div class="feat"><div class="feat-text"><h3>Values as you type</h3><p>Every top-level expression shows its value as you type.</p></div><div class="snip"><pre><span class="t-keyword">const</span> paid = orders.filter((o) =&gt; o.paid)
+paid.length</pre><div class="out"><div class="pad">&nbsp;</div><div><span class="spark-mark"><svg width="12" height="12" viewBox="-1 -1 2 2" aria-hidden="true"><use href="#spark" fill="currentColor"/></svg></span><span class="t-number">2</span></div></div></div></div>
+        <div class="feat"><div class="feat-text"><h3>//? anywhere</h3><p>Add //? to see any expression, even inside a declaration.</p></div><div class="snip"><pre><span class="t-keyword">const</span> prices = [<span class="t-number">42</span>, <span class="t-number">17.5</span>, <span class="t-number">99</span>]
+<span class="t-keyword">const</span> max = <span class="t-module">Math</span>.max(...prices) <span class="t-comment">//?</span></pre><div class="out"><div class="pad">&nbsp;</div><div><span class="spark-mark"><svg width="12" height="12" viewBox="-1 -1 2 2" aria-hidden="true"><use href="#spark" fill="currentColor"/></svg></span><span class="t-number">99</span></div></div></div></div>
+        <div class="feat"><div class="feat-text"><h3>Console, in place</h3><p>Console output lands on the line that printed it.</p></div><div class="snip"><pre><span class="t-keyword">const</span> who = <span class="t-string">'Ada'</span>
+console.log(<span class="t-string">'hi'</span>, who)</pre><div class="out"><div class="pad">&nbsp;</div><div><span class="spark-mark"><svg width="12" height="12" viewBox="-1 -1 2 2" aria-hidden="true"><use href="#spark" fill="currentColor"/></svg></span>hi Ada</div></div></div></div>
+        <div class="feat"><div class="feat-text"><h3>npm without Node</h3><p>Packages install inside the app, with their types. You don’t need Node on your machine.</p></div><div class="snip"><pre><span class="t-keyword">import</span> { chunk } <span class="t-keyword">from</span> <span class="t-string">'lodash-es'</span>
+chunk([<span class="t-number">1</span>, <span class="t-number">2</span>, <span class="t-number">3</span>], <span class="t-number">2</span>)</pre><div class="out"><div class="pad">&nbsp;</div><div><span class="spark-mark"><svg width="12" height="12" viewBox="-1 -1 2 2" aria-hidden="true"><use href="#spark" fill="currentColor"/></svg></span>[[<span class="t-number">1</span>, <span class="t-number">2</span>], [<span class="t-number">3</span>]]</div></div></div></div>
+        <div class="feat"><div class="feat-text"><h3>Elixir on the BEAM</h3><p>One VM per tab, values written the Elixir way.</p></div><div class="snip"><pre>prices = [<span class="t-number">42</span>, <span class="t-number">17.5</span>, <span class="t-number">99</span>]
+<span class="t-module">Enum</span>.sum(prices)</pre><div class="out"><div class="pad">&nbsp;</div><div><span class="spark-mark"><svg width="12" height="12" viewBox="-1 -1 2 2" aria-hidden="true"><use href="#spark" fill="currentColor"/></svg></span><span class="t-number">158.5</span></div></div></div></div>
+        <div class="feat"><div class="feat-text"><h3>Loops you can stop</h3><p>An endless loop never freezes the app. Stop ends it at once.</p></div><div class="snip"><pre><span class="t-keyword">let</span> n = <span class="t-number">0</span>
+<span class="t-keyword">while</span> (<span class="t-keyword">true</span>) n++</pre><div class="out"><div class="pad">&nbsp;</div><div><span class="stop">Stop</span></div></div></div></div>
+      </div>
+      <p class="more"><a href="features.html">All features <span aria-hidden="true">→</span></a></p>
+    </section>
+    <section class="section split eco" id="ecosystems">
+      <div class="split-text">
+        <h2>Two ecosystems, done properly</h2>
+        <p>JavaScript and TypeScript in Node, in a browser page, or both at once. Elixir on your own Erlang/OTP, and Gleam on the BEAM or compiled to JavaScript.</p>
+        <p>That’s the whole list, on purpose: two done well beat ten done halfway.</p>
+        <div class="tags" role="group" aria-label="Languages">
+          <button class="tag" type="button" data-slide="0" aria-pressed="true">TypeScript<i class="tick" aria-hidden="true"></i></button>
+          <button class="tag" type="button" data-slide="1" aria-pressed="false">JavaScript<i class="tick" aria-hidden="true"></i></button>
+          <button class="tag" type="button" data-slide="2" aria-pressed="false">Elixir<i class="tick" aria-hidden="true"></i></button>
+          <button class="tag" type="button" data-slide="3" aria-pressed="false">Gleam<i class="tick" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <figure class="window carousel" style="--app-width: 720">
+        <div class="slides">
+          <video class="slide is-active" width="1200" height="934" poster="images/slide-ts.webp" muted playsinline preload="none" aria-label="A TypeScript tab in Node, typed line by line; each value appears next to its line once the line is complete — 3, ['TS', 'EX', 'GLEAM'], 158.5, max 99, 42, [84, 35, 198], little-spark, 0.30000000000000004."><source src="videos/slide-ts.mp4" type="video/mp4"><source src="videos/slide-ts.webm" type="video/webm"></video>
+          <img class="slide" src="images/slide-js.webp" width="1200" height="934" alt="A JavaScript tab in Browser: the code draws a bar chart on a canvas; the values are on the right, and the page with the chart shows under them." aria-hidden="true">
+          <video class="slide" width="1200" height="934" poster="images/slide-ex.webp" muted playsinline preload="none" aria-label="An Elixir tab, typed line by line, with values written the Elixir way — 3, [&quot;elixir&quot;, &quot;gleam&quot;, &quot;lfe&quot;], 10.5, [1, 4, 9, 16, 25], [a: 1, b: 2], an Agent holding 42, a PID." aria-hidden="true"><source src="videos/slide-ex.mp4" type="video/mp4"><source src="videos/slide-ex.webm" type="video/webm"></video>
+          <video class="slide" width="1200" height="934" poster="images/slide-gleam.webp" muted playsinline preload="none" aria-label="A Gleam tab on the BEAM, typed line by line, with values written the Gleam way — [&quot;Ann&quot;, &quot;Bob&quot;], User(name: &quot;Cat&quot;), 63, &quot;42!&quot;, a 24-digit Int, and Ok(&quot;spark&quot;) from a message sent to a process." aria-hidden="true"><source src="videos/slide-gleam.mp4" type="video/mp4"><source src="videos/slide-gleam.webm" type="video/webm"></video>
+        </div>
+      </figure>
+    </section>
+  </div>
+  <section class="free" id="free">
+    <div class="wrap">
+      <h2>Nothing to buy, nothing to sign in to</h2>
+      <p>No license key and no limit on machines. Your snippets are Markdown files in a folder you pick — keep them in git, iCloud or Dropbox.</p>
+    </div>
+  </section>
+</main>
+<footer class="wrap foot"><span>Iskorka (is-KOR-ka) is Russian for “a little spark”.</span><span>For macOS. DMG: working on it.</span></footer>
+</body>
+</html>

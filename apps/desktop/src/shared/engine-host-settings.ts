@@ -1,0 +1,74 @@
+import type { RunnerLaunch } from './beam.ts';
+
+/** Where a host's runs execute: run workers, or the draft's page. */
+export type HostEnvironment = 'node' | 'browser' | 'browser-node';
+
+/** Settings of an engine host, sent by main once the host is started. */
+export interface EngineHostSettings {
+  runsIn: HostEnvironment;
+  workingDirectory: string;
+  packageStoreDirectory: string;
+  /** Cache of the Browser environment's package bundles, served to the page under RUNNER_DEPS_PATH. */
+  browserDepsDirectory: string;
+  /** Built run worker entry; resolved by main because electron-vite does not nest `?modulePath`. */
+  runWorkerPath: string;
+  /** The app's global environment variables at start; later changes arrive as `environment` messages. */
+  environment: Record<string, string>;
+}
+
+/**
+ * Main → engine host: `settings` once, with the renderer's MessagePort, then
+ * `environment` on every change. A Browser host also gets `page` answers,
+ * with the port to a fresh document when it asked for one.
+ */
+/** Settings of the host of an Elixir tab. */
+export interface BeamHostSettings {
+  /** Null when there is no usable Elixir; `unavailable` says why, for the tab. */
+  launch: RunnerLaunch | null;
+  unavailable?: string;
+  workingDirectory: string;
+  environment: Record<string, string>;
+}
+
+/**
+ * Settings of the host of a Gleam tab. It comes with two ports: the
+ * renderer's, then one to the app's Gleam compiler.
+ */
+export interface GleamHostSettings {
+  /** The vendored compiler, prelude and stdlib: the app's resources, or packages/engine-gleam/vendor in development. */
+  vendorRoot: string;
+  /** Built Gleam run worker entry, resolved by main as for JS hosts. */
+  runWorkerPath: string;
+  workingDirectory: string;
+  packageStoreDirectory: string;
+  environment: Record<string, string>;
+}
+
+/**
+ * Settings of the host of a Gleam tab on the BEAM: an Elixir tab's, and the
+ * vendor folder for the script parser. It comes with the renderer's port and
+ * one to the app's Gleam compiler.
+ */
+export interface GleamBeamHostSettings extends BeamHostSettings {
+  vendorRoot: string;
+}
+
+/** Main → the Gleam compiler process: its vendor folder once, then a port per Gleam tab's host. */
+export type GleamCompilerMessage = { type: 'compiler-settings'; vendorRoot: string } | { type: 'compiler-connect' };
+
+export type EngineHostMessage =
+  | { type: 'settings'; settings: EngineHostSettings }
+  | { type: 'beam-settings'; settings: BeamHostSettings }
+  | { type: 'gleam-settings'; settings: GleamHostSettings }
+  | { type: 'gleam-beam-settings'; settings: GleamBeamHostSettings }
+  /** To a Gleam host, with a port to a new compiler after the old one died. */
+  | { type: 'compiler-port' }
+  | { type: 'environment'; variables: Record<string, string> }
+  | { type: 'page'; id: number; error?: string };
+
+/** Browser engine host → main: a fresh document for the next run, or a reset of the page (Stop). */
+export interface PageRequest {
+  type: 'page';
+  id: number;
+  action: 'fresh' | 'reset';
+}

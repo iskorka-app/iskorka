@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["**/out/**", "**/dist/**", "perf-results/**", "packages/engine-gleam/vendor/**"],
+  "overrides": [
+    {
+      "files": ["apps/desktop/e2e/**", "apps/desktop/perf/**"],
+      "rules": {
+        "no-empty-pattern": "off"
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# LF everywhere, Windows checkouts included: tests compare source text and
+# line positions, and CRLF would shift them.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary

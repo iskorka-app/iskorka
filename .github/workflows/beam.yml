@@ -1,0 +1,85 @@
+name: beam
+
+# The BEAM runner (engines/beam), on every push and pull request that touches
+# it, on Linux and Windows. On Windows the contract tests run on the fd 1
+# channel the Windows host uses: there the runner's first write to fd 3 fails
+# with :ebadf.
+# Perf tests check loose bounds on both, and this platform's baseline if
+# engines/beam/test/perf_baseline.json has one.
+# scripts/license-policy.json is in the filter: the Hex license check reads it.
+# Gleam's Erlang is too: mix.exs builds it into the runner (Gleam on the BEAM).
+on:
+  push:
+    paths:
+      - 'engines/beam/**'
+      - 'packages/engine-gleam/vendor/erlang/erl/**'
+      - '.github/workflows/beam.yml'
+      - 'scripts/license-policy.json'
+  pull_request:
+    paths:
+      - 'engines/beam/**'
+      - 'packages/engine-gleam/vendor/erlang/erl/**'
+      - '.github/workflows/beam.yml'
+      - 'scripts/license-policy.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beam-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            runs-on: ubuntu-24.04
+          - name: windows
+            runs-on: windows-latest
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: engines/beam
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: erlef/setup-beam@v1
+        with:
+          version-file: engines/beam/.tool-versions
+          version-type: strict
+          # The runner has no dependencies: Hex and rebar would only be one
+          # more download that can time out.
+          install-hex: false
+          install-rebar: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: mix format --check-formatted
+      - run: mix compile --warnings-as-errors
+      - run: mix test
+      - name: perf
+        run: mix test --only perf
+      - run: mix beam_runner.check_licenses
+        env:
+          MIX_ENV: prod
+      - run: |
+          mkdir -p tmp
+          mix run --no-compile --no-start -e 'IO.puts(BeamRunner.Launch.json(protocol_fd: 3))' > tmp/launch-fd3.json
+          mix run --no-compile --no-start -e 'IO.puts(BeamRunner.Launch.json(protocol_fd: 1))' > tmp/launch-fd1.json
+      - name: channel on fd 3
+        if: runner.os != 'Windows'
+        run: node test/node/fd3-channel.mjs tmp/launch-fd3.json
+        env:
+          BEAM_RUNNER_TRACE: '1'
+      - name: fallback channel on fd 1
+        run: node test/node/fd3-channel.mjs tmp/launch-fd1.json
+        env:
+          BEAM_RUNNER_TRACE: '1'

@@ -1,0 +1,69 @@
+# Packaging with electron-builder: an unsigned arm64 macOS app for now.
+
+# The product name comes from package.json (productName), so `pnpm start` and
+# the packaged app share one profile folder and one keychain entry.
+appId: app.iskorka.desktop
+
+directories:
+  output: dist
+
+# The Electron of node_modules, not a download: same version, no cache to fill.
+electronDist: node_modules/electron/dist
+
+# The bindings are prebuilt for each platform; nothing is compiled.
+npmRebuild: false
+
+files:
+  - out/**
+  - package.json
+  # Bundled into the renderer or into main by electron-vite: the packaged app
+  # never loads them from node_modules. They stay in `dependencies`, so the
+  # license check of production packages still covers what ships bundled.
+  - '!node_modules/monaco-editor{,/**}'
+  - '!node_modules/react{,/**}'
+  - '!node_modules/react-dom{,/**}'
+  - '!node_modules/scheduler{,/**}'
+  - '!node_modules/lucide-react{,/**}'
+  - '!node_modules/@fontsource-variable{,/**}'
+  - '!node_modules/@iskorka{,/**}'
+
+# Native code cannot run from inside the archive: oxc's bindings and esbuild's
+# executable.
+asarUnpack:
+  - '**/*.node'
+  - 'node_modules/@esbuild/**'
+
+# The BEAM runner is compiled on first use with the user's Elixir from its
+# sources: mix.exs and lib/ are all it reads.
+extraResources:
+  - from: ../../engines/beam
+    to: beam-runner
+    filter:
+      - mix.exs
+      - lib/**
+  # The Gleam compiler, prelude, stdlib and its cache: loaded from files by
+  # the compiler's utility process and by Gleam tabs.
+  - from: ../../packages/engine-gleam/vendor
+    to: gleam
+  # Electron's and Chromium's licenses travel with the app. Copying the
+  # unpacked Electron of electronDist takes only Electron.app, not the files
+  # beside it.
+  - from: node_modules/electron/dist/LICENSE
+    to: LICENSE.electron.txt
+  - from: node_modules/electron/dist/LICENSES.chromium.html
+    to: LICENSES.chromium.html
+
+mac:
+  category: public.app-category.developer-tools
+  # The app's mark: every size from 16 to 1024 px, the two smallest drawn to
+  # the pixel grid.
+  icon: resources/icon.icns
+  # No Apple Developer account: an ad-hoc signature of the whole bundle.
+  # Unsigned, the bundle keeps only the executable's own signature, which
+  # names resources it does not seal; a downloaded copy is then "damaged"
+  # for Gatekeeper. Ad-hoc signed, it is "not verified", and System Settings
+  # → Privacy & Security → Open Anyway starts it.
+  identity: '-'
+  # The hardened runtime is for notarization, which an ad-hoc build cannot
+  # have; with it, library validation would refuse oxc's ad-hoc signed bindings.
+  hardenedRuntime: false

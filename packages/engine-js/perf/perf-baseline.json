@@ -1,0 +1,16 @@
+{
+  "darwin-arm64": {
+    "serialize 100x100 nested object, first call": 4.39,
+    "serialize object of 10k keys": 0.48,
+    "serialize array of 100k numbers": 0.01,
+    "serialize 100x100 nested object": 2.01,
+    "instrument 84 lines": 0.79,
+    "instrument 360 lines": 2.79,
+    "instrument 2100 lines": 17.24,
+    "run 1 + 1 in a cold worker": 42.47,
+    "run 1 + 1 in a warm spare worker": 4.33,
+    "hot loop of 1e7 iterations, loop guard off": 15.26,
+    "hot loop of 1e7 iterations, loop guard on": 23.15,
+    "loop guard overhead on a hot loop of 1e7 iterations": 7.89
+  }
+}

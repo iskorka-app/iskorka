@@ -1,0 +1,84 @@
+name: ci
+
+# Every push and pull request, on GitHub's runners for Linux, Windows and
+# macOS: typecheck, lint, unit tests, the built app's E2E and the license
+# check of production dependencies.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            runs-on: ubuntu-24.04
+          - name: windows
+            runs-on: windows-latest
+          - name: macos
+            runs-on: macos-latest
+    runs-on: ${{ matrix.runs-on }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        # Windows defaults to PowerShell, which cannot run `$RUN_WITH_DISPLAY pnpm test`.
+        shell: bash
+    env:
+      # Electron tests start real windows; on Linux they need a virtual display.
+      RUN_WITH_DISPLAY: ${{ matrix.name == 'linux' && 'xvfb-run -a' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Elixir tabs: their unit and E2E tests need Erlang and Elixir and are
+      # skipped without them. setup-beam has no macOS: Homebrew's Elixir
+      # there (at least 1.20, the app's minimum).
+      - uses: erlef/setup-beam@v1
+        if: runner.os != 'macOS'
+        with:
+          version-file: engines/beam/.tool-versions
+          version-type: strict
+          # The runner has no dependencies: Hex and rebar would only be one
+          # more download that can time out.
+          install-hex: false
+          install-rebar: false
+      - run: brew install elixir
+        if: runner.os == 'macOS'
+      - run: pnpm typecheck
+      - run: pnpm lint
+      # Ubuntu 24.04 blocks unprivileged user namespaces via AppArmor, so
+      # Chromium falls back to the SUID sandbox and aborts; allowing namespaces
+      # keeps the sandbox on instead of --no-sandbox.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        if: runner.os == 'Linux'
+      - run: $RUN_WITH_DISPLAY pnpm test
+      - run: pnpm build
+      - run: $RUN_WITH_DISPLAY pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.name }}
+          path: apps/desktop/playwright-report
+          retention-days: 7
+      - run: pnpm check:licenses
+      # The app ships the BEAM runner's sources and compiles them with the
+      # user's Elixir: Elixir and OTP only, no Hex packages. Its own check.
+      - run: mix beam_runner.check_licenses
+        working-directory: engines/beam
+        env:
+          MIX_ENV: prod

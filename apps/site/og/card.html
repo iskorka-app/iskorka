@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- The link preview card (og:image), 1200 x 630. Not part of the site: scripts/og-image.mjs renders it into
+     public/og.png. The landing's headline and the hero spark at rest, over a real recording's last frame. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iskorka card</title>
+<style>
+@font-face { font-family: 'Space Grotesk'; src: url(../public/fonts/space-grotesk.woff2) format('woff2'); font-weight: 400 700; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #fff8ee; color: #1a1523; font-family: 'Space Grotesk', sans-serif; }
+.brand { position: absolute; left: 64px; top: 52px; display: flex; align-items: center; gap: 14px; font-weight: 700; font-size: 34px; letter-spacing: -0.02em; }
+.mark { width: 50px; height: 50px; border: 2px solid #1a1523; border-radius: 23%; overflow: hidden; }
+.mark svg { display: block; width: 100%; height: 100%; }
+h1 { position: absolute; left: 60px; top: 128px; margin: 0; font-size: 90px; font-weight: 700; line-height: .94; letter-spacing: -0.04em; }
+.hl { color: #e8430f; }
+.art { position: absolute; right: 70px; top: 22px; width: 330px; height: 278px; overflow: visible; fill: none; stroke: #1a1523; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.art .ray { stroke-width: 1.25; }
+/* The window runs off the right and bottom edges, so it reads as a part of the app, not a picture of it */
+.window { position: absolute; left: 64px; top: 344px; width: 1200px; height: 400px; border: 2px solid #1a1523; border-radius: 10px; background: #0b0e14; overflow: hidden; }
+/* The recording's tab bar is cut off: the code and its values matter at this size */
+.window img { display: block; width: 1200px; margin-top: -60px; }
+</style>
+</head>
+<body>
+<div class="brand"><span class="mark"><svg viewBox="100 100 824 824"><rect x="100" y="100" width="824" height="824" fill="#fff8ee"/><rect x="322.5" y="331.8" width="51" height="360.4" fill="#1a1523"/><rect x="263.0" y="308.0" width="170" height="47.6" fill="#1a1523"/><rect x="263.0" y="668.4" width="170" height="47.6" fill="#1a1523"/><path d="M641.0,344.0 C659.5,493.5 659.5,493.5 809.0,512.0 C659.5,530.5 659.5,530.5 641.0,680.0 C622.5,530.5 622.5,530.5 473.0,512.0 C622.5,493.5 622.5,493.5 641.0,344.0 Z" fill="#e8430f"/></svg></span>iskorka</div>
+<h1>Every line<br><span class="hl">answers back.</span></h1>
+<svg class="art" viewBox="0 0 380 320" aria-hidden="true">
+  <path d="M190.0,40.0 C214.0,136.0 214.0,136.0 310.0,160.0 C214.0,184.0 214.0,184.0 190.0,280.0 C166.0,184.0 166.0,184.0 70.0,160.0 C166.0,136.0 166.0,136.0 190.0,40.0 Z"/>
+  <path class="ray" d="M190.0,28.0 L190.0,4.0"/>
+  <path class="ray" d="M235.3,114.7 L273.4,76.6"/>
+  <path class="ray" d="M322.0,160.0 L346.0,160.0"/>
+  <path class="ray" d="M235.3,205.3 L273.4,243.4"/>
+  <path class="ray" d="M190.0,292.0 L190.0,316.0"/>
+  <path class="ray" d="M144.7,205.3 L106.6,243.4"/>
+  <path class="ray" d="M58.0,160.0 L34.0,160.0"/>
+  <path class="ray" d="M144.7,114.7 L106.6,76.6"/>
+  <path transform="translate(127.0 197.1)" d="M0.0,-4.3 C0.7,-0.7 0.7,-0.7 4.3,0.0 C0.7,0.7 0.7,0.7 0.0,4.3 C-0.7,0.7 -0.7,0.7 -4.3,0.0 C-0.7,-0.7 -0.7,-0.7 0.0,-4.3 Z" fill="#1a1523" stroke="none"/>
+  <path transform="translate(211.3 224.2)" d="M0.0,-4.0 C0.6,-0.6 0.6,-0.6 4.0,0.0 C0.6,0.6 0.6,0.6 0.0,4.0 C-0.6,0.6 -0.6,0.6 -4.0,0.0 C-0.6,-0.6 -0.6,-0.6 0.0,-4.0 Z" fill="#e8430f" stroke="none"/>
+  <path transform="translate(235.4 210.8)" d="M0.0,-7.5 C1.2,-1.2 1.2,-1.2 7.5,0.0 C1.2,1.2 1.2,1.2 0.0,7.5 C-1.2,1.2 -1.2,1.2 -7.5,0.0 C-1.2,-1.2 -1.2,-1.2 0.0,-7.5 Z" fill="#1a1523" stroke="none"/>
+  <path transform="translate(128.3 117.0)" d="M0.0,-5.5 C0.9,-0.9 0.9,-0.9 5.5,0.0 C0.9,0.9 0.9,0.9 0.0,5.5 C-0.9,0.9 -0.9,0.9 -5.5,0.0 C-0.9,-0.9 -0.9,-0.9 0.0,-5.5 Z" fill="#e8430f" stroke="none"/>
+  <path transform="translate(288.8 237.0)" d="M0.0,-5.9 C0.9,-0.9 0.9,-0.9 5.9,0.0 C0.9,0.9 0.9,0.9 0.0,5.9 C-0.9,0.9 -0.9,0.9 -5.9,0.0 C-0.9,-0.9 -0.9,-0.9 0.0,-5.9 Z" fill="#1a1523" stroke="none"/>
+  <path transform="translate(257.1 192.1)" d="M0.0,-7.3 C1.2,-1.2 1.2,-1.2 7.3,0.0 C1.2,1.2 1.2,1.2 0.0,7.3 C-1.2,1.2 -1.2,1.2 -7.3,0.0 C-1.2,-1.2 -1.2,-1.2 0.0,-7.3 Z" fill="#e8430f" stroke="none"/>
+  <path transform="translate(190.0 160.0) scale(24)" d="M0,-1 C0.2,-0.2 0.2,-0.2 1,0 C0.2,0.2 0.2,0.2 0,1 C-0.2,0.2 -0.2,0.2 -1,0 C-0.2,-0.2 -0.2,-0.2 0,-1 Z" fill="#e8430f" stroke="none"/>
+</svg>
+<div class="window"><img src="../public/images/slide-ts.webp" width="1200" height="934" alt=""></div>
+</body>
+</html>

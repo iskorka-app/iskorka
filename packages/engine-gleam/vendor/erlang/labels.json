@@ -1,0 +1,860 @@
+{
+  "abnormal/2": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "Abnormal",
+      "labels": [
+        "reason"
+      ]
+    }
+  ],
+  "ack/2": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Ack",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "all_significant/1": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "AllSignificant",
+      "labels": []
+    }
+  ],
+  "all/1": [
+    {
+      "module": "gleam/string_tree",
+      "variant": "All",
+      "labels": []
+    }
+  ],
+  "any_significant/1": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "AnySignificant",
+      "labels": []
+    }
+  ],
+  "anything/1": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "Anything",
+      "labels": []
+    }
+  ],
+  "ascending/1": [
+    {
+      "module": "gleam/list",
+      "variant": "Ascending",
+      "labels": []
+    }
+  ],
+  "auto_shutdown/2": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "AutoShutdown",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "builder/5": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Builder",
+      "labels": [
+        "initialise",
+        "initialisation_timeout",
+        "on_message",
+        "name"
+      ]
+    }
+  ],
+  "builder/6": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Builder",
+      "labels": [
+        "strategy",
+        "intensity",
+        "period",
+        "auto_shutdown",
+        "children"
+      ]
+    }
+  ],
+  "builder/7": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Builder",
+      "labels": [
+        "child_type",
+        "template",
+        "restart_strategy",
+        "intensity",
+        "period",
+        "name"
+      ]
+    }
+  ],
+  "bytes/2": [
+    {
+      "module": "gleam/bytes_tree",
+      "variant": "Bytes",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "cancelled/2": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "Cancelled",
+      "labels": [
+        "time_remaining"
+      ]
+    }
+  ],
+  "child_specification/5": [
+    {
+      "module": "gleam/otp/supervision",
+      "variant": "ChildSpecification",
+      "labels": [
+        "start",
+        "restart",
+        "significant",
+        "child_type"
+      ]
+    }
+  ],
+  "continue/2": [
+    {
+      "module": "gleam/list",
+      "variant": "Continue",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "continue/3": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Continue",
+      "labels": [
+        "state",
+        "selector"
+      ]
+    }
+  ],
+  "decode_error/4": [
+    {
+      "module": "gleam/dynamic/decode",
+      "variant": "DecodeError",
+      "labels": [
+        "expected",
+        "found",
+        "path"
+      ]
+    }
+  ],
+  "decoder/2": [
+    {
+      "module": "gleam/dynamic/decode",
+      "variant": "Decoder",
+      "labels": [
+        "function"
+      ]
+    }
+  ],
+  "descending/1": [
+    {
+      "module": "gleam/list",
+      "variant": "Descending",
+      "labels": []
+    }
+  ],
+  "eq/1": [
+    {
+      "module": "gleam/order",
+      "variant": "Eq",
+      "labels": []
+    }
+  ],
+  "error/2": [
+    {
+      "module": "gleam/otp/internal/result2",
+      "variant": "Error",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "exit_message/3": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "ExitMessage",
+      "labels": [
+        "pid",
+        "reason"
+      ]
+    }
+  ],
+  "failed_to_connect/1": [
+    {
+      "module": "gleam/erlang/node",
+      "variant": "FailedToConnect",
+      "labels": []
+    }
+  ],
+  "failover/2": [
+    {
+      "module": "gleam/erlang/application",
+      "variant": "Failover",
+      "labels": [
+        "previous"
+      ]
+    }
+  ],
+  "found/2": [
+    {
+      "module": "gleam/dynamic/decode",
+      "variant": "Found",
+      "labels": [
+        "value"
+      ]
+    }
+  ],
+  "get_state/2": [
+    {
+      "module": "gleam/otp/system",
+      "variant": "GetState",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "get_status/2": [
+    {
+      "module": "gleam/otp/system",
+      "variant": "GetStatus",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "gt/1": [
+    {
+      "module": "gleam/order",
+      "variant": "Gt",
+      "labels": []
+    }
+  ],
+  "id/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Id",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Id",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "init_exited/2": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "InitExited",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "init_failed/2": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "InitFailed",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "init_timeout/1": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "InitTimeout",
+      "labels": []
+    }
+  ],
+  "initialised/4": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Initialised",
+      "labels": [
+        "state",
+        "selector",
+        "return"
+      ]
+    }
+  ],
+  "intensity/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Intensity",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Intensity",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "invalid_index/1": [
+    {
+      "module": "gleam/dynamic/decode",
+      "variant": "InvalidIndex",
+      "labels": []
+    }
+  ],
+  "invalid_key/1": [
+    {
+      "module": "gleam/dynamic/decode",
+      "variant": "InvalidKey",
+      "labels": []
+    }
+  ],
+  "kill/1": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "Kill",
+      "labels": []
+    }
+  ],
+  "killed/1": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "Killed",
+      "labels": []
+    }
+  ],
+  "leading/1": [
+    {
+      "module": "gleam/string",
+      "variant": "Leading",
+      "labels": []
+    }
+  ],
+  "local_node_is_not_alive/1": [
+    {
+      "module": "gleam/erlang/node",
+      "variant": "LocalNodeIsNotAlive",
+      "labels": []
+    }
+  ],
+  "local/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Local",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "lt/1": [
+    {
+      "module": "gleam/order",
+      "variant": "Lt",
+      "labels": []
+    }
+  ],
+  "many/2": [
+    {
+      "module": "gleam/bytes_tree",
+      "variant": "Many",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "message/2": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Message",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "missing/1": [
+    {
+      "module": "gleam/dynamic/decode",
+      "variant": "Missing",
+      "labels": []
+    }
+  ],
+  "mon/2": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Mon",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "named_subject/2": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "NamedSubject",
+      "labels": [
+        "name"
+      ]
+    }
+  ],
+  "never/1": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Never",
+      "labels": []
+    }
+  ],
+  "no_debug/1": [
+    {
+      "module": "gleam/otp/system",
+      "variant": "NoDebug",
+      "labels": []
+    }
+  ],
+  "none/1": [
+    {
+      "module": "gleam/option",
+      "variant": "None",
+      "labels": []
+    }
+  ],
+  "normal/1": [
+    {
+      "module": "gleam/erlang/application",
+      "variant": "Normal",
+      "labels": []
+    },
+    {
+      "module": "gleam/erlang/process",
+      "variant": "Normal",
+      "labels": []
+    }
+  ],
+  "ok/3": [
+    {
+      "module": "gleam/otp/internal/result2",
+      "variant": "Ok",
+      "labels": [
+        null,
+        null
+      ]
+    }
+  ],
+  "one_for_all/1": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "OneForAll",
+      "labels": []
+    }
+  ],
+  "one_for_one/1": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "OneForOne",
+      "labels": []
+    }
+  ],
+  "period/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Period",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Period",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "permanent/1": [
+    {
+      "module": "gleam/otp/supervision",
+      "variant": "Permanent",
+      "labels": []
+    }
+  ],
+  "port_down/4": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "PortDown",
+      "labels": [
+        "monitor",
+        "port",
+        "reason"
+      ]
+    }
+  ],
+  "process_down/4": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "ProcessDown",
+      "labels": [
+        "monitor",
+        "pid",
+        "reason"
+      ]
+    }
+  ],
+  "process/1": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "Process",
+      "labels": []
+    }
+  ],
+  "rest_for_one/1": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "RestForOne",
+      "labels": []
+    }
+  ],
+  "restart/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Restart",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Restart",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "resume/2": [
+    {
+      "module": "gleam/otp/system",
+      "variant": "Resume",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "running/1": [
+    {
+      "module": "gleam/otp/system",
+      "variant": "Running",
+      "labels": []
+    }
+  ],
+  "self/7": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Self",
+      "labels": [
+        "mode",
+        "parent",
+        "state",
+        "selector",
+        "debug_state",
+        "message_handler"
+      ]
+    }
+  ],
+  "set/2": [
+    {
+      "module": "gleam/set",
+      "variant": "Set",
+      "labels": [
+        "dict"
+      ]
+    }
+  ],
+  "shutdown/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Shutdown",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Shutdown",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "significant/2": [
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Significant",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "simple_one_for_one/1": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "SimpleOneForOne",
+      "labels": []
+    }
+  ],
+  "some/2": [
+    {
+      "module": "gleam/option",
+      "variant": "Some",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "start/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Start",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Start",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "started/3": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Started",
+      "labels": [
+        "pid",
+        "data"
+      ]
+    }
+  ],
+  "status_info/6": [
+    {
+      "module": "gleam/otp/system",
+      "variant": "StatusInfo",
+      "labels": [
+        "module",
+        "parent",
+        "mode",
+        "debug_state",
+        "state"
+      ]
+    }
+  ],
+  "stop/2": [
+    {
+      "module": "gleam/list",
+      "variant": "Stop",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Stop",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "strategy/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Strategy",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Strategy",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "subject/3": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "Subject",
+      "labels": [
+        "owner",
+        "tag"
+      ]
+    }
+  ],
+  "supervisor/1": [
+    {
+      "module": "gleam/otp/supervision",
+      "variant": "Supervisor",
+      "labels": []
+    }
+  ],
+  "supervisor/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Supervisor",
+      "labels": [
+        "handle"
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Supervisor",
+      "labels": [
+        "pid"
+      ]
+    }
+  ],
+  "suspend/2": [
+    {
+      "module": "gleam/otp/system",
+      "variant": "Suspend",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "suspended/1": [
+    {
+      "module": "gleam/otp/system",
+      "variant": "Suspended",
+      "labels": []
+    }
+  ],
+  "system/2": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "System",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "takeover/2": [
+    {
+      "module": "gleam/erlang/application",
+      "variant": "Takeover",
+      "labels": [
+        "previous"
+      ]
+    }
+  ],
+  "temporary/1": [
+    {
+      "module": "gleam/otp/supervision",
+      "variant": "Temporary",
+      "labels": []
+    }
+  ],
+  "text/2": [
+    {
+      "module": "gleam/bytes_tree",
+      "variant": "Text",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "timer_not_found/1": [
+    {
+      "module": "gleam/erlang/process",
+      "variant": "TimerNotFound",
+      "labels": []
+    }
+  ],
+  "trailing/1": [
+    {
+      "module": "gleam/string",
+      "variant": "Trailing",
+      "labels": []
+    }
+  ],
+  "transient/1": [
+    {
+      "module": "gleam/otp/supervision",
+      "variant": "Transient",
+      "labels": []
+    }
+  ],
+  "type/2": [
+    {
+      "module": "gleam/otp/factory_supervisor",
+      "variant": "Type",
+      "labels": [
+        null
+      ]
+    },
+    {
+      "module": "gleam/otp/static_supervisor",
+      "variant": "Type",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "unexpected/2": [
+    {
+      "module": "gleam/otp/actor",
+      "variant": "Unexpected",
+      "labels": [
+        null
+      ]
+    }
+  ],
+  "uri/8": [
+    {
+      "module": "gleam/uri",
+      "variant": "Uri",
+      "labels": [
+        "scheme",
+        "userinfo",
+        "host",
+        "port",
+        "path",
+        "query",
+        "fragment"
+      ]
+    }
+  ],
+  "worker/2": [
+    {
+      "module": "gleam/otp/supervision",
+      "variant": "Worker",
+      "labels": [
+        "shutdown_ms"
+      ]
+    }
+  ]
+}

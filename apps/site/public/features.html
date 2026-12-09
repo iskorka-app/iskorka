@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iskorka — features</title>
+<meta name="description" content="What Iskorka does, in real screenshots: //? on any expression, logpoints, a value inspector, output modes, errors on their lines, async code, a loop guard, a browser page per tab, a working folder, environment variables, npm without Node, Elixir and Gleam, 16 themes.">
+<meta name="theme-color" content="#fff8ee">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Iskorka — features">
+<meta property="og:description" content="What Iskorka does, in real screenshots and recordings.">
+<meta property="og:url" content="https://iskorka.app/features.html">
+<meta property="og:image" content="https://iskorka.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Every line answers back: the Iskorka window, lines of TypeScript with the value of each line next to it.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script src="site.js" defer></script>
+</head>
+<body class="lp" id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap">
+    <nav class="nav" aria-label="Main">
+      <a class="brand" href="index.html"><span class="mark" aria-hidden="true"><svg viewBox="100 100 824 824" aria-hidden="true" focusable="false"><rect x="100" y="100" width="824" height="824" fill="#fff8ee"/><rect x="322.5" y="331.8" width="51" height="360.4" fill="#1a1523"/><rect x="263.0" y="308.0" width="170" height="47.6" fill="#1a1523"/><rect x="263.0" y="668.4" width="170" height="47.6" fill="#1a1523"/><path d="M641.0,344.0 C659.5,493.5 659.5,493.5 809.0,512.0 C659.5,530.5 659.5,530.5 641.0,680.0 C622.5,530.5 622.5,530.5 473.0,512.0 C622.5,493.5 622.5,493.5 641.0,344.0 Z" fill="#e8430f"/></svg></span>iskorka</a>
+      <div class="links">
+        <a href="index.html#how-it-works">How it works</a>
+        <a href="features.html" aria-current="page">Features</a>
+        <a href="index.html#ecosystems">Languages</a>
+        <a href="index.html#free">GitHub</a>
+      </div>
+    </nav>
+</header>
+<main id="main">
+  <div class="wrap">
+    <section class="page-head">
+      <h1>Small code,<br><span class="hl">instant answers.</span></h1>
+      <p class="sub">Everything below is in the app today, shown in real screenshots. What isn’t there yet is at the end, marked Soon.</p>
+    </section>
+
+    <div class="rows">
+      <section class="row" id="magic-comments">
+        <div class="row-text">
+          <p class="kicker k-values">Values</p>
+          <h2>Ask any expression</h2>
+          <p>Put <code>//?</code> after an expression and its value shows on that line, even inside a declaration. <code>/*?*/</code> looks into the middle of a chain.</p>
+          <p>After the marker, <code>$</code> stands for the value: <code>team //? $.length</code> shows just the count.</p>
+        </div>
+        <figure class="window shot">
+          <video class="clip" width="1200" height="494" style="aspect-ratio: 1200 / 494" poster="images/features/magic.webp" muted playsinline loop preload="none" aria-label="Recording: //? is typed after a map, /*?*/ into the middle of a chain, and $ after the marker; each value appears on its line: ['Ada', 'Linus', 'Grace'], [36, 54, 85] and 175, then 3 and Grace."><source src="videos/features/magic.mp4" type="video/mp4"><source src="videos/features/magic.webm" type="video/webm"></video>
+        </figure>
+      </section>
+
+      <section class="row" id="logpoints">
+        <div class="row-text">
+          <p class="kicker k-values">Values</p>
+          <h2>Logpoints that stay put</h2>
+          <p>Click left of a line, or press F9, to log it on every pass without touching the code. On <code>const</code> and <code>let</code> you see the value assigned each time.</p>
+          <p>Logpoints are saved with the tab, so they are still there after a restart.</p>
+        </div>
+        <figure class="window shot">
+          <video class="clip" width="1200" height="422" style="aspect-ratio: 1200 / 422" poster="images/features/logpoints.webp" muted playsinline loop preload="none" aria-label="Recording: a click left of two lines inside a for loop sets a red logpoint dot on each, and their values appear, one per pass: 52.5, 22.5, 123.75 and 10, then 52.5, 75, 198.75 and 208.75."><source src="videos/features/logpoints.mp4" type="video/mp4"><source src="videos/features/logpoints.webm" type="video/webm"></video>
+        </figure>
+      </section>
+
+      <section class="row" id="inspector">
+        <div class="row-text">
+          <p class="kicker k-values">Values</p>
+          <h2>Open any value</h2>
+          <p>Click a value to open it as a tree under the output. Nested objects load as you open them, and getters run when you click them.</p>
+          <p>Map, Set, class instances and an error’s cause open the same way.</p>
+        </div>
+        <figure class="window shot">
+          <video class="clip" width="1200" height="600" style="aspect-ratio: 1200 / 600" poster="images/features/inspector.webp" muted playsinline loop preload="none" aria-label="Recording: a click on the object's value opens it in the inspector under the output; a click opens the Map, showing 'tea' and 'jam', and a click on the getter shows total: 14."><source src="videos/features/inspector.mp4" type="video/mp4"><source src="videos/features/inspector.webm" type="video/webm"></video>
+        </figure>
+      </section>
+
+      <section class="row" id="output-modes">
+        <div class="row-text">
+          <p class="kicker k-values">Values</p>
+          <h2>Values where you want them</h2>
+          <p>In a pane next to the code, right after each line, or both. Pick it in Settings.</p>
+          <p>The pane can also list output in the order it happened, each entry with its line: here the plain code first, then the microtask, then the timer.</p>
+        </div>
+        <figure class="window shot">
+          <img src="images/features/output.webp" width="1200" height="386" alt="Values both right after the code and in the pane, the pane in the order things happened: 1 start, 7 6, 8 end, 5 micro, 3 timer.">
+        </figure>
+      </section>
+
+      <section class="row" id="errors">
+        <div class="row-text">
+          <p class="kicker k-running">Running</p>
+          <h2>Errors on the right line</h2>
+          <p>A thrown error shows on the line that threw it, and the values above it stay.</p>
+          <p>TypeScript checks as you type. A type error is underlined, with its message on hover, and the code still runs: here <code>price('2')</code> gives 8.</p>
+        </div>
+        <figure class="window shot">
+          <video class="clip" width="1200" height="458" style="aspect-ratio: 1200 / 458" poster="images/features/errors.webp" muted playsinline loop preload="none" aria-label="Recording: price('2') is typed and shows 8 though it is underlined; price(-1) is typed and RangeError: qty &lt; 0 appears on the line with the throw. The pointer rests on the underline, and the hover reads: Argument of type 'string' is not assignable to parameter of type 'number'."><source src="videos/features/errors.mp4" type="video/mp4"><source src="videos/features/errors.webm" type="video/webm"></video>
+        </figure>
+      </section>
+
+      <section class="row" id="async">
+        <div class="row-text">
+          <p class="kicker k-running">Running</p>
+          <h2>Async lands on its line</h2>
+          <p>Top-level <code>await</code>, timers and promises just work. A value that comes later shows up on the line that produced it.</p>
+          <p>A promise rejected with nobody to catch it shows as an error.</p>
+        </div>
+        <figure class="window shot">
+          <video class="clip" width="1200" height="566" style="aspect-ratio: 1200 / 566" poster="images/features/async.webp" muted playsinline loop preload="none" aria-label="Recording: a click on Run starts the code again; 'half a second later' arrives after the wait, the timers print 100, 200 and 300 on the line that set them, and await Promise.all gives [2, 4, 6]."><source src="videos/features/async.mp4" type="video/mp4"><source src="videos/features/async.webm" type="video/webm"></video>
+        </figure>
+      </section>
+
+      <section class="row" id="loop-guard">
+        <div class="row-text">
+          <p class="kicker k-running">Running</p>
+          <h2>Loops you can stop</h2>
+          <p>A loop that runs on for over a second is stopped, and the error lands on its line. The limit can count time or iterations, or be turned off.</p>
+          <p>Stop (⌘⇧R) ends any run at once. Your code runs apart from the window you type in, so the app never freezes.</p>
+        </div>
+        <figure class="window shot">
+          <video class="clip" width="1200" height="530" style="aspect-ratio: 1200 / 530" poster="images/features/loop.webp" muted playsinline loop preload="none" aria-label="Recording: while (true) spins++ is typed; a second later the loop guard stops it and LoopGuardError appears on its line. A click opens the error: loop ran for over 1000 ms without yielding; the loop guard stopped it (Settings → Loop guard)."><source src="videos/features/loop.mp4" type="video/mp4"><source src="videos/features/loop.webm" type="video/webm"></video>
+        </figure>
+      </section>
+
+      <section class="row" id="browser">
+        <div class="row-text">
+          <p class="kicker k-env">Environments</p>
+          <h2>A browser page under the output</h2>
+          <p>Browser and Browser + Node tabs get a page of their own: draw on a canvas, render React, work with the DOM. DOM nodes show as tags, like <code>&lt;h2 class="title"&gt;Sales&lt;/h2&gt;</code>.</p>
+          <p>Browser + Node adds Node’s modules and your packages to the same page.</p>
+        </div>
+        <figure class="window shot">
+          <img src="images/features/browser.webp" width="1200" height="630" alt="A JavaScript tab in Browser: the code sets the page's HTML and draws a bar chart on a canvas. On the right, document.querySelector('h2') shows as the tag &lt;h2 class=&quot;title&quot;&gt;Sales&lt;/h2&gt;, and under the values the page shows the heading Sales and the chart.">
+        </figure>
+      </section>
+
+      <section class="row" id="working-folder">
+        <div class="row-text">
+          <p class="kicker k-env">Environments</p>
+          <h2>Run in your project’s folder</h2>
+          <p>Point a tab at a folder and it runs there: relative imports, <code>fs</code> paths and <code>process.cwd()</code> start in it, and its own <code>node_modules</code> come first.</p>
+          <p>A draft keeps the folder you gave it. A file tab runs in the file’s folder.</p>
+        </div>
+        <figure class="window shot">
+          <img src="images/features/folder.webp" width="1200" height="386" alt="The Drafts panel shows the tab's working folder, shop. The code imports tax from ./tax.ts and reads prices.json from that folder: tax(prices.tea) is 5, and process.cwd() ends in shop.">
+        </figure>
+      </section>
+
+      <section class="row" id="environment-variables">
+        <div class="row-text">
+          <p class="kicker k-env">Environments</p>
+          <h2>Environment variables, kept encrypted</h2>
+          <p>Set API keys and URLs once, and every Node, Browser + Node and Elixir tab sees them from its next run.</p>
+          <p>Values are encrypted with the system keychain and stay hidden until you click Show.</p>
+        </div>
+        <figure class="window shot">
+          <video class="clip" width="1200" height="472" style="aspect-ratio: 1200 / 472" poster="images/features/env.webp" muted playsinline loop preload="none" aria-label="Recording: API_URL and API_KEY are added in the Environment variables panel, their values hidden; then the code is typed: process.env.API_URL shows http://localhost, the key's length 14, and 'API_KEY' in process.env true."><source src="videos/features/env.mp4" type="video/mp4"><source src="videos/features/env.webm" type="video/webm"></video>
+        </figure>
+      </section>
+
+      <section class="row" id="npm">
+        <div class="row-text">
+          <p class="kicker k-npm">npm</p>
+          <h2>npm without Node</h2>
+          <p>Search the registry and install packages inside the app. Types come along, the package’s own or its <code>@types</code> package, so completion knows them at once. You don’t need Node on your Mac.</p>
+          <p>Private registries work through <code>.npmrc</code>. Install scripts are off by default.</p>
+        </div>
+        <figure class="window shot">
+          <video class="clip" width="1200" height="386" style="aspect-ratio: 1200 / 386" poster="images/features/npm.webp" muted playsinline loop preload="none" aria-label="Recording: ms is found in the Packages panel and installed, @types/ms with it; then import ms from 'ms' is typed, and each line shows its value: 172800000, 90, 70000, 2m, 2 minutes and function."><source src="videos/features/npm.mp4" type="video/mp4"><source src="videos/features/npm.webm" type="video/webm"></video>
+        </figure>
+      </section>
+
+      <section class="row" id="elixir">
+        <div class="row-text">
+          <p class="kicker k-lang">Languages</p>
+          <h2>Elixir, a VM per tab</h2>
+          <p>Each Elixir tab gets a BEAM of its own. Spawn processes and receive their messages; Stop ends the run and its processes.</p>
+          <p>Values print the Elixir way: PIDs, maps, atoms, sigils. Elixir has to be installed on your Mac.</p>
+        </div>
+        <figure class="window shot">
+          <img src="images/features/elixir.webp" width="1200" height="458" alt="An Elixir tab: three spawned processes show as a list of PIDs, the receive loop collects [1, 4, 9], and a map prints as %{on: ~D[2026-11-30], vm: :beam}.">
+        </figure>
+      </section>
+
+      <section class="row" id="gleam">
+        <div class="row-text">
+          <p class="kicker k-lang">Languages</p>
+          <h2>Gleam on two targets</h2>
+          <p>Run Gleam compiled to JavaScript, which starts at once, or on the BEAM, which needs Elixir installed. The compiler is built into the app.</p>
+          <p>Where the targets differ, you see it: on JavaScript an Int is a JS number, exact up to 2<sup>53</sup>; on the BEAM it has any size.</p>
+        </div>
+        <div class="shot pair">
+          <figure>
+            <div class="window">
+              <img src="images/features/gleam-js.webp" width="1200" height="242" alt="Gleam on JavaScript: list.map gives [1, 4, 9], and 999_999_999_999 * 999_999_999_999 gives 9.99999999998e+23.">
+            </div>
+            <figcaption>Gleam · JavaScript</figcaption>
+          </figure>
+          <figure>
+            <div class="window">
+              <img src="images/features/gleam-beam.webp" width="1200" height="242" alt="The same code on the BEAM: 999_999_999_999 * 999_999_999_999 gives 999999999998000000000001, exactly.">
+            </div>
+            <figcaption>Gleam · BEAM</figcaption>
+          </figure>
+        </div>
+      </section>
+    </div>
+
+    <!-- The editor's smaller parts: text only, nothing to show in a picture -->
+    <section class="extras" id="editor" aria-labelledby="editor-title">
+      <p class="kicker">Editor</p>
+      <h2 id="editor-title">And the everyday parts</h2>
+      <ul class="extras-list" role="list">
+        <li>
+          <h3>Snippets from any folder</h3>
+          <p>Keep snippets as files in a folder you choose, a git repository or a synced one. Type a snippet’s name and completion inserts it.</p>
+        </li>
+        <li>
+          <h3>File tabs</h3>
+          <p>Open a <code>.ts</code>, <code>.exs</code> or <code>.gleam</code> file in a tab, and ⌘S writes it back. If it changes on disk while you have unsaved edits, you choose which version stays.</p>
+        </li>
+        <li>
+          <h3>Prettier</h3>
+          <p>Format with ⌥⇧F or on every save. A Prettier config in the working folder or above it wins over the app’s settings.</p>
+        </li>
+        <li>
+          <h3>Your shortcuts</h3>
+          <p>Change any shortcut in Settings. If the keys are taken, you choose which command keeps them.</p>
+        </li>
+        <li>
+          <h3>Drafts that stay</h3>
+          <p>Tabs keep their code across restarts, ⌘⇧T reopens a closed one, and the Drafts panel searches titles and code.</p>
+        </li>
+        <li>
+          <h3>The small settings</h3>
+          <p>Values in the theme’s colours or plain, <code>undefined</code> shown or hidden, line numbers, ligatures, the font and its size.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Light and dark tiles alternate down each side and across, like a checkerboard -->
+    <section class="themes" id="themes" aria-labelledby="themes-title">
+      <div class="themes-text">
+        <p class="kicker k-look">Look</p>
+        <h2 id="themes-title">16 themes, light&nbsp;and&nbsp;dark</h2>
+        <p>Pick a theme or follow the system. It colours the whole window, the output and the inspector included.</p>
+        <p>Code is set in JetBrains Mono, ligatures included.</p>
+      </div>
+      <div class="theme-side left">
+        <figure class="tile"><img src="images/features/theme-ayu-light.webp" width="800" height="354" alt="A short snippet and its values in the Ayu Light theme."><figcaption>Ayu Light</figcaption></figure>
+        <figure class="tile"><img src="images/features/theme-one-dark.webp" width="800" height="354" alt="The same snippet in One Dark."><figcaption>One Dark</figcaption></figure>
+        <figure class="tile"><img src="images/features/theme-solarized-light.webp" width="800" height="354" alt="The same snippet in Solarized Light."><figcaption>Solarized Light</figcaption></figure>
+      </div>
+      <div class="theme-side right">
+        <figure class="tile"><img src="images/features/theme-dracula.webp" width="800" height="354" alt="The same snippet in Dracula."><figcaption>Dracula</figcaption></figure>
+        <figure class="tile"><img src="images/features/theme-github-light.webp" width="800" height="354" alt="The same snippet in GitHub Light."><figcaption>GitHub Light</figcaption></figure>
+        <figure class="tile"><img src="images/features/theme-catppuccin-mocha.webp" width="800" height="354" alt="The same snippet in Catppuccin Mocha."><figcaption>Catppuccin Mocha</figcaption></figure>
+      </div>
+    </section>
+  </div>
+
+  <!-- Each planned item has the spark in outline: not lit yet -->
+  <section class="soon" id="soon" aria-labelledby="soon-title">
+    <div class="wrap">
+      <h2 id="soon-title">Soon</h2>
+      <p class="soon-intro">Planned, not in the app yet.</p>
+      <ul class="soon-list" role="list">
+        <li class="soon-item">
+          <svg class="soon-spark" viewBox="463 334 356 356" aria-hidden="true" focusable="false"><path d="M641,344 C659.5,493.5 659.5,493.5 809,512 C659.5,530.5 659.5,530.5 641,680 C622.5,530.5 622.5,530.5 473,512 C622.5,493.5 622.5,493.5 641,344 Z"/></svg>
+          <h3>AI chat with your own key</h3>
+          <p>Bring a key for Anthropic, OpenAI, Gemini or Mistral, or point the chat at a local model through an OpenAI-compatible URL such as Ollama’s. It sees the tab’s code and can explain any value.</p>
+        </li>
+        <li class="soon-item">
+          <svg class="soon-spark" viewBox="463 334 356 356" aria-hidden="true" focusable="false"><path d="M641,344 C659.5,493.5 659.5,493.5 809,512 C659.5,530.5 659.5,530.5 641,680 C622.5,530.5 622.5,530.5 473,512 C622.5,493.5 622.5,493.5 641,344 Z"/></svg>
+          <h3>Hex packages</h3>
+          <p>Elixir and Gleam packages from Hex, installed inside the app the way npm packages are today.</p>
+        </li>
+        <li class="soon-item">
+          <svg class="soon-spark" viewBox="463 334 356 356" aria-hidden="true" focusable="false"><path d="M641,344 C659.5,493.5 659.5,493.5 809,512 C659.5,530.5 659.5,530.5 641,680 C622.5,530.5 622.5,530.5 473,512 C622.5,493.5 622.5,493.5 641,344 Z"/></svg>
+          <h3>Completion for Elixir</h3>
+          <p>Completion and docs as you type in Elixir tabs, from the Expert language server.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="free cta" id="free">
+    <div class="wrap">
+      <h2>Install it in one line</h2>
+      <div class="install">
+        <div class="cmd">
+          <span class="prompt" aria-hidden="true">$</span>
+          <code id="install-command">curl -fsSL https://iskorka.app/install.sh <span class="nowrap">| sh</span></code>
+          <button class="copy" type="button" data-copy="install-command" data-status="copy-status">Copy</button>
+        </div>
+        <p class="install-note">For macOS. Run it again to update. DMG: working on it. <a href="install.sh">Read the script</a></p>
+        <span class="sr-only" id="copy-status" aria-live="polite"></span>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="wrap foot"><span>Iskorka (is-KOR-ka) is Russian for “a little spark”.</span><span>For macOS. DMG: working on it.</span></footer>
+</body>
+</html>
