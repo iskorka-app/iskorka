@@ -93,8 +93,20 @@ let packagedHostEnvironment: NodeJS.ProcessEnv | undefined;
  */
 function engineHostEnvironment(): { env?: NodeJS.ProcessEnv } {
   if (!app.isPackaged) return {};
-  packagedHostEnvironment ??= { ...process.env, ESBUILD_BINARY_PATH: unpackedEsbuildBinary() };
+  packagedHostEnvironment ??= { ...process.env, ...esbuildBinaryEnvironment() };
   return { env: packagedHostEnvironment };
+}
+
+// A build without esbuild's executable still runs drafts: only bundling
+// packages for a Browser tab needs it, and that reports esbuild's own error
+// in the tab. Throwing here would take the whole main process down.
+function esbuildBinaryEnvironment(): NodeJS.ProcessEnv {
+  try {
+    return { ESBUILD_BINARY_PATH: unpackedEsbuildBinary() };
+  } catch (error) {
+    console.error(`esbuild's executable is missing from this build: ${error instanceof Error ? error.message : String(error)}`);
+    return {};
+  }
 }
 
 interface EngineHost {

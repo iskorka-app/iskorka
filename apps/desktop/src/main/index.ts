@@ -147,6 +147,14 @@ const SHOW_FALLBACK_DELAY_MS = 1000;
 const mainDirectory = path.dirname(fileURLToPath(import.meta.url));
 const rendererDirectory = path.join(mainDirectory, '../renderer');
 const preloadPath = path.join(mainDirectory, '../preload/index.cjs');
+// Electron shows an uncaught exception of main as a native dialog on top of
+// everything, which an invisible test window does not hide. Test runs
+// (ISKORKA_ERRORS_TO_STDERR=1, set by the E2E launcher) get it on stderr
+// instead, where the launcher turns it into a test failure.
+if (process.env.ISKORKA_ERRORS_TO_STDERR === '1') {
+  process.on('uncaughtException', (error) => console.error(`[iskorka:uncaught] ${error.stack ?? String(error)}`));
+}
+
 // Set by `electron-vite dev`; absent in a built app.
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 // E2E tests point the app at a throwaway profile instead of the user's data.

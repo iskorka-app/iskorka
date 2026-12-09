@@ -1,5 +1,5 @@
 /**
- * Script: electron-builder's afterPack hook: swap in an ffmpeg without proprietary codecs.
+ * Script: electron-builder's afterPack hook: check the dependencies, swap in an ffmpeg without proprietary codecs.
  *
  * Created: 2026-12-09
  * Status: active
@@ -26,7 +26,9 @@
  *
  * Safety:
  *   Fails the build if the library is not where Electron keeps it, so a
- *   layout change of a new Electron cannot ship the proprietary one silently.
+ *   layout change of a new Electron cannot ship the proprietary one silently,
+ *   and if the app's dependencies were not packed (esbuild's executable is
+ *   missing from app.asar.unpacked).
  */
 
 import { downloadArtifact } from '@electron/get';
@@ -55,9 +57,27 @@ function ffmpegLibrary(context) {
   return { name: 'libffmpeg.so', target: path.join(appOutDir, 'libffmpeg.so') };
 }
 
+/** The folder of the app's resources in a packed app. */
+function resourcesFolder(context) {
+  if (context.electronPlatformName === 'darwin') return path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, 'Contents', 'Resources');
+  return path.join(context.appOutDir, 'resources');
+}
+
+// electron-builder started without pnpm (by npx, say) detects npm, finds no
+// node_modules to collect and packs the app without its dependencies, without
+// a word. Such a build starts and then fails at its first draft: stop it here.
+function checkDependencies(context, arch) {
+  const platform = context.electronPlatformName;
+  const esbuild = path.join(resourcesFolder(context), 'app.asar.unpacked', 'node_modules', '@esbuild', `${platform}-${arch}`);
+  if (!existsSync(esbuild)) {
+    throw new Error(`after-pack: the app has no ${path.relative(context.appOutDir, esbuild)}: were its dependencies packed? Package through pnpm (pnpm exec electron-builder).`);
+  }
+}
+
 export default async function afterPack(context) {
   const arch = ARCH_NAMES[context.arch];
   if (!arch) throw new Error(`after-pack: no ffmpeg for architecture ${context.arch}`);
+  checkDependencies(context, arch);
   const { version } = require('electron/package.json');
   const library = ffmpegLibrary(context);
   if (!existsSync(library.target)) throw new Error(`after-pack: Electron's ffmpeg is not at ${library.target}`);

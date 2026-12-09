@@ -53,6 +53,8 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
   const ownsProfile = options.userDataDirectory === undefined;
   const userDataDirectory = options.userDataDirectory ?? mkdtempSync(path.join(os.tmpdir(), 'iskorka-e2e-'));
   env.ISKORKA_USER_DATA_DIR = userDataDirectory;
+  // An uncaught exception of main goes to stderr, not to a dialog on the user's screen.
+  env.ISKORKA_ERRORS_TO_STDERR = '1';
   // Never the user's ~/.npmrc: its registry, tokens or proxy are not the test's.
   env.npm_config_userconfig = path.join(userDataDirectory, 'user.npmrc');
   // One build of the BEAM runner for the whole run, not one per profile (it is keyed by toolchain and sources).
@@ -78,6 +80,10 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
     options.executablePath === undefined ? { args: [MAIN_ENTRY, ...switches], env } : { executablePath: options.executablePath, args: switches, env },
   );
   const errors: string[] = [];
+  // Main's uncaught exceptions (main/index.ts prints them instead of a dialog).
+  app.process().stderr?.on('data', (chunk: Buffer) => {
+    for (const line of chunk.toString().split('\n')) if (line.startsWith('[iskorka:uncaught]')) errors.push(line);
+  });
   if (process.env.CI) {
     // In CI the app's own logs are the only clue when a window misbehaves.
     app.process().stdout?.on('data', (chunk: Buffer) => process.stdout.write(`[app] ${chunk}`));
