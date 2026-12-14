@@ -30,7 +30,7 @@ The app is not notarized yet, so a zip downloaded in a browser would be stopped 
 **Linux**, x64 or arm64, as a `.deb` or an AppImage:
 
 - `.deb`: `sudo apt install ./iskorka_<version>_amd64.deb` (`arm64` on ARM). Updates download in the background; Restart to Update asks for your password.
-- AppImage: `chmod +x Iskorka-<version>.AppImage`, then run it. It needs FUSE 2, which Ubuntu 22.04 and newer do not install: `sudo apt install libfuse2t64` (`libfuse2` on 22.04). Updates replace the file on restart. On Ubuntu 24.04 and newer, AppArmor stops Chromium's sandbox in apps that have no AppArmor profile; the `.deb` installs one, an AppImage cannot. Start the AppImage with `--no-sandbox`, or allow the sandbox until the next reboot with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+- AppImage: `chmod +x Iskorka-<version>.AppImage`, then run it. It needs FUSE 2, which Ubuntu 22.04 and newer do not install: `sudo apt install libfuse2t64` (`libfuse2` on 22.04). Updates replace the file on restart, under the new version's name; renamed without a version (`Iskorka.AppImage`), it keeps its name, and a launcher pointing at it keeps working. On Ubuntu 24.04 and newer, AppArmor stops Chromium's sandbox in apps that have no AppArmor profile; the `.deb` installs one, an AppImage cannot. Start the AppImage with `--no-sandbox`, or allow the sandbox until the next reboot with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
 ## Running from source
 
