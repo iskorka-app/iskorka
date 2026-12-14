@@ -222,6 +222,19 @@ case "$picked_universal" in
   "https://example.invalid/Iskorka-0.1.0-universal-mac.zip sha256:abc") pass "falls back to the universal zip" ;;
   *) flunk "falls back to the universal zip: $picked_universal" ;;
 esac
+# GitHub's CDN may hand out the release on one line, as cached for another
+# client; a body may quote JSON of its own.
+cat >"$work/one-line.json" <<'JSON'
+{"tag_name":"v0.1.1","name":"Iskorka 0.1.1","body":"Not this: {\"name\": \"Iskorka-0.1.1-arm64-mac.zip\", \"browser_download_url\": \"https://example.invalid/body\"}","assets":[{"url":"https://example.invalid/1","name":"Iskorka-0.1.1-arm64-mac.zip","uploader":{"login":"someone"},"digest":"sha256:arm","browser_download_url":"https://example.invalid/Iskorka-0.1.1-arm64-mac.zip"},{"name":"Iskorka-0.1.1-mac.zip","digest":null,"browser_download_url":"https://example.invalid/Iskorka-0.1.1-mac.zip"}]}
+JSON
+picked_one_line_arm="$(. "$work/functions.sh"; pick_asset arm64 <"$work/one-line.json")"
+picked_one_line_intel="$(. "$work/functions.sh"; pick_asset x86_64 <"$work/one-line.json")"
+if [ "$picked_one_line_arm" = "https://example.invalid/Iskorka-0.1.1-arm64-mac.zip sha256:arm" ] \
+  && [ "$picked_one_line_intel" = "https://example.invalid/Iskorka-0.1.1-mac.zip null" ]; then
+  pass "reads a release sent on one line"
+else
+  flunk "reads a release sent on one line: '$picked_one_line_arm' '$picked_one_line_intel'"
+fi
 
 if [ "$failures" -gt 0 ]; then
   printf '%s check(s) failed\n' "$failures"

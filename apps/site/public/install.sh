@@ -2,7 +2,8 @@
 # Script: install the app on macOS from its latest GitHub release.
 #
 # Created: 2026-11-26
-# Last updated: 2026-12-14 (Windows and Linux are pointed at the release page)
+# Last updated: 2026-12-14 (reads a release JSON sent on one line; Windows and
+#   Linux are pointed at the release page)
 # Status: active
 #
 # Purpose:
@@ -96,9 +97,12 @@ mac_arch() {
 }
 
 # Prints "url digest" of the release asset for the architecture in $1, read
-# from the GitHub release JSON on stdin (pretty-printed, one field per line).
+# from the GitHub release JSON on stdin. GitHub sends it pretty-printed to
+# curl, but its CDN may hand out a copy cached on one line for another client,
+# so the first awk puts each field on a line of its own. Inside a JSON string a
+# quote is always escaped, so ," and {" occur only between fields.
 pick_asset() {
-  awk -v arch="$1" '
+  awk '{ gsub(/,"/, ",\n\""); gsub(/\{"/, "{\n\""); print }' | awk -v arch="$1" '
     /"name":/ { name = $0; sub(/.*"name": *"/, "", name); sub(/".*/, "", name) }
     /"digest":/ { digest = $0; sub(/.*"digest": *"?/, "", digest); sub(/"?,?$/, "", digest) }
     /"browser_download_url":/ {
