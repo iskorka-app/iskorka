@@ -158,9 +158,20 @@ node apps/site/scripts/og-image.mjs apps/desktop
 Run it again after changing the card, the headline, the mark or `images/slide-ts.webp`. The same picture can go to
 the repository's social preview on GitHub (it accepts 1200 × 630).
 
+## Hosting
+
+GitHub Pages, from `.github/workflows/site.yml`: every push to main that changes `public/` runs the check (see Check it) in
+headless Chromium on Linux, then publishes `public/` as is. Run it by hand from the Actions tab to publish again.
+
+- The domain is set in the repository's Pages settings (a workflow deploy ignores a `CNAME` file), and the
+  organization's Pages settings verify it.
+- Its DNS is at Cloudflare: A and AAAA records of `iskorka.app` point at GitHub Pages, `www` is a CNAME to
+  `iskorka-app.github.io`. All of them are DNS only: behind Cloudflare's proxy, GitHub cannot issue the certificate,
+  and an `.app` domain opens only over HTTPS.
+
 ## Before launch
 
-- The install command needs the release and the domain (see Install script). "DMG: working on it" stays in the
+- The install command needs the release (see Install script). "DMG: working on it" stays in the
   hero and the footer until the app is notarized.
 - `og:url` and `og:image` are absolute links to `https://iskorka.app/`; if the domain changes, change them with the
   install command (the check holds them to the same domain).
