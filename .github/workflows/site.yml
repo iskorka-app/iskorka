@@ -1,0 +1,61 @@
+name: site
+
+# The website (apps/site/public) on GitHub Pages, at iskorka.app: on every push
+# to main that changes it, checked in headless Chromium first, then published
+# as is. The domain is set in the repository's Pages settings, not by a CNAME
+# file: a workflow deploy ignores one.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/site/public/**
+      - apps/site/scripts/check.mjs
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and a newer push does not cancel one under way.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # The check borrows Playwright from the desktop app.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir apps/desktop exec playwright install --with-deps --only-shell chromium
+      - run: node apps/site/scripts/check.mjs apps/desktop "$RUNNER_TEMP/site-shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: site-shots
+          path: ${{ runner.temp }}/site-shots
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/site/public
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
