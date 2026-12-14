@@ -50,35 +50,33 @@ jobs:
           "installed $($exe.FullName), version $version; latest release $to"
           if ($version -ne $env:FROM) { throw "expected version $env:FROM" }
           "APP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
-      - name: start it and wait for the download
+      # One step: the runner ends a step's processes with the step on Windows.
+      # taskkill without /F asks the window to close, as its close button
+      # does; the app then quits with code 0, and only then the update installs.
+      - name: start it, wait for the download, close it
         run: |
           $ErrorActionPreference = 'Stop'
           $app = Start-Process -FilePath $env:APP_EXE -PassThru -RedirectStandardOutput app.out -RedirectStandardError app.err
-          "APP_PID=$($app.Id)" >> $env:GITHUB_ENV
-          $update = "$env:LOCALAPPDATA\$env:UPDATER_CACHE\pending\Iskorka-Setup-$env:TO.exe"
+          $pending = "$env:LOCALAPPDATA\$env:UPDATER_CACHE\pending"
           if ($env:TO -eq $env:FROM) {
             Start-Sleep -Seconds 60
             if ($app.HasExited) { throw "the app exited with code $($app.ExitCode)" }
-            if (Test-Path "$env:LOCALAPPDATA\$env:UPDATER_CACHE\pending\*.exe") { throw 'it downloaded an update, but it is the latest version' }
+            if (Test-Path "$pending\*.exe") { throw 'it downloaded an update, but it is the latest version' }
             'running for 60 s, nothing downloaded'
-            exit 0
+          } else {
+            $update = "$pending\Iskorka-Setup-$env:TO.exe"
+            $deadline = (Get-Date).AddSeconds([int]$env:WAIT_SECONDS)
+            while (-not (Test-Path $update)) {
+              if ($app.HasExited) { throw "the app exited with code $($app.ExitCode)" }
+              if ((Get-Date) -gt $deadline) { throw "no $update after $env:WAIT_SECONDS s" }
+              Start-Sleep -Seconds 5
+            }
+            "downloaded $update"
           }
-          $deadline = (Get-Date).AddSeconds([int]$env:WAIT_SECONDS)
-          while (-not (Test-Path $update)) {
-            if ($app.HasExited) { throw "the app exited with code $($app.ExitCode)" }
-            if ((Get-Date) -gt $deadline) { throw "no $update after $env:WAIT_SECONDS s" }
-            Start-Sleep -Seconds 5
-          }
-          "downloaded $update"
-      # taskkill without /F asks the window to close, as its close button does;
-      # the app then quits with code 0, and only then the update installs.
-      - name: close it and check the installed version
-        run: |
-          $ErrorActionPreference = 'Stop'
-          taskkill /PID $env:APP_PID
-          $app = Get-Process -Id $env:APP_PID -ErrorAction SilentlyContinue
-          if ($app) { $app.WaitForExit(60000) | Out-Null }
-          if (Get-Process -Id $env:APP_PID -ErrorAction SilentlyContinue) { throw 'the app did not quit' }
+          taskkill /PID $app.Id
+          if ($LASTEXITCODE -ne 0) { throw "taskkill answered $LASTEXITCODE" }
+          if (-not $app.WaitForExit(60000)) { throw 'the app did not quit' }
+          "the app quit with code $($app.ExitCode)"
           # With nothing to install, the version has to stay; otherwise the
           # installer runs once the app has quit.
           $deadline = (Get-Date).AddSeconds($(if ($env:TO -eq $env:FROM) { 10 } else { 180 }))
