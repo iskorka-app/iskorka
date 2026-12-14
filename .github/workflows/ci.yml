@@ -46,10 +46,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Elixir tabs: their unit and E2E tests need Erlang and Elixir and are
-      # skipped without them. setup-beam has no macOS: Homebrew's Elixir
-      # there (at least 1.20, the app's minimum).
+      # skipped without them.
       - uses: erlef/setup-beam@v1
-        if: runner.os != 'macOS'
         with:
           version-file: engines/beam/.tool-versions
           version-type: strict
@@ -57,8 +55,6 @@ jobs:
           # more download that can time out.
           install-hex: false
           install-rebar: false
-      - run: brew install elixir
-        if: runner.os == 'macOS'
       - run: pnpm typecheck
       - run: pnpm lint
       # Ubuntu 24.04 blocks unprivileged user namespaces via AppArmor, so

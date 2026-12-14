@@ -122,16 +122,14 @@ jobs:
           retention-days: 7
       # Then the app is started, on each platform: what packaging can break
       # shows only in a running app. Elixir, for the BEAM runner the app
-      # builds from its resources.
+      # builds from its resources. Not Homebrew's on the Mac: it has no
+      # bottles for Intel Macs, and building Erlang there takes over an hour.
       - uses: erlef/setup-beam@v1
-        if: runner.os != 'macOS'
         with:
           version-file: engines/beam/.tool-versions
           version-type: strict
           install-hex: false
           install-rebar: false
-      - run: brew install elixir
-        if: runner.os == 'macOS'
       # As in ci.yml: Chromium's sandbox needs user namespaces on Ubuntu 24.04.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
         if: runner.os == 'Linux'
