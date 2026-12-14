@@ -22,9 +22,6 @@ permissions:
 env:
   FROM: ${{ inputs.from }}
   GH_TOKEN: ${{ github.token }}
-  # Where electron-updater keeps a download until it installs it:
-  # updaterCacheDirName in the app's app-update.yml, under the user's cache.
-  UPDATER_CACHE: '@iskorkadesktop-updater'
   # The first check runs 10 s after the window shows; the download is ~150 MB.
   WAIT_SECONDS: 300
 
@@ -50,6 +47,14 @@ jobs:
           "installed $($exe.FullName), version $version; latest release $to"
           if ($version -ne $env:FROM) { throw "expected version $env:FROM" }
           "APP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+          # Where electron-updater keeps a download until it installs it:
+          # updaterCacheDirName in the installed app's app-update.yml, under
+          # the user's cache. Releases up to 0.1.1 name it @iskorkadesktop-updater.
+          $line = Select-String -Path (Join-Path $exe.DirectoryName 'resources\app-update.yml') -Pattern '^updaterCacheDirName: ' | Select-Object -First 1
+          if (-not $line) { throw 'no updaterCacheDirName in app-update.yml' }
+          $cache = ($line.Line -split ':', 2)[1].Trim().Trim("'")
+          "the updater's cache: $cache"
+          "UPDATER_CACHE=$cache" >> $env:GITHUB_ENV
       # One step: the runner ends a step's processes with the step on Windows.
       # taskkill without /F asks the window to close, as its close button
       # does; the app then quits with code 0, and only then the update installs.
@@ -102,6 +107,13 @@ jobs:
           mkdir apps
           gh release download "v$FROM" -R "$GITHUB_REPOSITORY" -p "Iskorka-$FROM.AppImage" -D apps
           chmod +x "apps/Iskorka-$FROM.AppImage"
+          # The updater's cache, as on Windows.
+          (cd apps && "./Iskorka-$FROM.AppImage" --appimage-extract resources/app-update.yml >/dev/null)
+          cache=$(sed -n 's/^updaterCacheDirName: //p' apps/squashfs-root/resources/app-update.yml | tr -d "'")
+          rm -rf apps/squashfs-root
+          [ -n "$cache" ] || { echo "no updaterCacheDirName in app-update.yml"; exit 1; }
+          echo "the updater's cache: $cache"
+          echo "UPDATER_CACHE=$cache" >>"$GITHUB_ENV"
           # An AppImage has no AppArmor profile; README says what to do.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           # The AppImage's runtime mounts it with FUSE 2, as README says.
@@ -165,6 +177,11 @@ jobs:
           echo "TO=${to#v}" >>"$GITHUB_ENV"
           gh release download "v$FROM" -R "$GITHUB_REPOSITORY" -p "iskorka_${FROM}_amd64.deb" -D old
           sudo apt-get install -y "./old/iskorka_${FROM}_amd64.deb"
+          # The updater's cache, as on Windows.
+          cache=$(sed -n 's/^updaterCacheDirName: //p' /opt/Iskorka/resources/app-update.yml | tr -d "'")
+          [ -n "$cache" ] || { echo "no updaterCacheDirName in app-update.yml"; exit 1; }
+          echo "the updater's cache: $cache"
+          echo "UPDATER_CACHE=$cache" >>"$GITHUB_ENV"
       - name: start it and wait for the download
         run: |
           Xvfb :99 &

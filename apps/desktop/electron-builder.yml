@@ -6,6 +6,14 @@
 # the packaged app share one profile folder and one keychain entry.
 appId: app.iskorka.desktop
 
+# The packaged app's name, in place of the workspace's @iskorka/desktop: the
+# Windows install folder (%LOCALAPPDATA%\Programs\Iskorka) and the updater's
+# cache folder (iskorka-updater) are made from it, and the scoped name turned
+# them into @iskorkadesktop. The app's own name, and with it the profile
+# folder, still comes from productName.
+extraMetadata:
+  name: Iskorka
+
 directories:
   output: dist
 
@@ -116,7 +124,8 @@ linux:
 
 deb:
   packageName: iskorka
-  # The default name comes from the package name, @iskorka/desktop.
+  # The default names come from the package name (Iskorka, extraMetadata);
+  # Debian's are lowercase.
   artifactName: iskorka_${version}_${arch}.${ext}
 
 # Where releases live: the update metadata in each build points here.

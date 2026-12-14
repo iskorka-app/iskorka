@@ -77,6 +77,31 @@ jobs:
           config=$(ls apps/desktop/dist/*-unpacked/resources/app-update.yml)
           cat "$config"
           grep -q 'owner: iskorka-app' "$config" && grep -q 'repo: iskorka' "$config"
+          # Where a download waits until it installs, under the user's cache.
+          grep -qx 'updaterCacheDirName: iskorka-updater' "$config"
+      # The installer, as a user runs it: the app lands in
+      # %LOCALAPPDATA%\Programs\Iskorka, and the uninstaller takes it away.
+      - name: install and uninstall it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Get-ChildItem apps/desktop/dist/Iskorka-Setup-*.exe | Select-Object -First 1
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList '/S'
+          $dir = "$env:LOCALAPPDATA\Programs\Iskorka"
+          if (-not (Test-Path "$dir\Iskorka.exe")) {
+            Get-ChildItem "$env:LOCALAPPDATA\Programs"
+            throw "Iskorka.exe is not in $dir"
+          }
+          "installed into $dir"
+          Start-Process -Wait -FilePath "$dir\Uninstall Iskorka.exe" -ArgumentList '/S'
+          # The uninstaller runs on from a copy of itself in %TEMP%.
+          $deadline = (Get-Date).AddSeconds(60)
+          while (Test-Path "$dir\Iskorka.exe") {
+            if ((Get-Date) -gt $deadline) { throw "the uninstaller left $dir\Iskorka.exe" }
+            Start-Sleep -Seconds 2
+          }
+          'uninstalled'
       # ScanCode reads the licenses in the files the app ships, not what the
       # packages declare: the app's archive, its unpacked native code and its
       # own resources. Electron's binaries are left out; their licenses ship
