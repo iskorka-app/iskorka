@@ -1,0 +1,184 @@
+name: update-check
+
+# Checks that a published release updates itself to the latest one, as a user
+# sees it: the earlier version is installed from its release, started, left to
+# find and download the latest release, then closed the usual way, which is
+# when the update installs. Run it once a new release is published, with the
+# version before it. When `from` is the latest release itself, each job checks
+# instead that the installed app keeps running and downloads nothing.
+#
+# The Mac build does not update itself (it shows the install command), so it
+# is not here.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: The version to update from, such as 0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  FROM: ${{ inputs.from }}
+  GH_TOKEN: ${{ github.token }}
+  # Where electron-updater keeps a download until it installs it:
+  # updaterCacheDirName in the app's app-update.yml, under the user's cache.
+  UPDATER_CACHE: '@iskorkadesktop-updater'
+  # The first check runs 10 s after the window shows; the download is ~150 MB.
+  WAIT_SECONDS: 300
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: install the earlier release
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $to = (gh release view -R $env:GITHUB_REPOSITORY --json tagName -q .tagName).TrimStart('v')
+          "TO=$to" >> $env:GITHUB_ENV
+          gh release download "v$env:FROM" -R $env:GITHUB_REPOSITORY -p "Iskorka-Setup-$env:FROM.exe" -D old
+          Start-Process -Wait -FilePath "old\Iskorka-Setup-$env:FROM.exe" -ArgumentList '/S'
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Iskorka.exe | Select-Object -First 1
+          if (-not $exe) { throw 'Iskorka.exe is not under %LOCALAPPDATA%\Programs' }
+          "installed $($exe.FullName), version $($exe.VersionInfo.ProductVersion); latest release $to"
+          if ($exe.VersionInfo.ProductVersion -ne $env:FROM) { throw "expected version $env:FROM" }
+          "APP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: start it and wait for the download
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Start-Process -FilePath $env:APP_EXE -PassThru -RedirectStandardOutput app.out -RedirectStandardError app.err
+          "APP_PID=$($app.Id)" >> $env:GITHUB_ENV
+          $update = "$env:LOCALAPPDATA\$env:UPDATER_CACHE\pending\Iskorka-Setup-$env:TO.exe"
+          if ($env:TO -eq $env:FROM) {
+            Start-Sleep -Seconds 60
+            if ($app.HasExited) { throw "the app exited with code $($app.ExitCode)" }
+            if (Test-Path "$env:LOCALAPPDATA\$env:UPDATER_CACHE\pending\*.exe") { throw 'it downloaded an update, but it is the latest version' }
+            'running for 60 s, nothing downloaded'
+            exit 0
+          }
+          $deadline = (Get-Date).AddSeconds([int]$env:WAIT_SECONDS)
+          while (-not (Test-Path $update)) {
+            if ($app.HasExited) { throw "the app exited with code $($app.ExitCode)" }
+            if ((Get-Date) -gt $deadline) { throw "no $update after $env:WAIT_SECONDS s" }
+            Start-Sleep -Seconds 5
+          }
+          "downloaded $update"
+      # taskkill without /F asks the window to close, as its close button does;
+      # the app then quits with code 0, and only then the update installs.
+      - name: close it and check the installed version
+        run: |
+          $ErrorActionPreference = 'Stop'
+          taskkill /PID $env:APP_PID
+          $app = Get-Process -Id $env:APP_PID -ErrorAction SilentlyContinue
+          if ($app) { $app.WaitForExit(60000) | Out-Null }
+          if (Get-Process -Id $env:APP_PID -ErrorAction SilentlyContinue) { throw 'the app did not quit' }
+          $deadline = (Get-Date).AddSeconds(180)
+          do {
+            Start-Sleep -Seconds 5
+            $version = if (Test-Path $env:APP_EXE) { (Get-Item $env:APP_EXE).VersionInfo.ProductVersion } else { 'none' }
+            "installed version: $version"
+          } until ($version -eq $env:TO -or (Get-Date) -gt $deadline)
+          if ($version -ne $env:TO) { throw "expected version $env:TO" }
+      - name: the app's output
+        if: always()
+        run: |
+          Get-Content app.out, app.err -ErrorAction SilentlyContinue
+
+  linux-appimage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: install the earlier release
+        run: |
+          to=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          echo "TO=${to#v}" >>"$GITHUB_ENV"
+          mkdir apps
+          gh release download "v$FROM" -R "$GITHUB_REPOSITORY" -p "Iskorka-$FROM.AppImage" -D apps
+          chmod +x "apps/Iskorka-$FROM.AppImage"
+          # An AppImage has no AppArmor profile; README says what to do.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # The AppImage's runtime mounts it with FUSE 2, as README says.
+          ldconfig -p | grep -q 'libfuse\.so\.2' || sudo apt-get install -y libfuse2t64
+      - name: start it and wait for the download
+        run: |
+          Xvfb :99 &
+          export DISPLAY=:99
+          "$PWD/apps/Iskorka-$FROM.AppImage" >app.log 2>&1 &
+          echo "APPIMAGE_PID=$!" >>"$GITHUB_ENV"
+          pending="$HOME/.cache/$UPDATER_CACHE/pending"
+          if [ "$TO" = "$FROM" ]; then
+            sleep 60
+            kill -0 $! || { echo "the app exited"; exit 1; }
+            if ls "$pending"/*.AppImage 2>/dev/null; then echo "it downloaded an update, but it is the latest version"; exit 1; fi
+            echo "running for 60 s, nothing downloaded"
+            exit 0
+          fi
+          for _ in $(seq $((WAIT_SECONDS / 5))); do
+            [ -f "$pending/Iskorka-$TO.AppImage" ] && { echo "downloaded $pending/Iskorka-$TO.AppImage"; exit 0; }
+            kill -0 $! || { echo "the app exited"; exit 1; }
+            sleep 5
+          done
+          echo "no update in $pending after $WAIT_SECONDS s"; ls -la "$pending" || true
+          exit 1
+      # SIGTERM to Electron's main process quits the app the usual way.
+      - name: quit it and check the installed version
+        run: |
+          main=$(pgrep -f '/tmp/\.mount_.*/iskorka' | while read -r pid; do
+            grep -qa -- '--type=' "/proc/$pid/cmdline" || echo "$pid"
+          done | head -n 1)
+          [ -n "$main" ] || { echo "no main process"; exit 1; }
+          kill -TERM "$main"
+          for _ in $(seq 60); do kill -0 "$APPIMAGE_PID" 2>/dev/null || break; sleep 1; done
+          if kill -0 "$APPIMAGE_PID" 2>/dev/null; then echo "the app did not quit"; exit 1; fi
+          ls -la apps
+          # A file name with a version is replaced by the new version's file.
+          [ ! -e "apps/Iskorka-$FROM.AppImage" ] || { echo "the old AppImage is still there"; exit 1; }
+          gh release download "v$TO" -R "$GITHUB_REPOSITORY" -p "Iskorka-$TO.AppImage" -D expected
+          cmp "apps/Iskorka-$TO.AppImage" "expected/Iskorka-$TO.AppImage"
+          echo "updated to $TO"
+      - name: the app's output
+        if: always()
+        run: cat app.log || true
+
+  # The .deb installs through pkexec, which asks for a password: CI checks
+  # that the update is found and downloaded, not that it installs. No sysctl
+  # here: the package's own AppArmor profile has to let the app start.
+  linux-deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: install the earlier release
+        run: |
+          to=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          echo "TO=${to#v}" >>"$GITHUB_ENV"
+          gh release download "v$FROM" -R "$GITHUB_REPOSITORY" -p "iskorka_${FROM}_amd64.deb" -D old
+          sudo apt-get install -y "./old/iskorka_${FROM}_amd64.deb"
+      - name: start it and wait for the download
+        run: |
+          Xvfb :99 &
+          export DISPLAY=:99
+          iskorka >app.log 2>&1 &
+          app=$!
+          pending="$HOME/.cache/$UPDATER_CACHE/pending"
+          if [ "$TO" = "$FROM" ]; then
+            sleep 60
+            kill -0 $app || { echo "the app exited"; exit 1; }
+            if ls "$pending"/*.deb 2>/dev/null; then echo "it downloaded an update, but it is the latest version"; exit 1; fi
+            echo "running for 60 s, nothing downloaded"
+            exit 0
+          fi
+          for _ in $(seq $((WAIT_SECONDS / 5))); do
+            [ -f "$pending/iskorka_${TO}_amd64.deb" ] && { echo "downloaded $pending/iskorka_${TO}_amd64.deb"; exit 0; }
+            kill -0 $app || { echo "the app exited"; exit 1; }
+            sleep 5
+          done
+          echo "no update in $pending after $WAIT_SECONDS s"; ls -la "$pending" || true
+          exit 1
+      - name: the app's output
+        if: always()
+        run: cat app.log || true

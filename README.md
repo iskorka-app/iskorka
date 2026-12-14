@@ -30,7 +30,7 @@ The app is not notarized yet, so a zip downloaded in a browser would be stopped 
 **Linux**, x64 or arm64, as a `.deb` or an AppImage:
 
 - `.deb`: `sudo apt install ./iskorka_<version>_amd64.deb` (`arm64` on ARM). Updates download in the background; Restart to Update asks for your password.
-- AppImage: `chmod +x Iskorka-<version>.AppImage`, then run it. Updates replace the file on restart. On Ubuntu 24.04 and newer, AppArmor stops Chromium's sandbox in apps that have no AppArmor profile; the `.deb` installs one, an AppImage cannot. Start the AppImage with `--no-sandbox`, or allow the sandbox until the next reboot with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+- AppImage: `chmod +x Iskorka-<version>.AppImage`, then run it. It needs FUSE 2, which Ubuntu 22.04 and newer do not install: `sudo apt install libfuse2t64` (`libfuse2` on 22.04). Updates replace the file on restart. On Ubuntu 24.04 and newer, AppArmor stops Chromium's sandbox in apps that have no AppArmor profile; the `.deb` installs one, an AppImage cannot. Start the AppImage with `--no-sandbox`, or allow the sandbox until the next reboot with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
 ## Running from source
 
@@ -68,6 +68,13 @@ pnpm check:licenses   # licenses of production dependencies
 ```
 
 E2E and perf start the app in an invisible window: transparent, never focused, without a Dock icon. Tests never touch the system clipboard, dialogs or keychain.
+
+## Releasing
+
+1. Raise `version` in `apps/desktop/package.json`.
+2. Run the `release` workflow. It builds every platform, starts each packaged app under test and puts the files into a draft release whose tag will point at the built commit.
+3. Write the release notes and publish the draft. Publishing creates the tag; the install script and the apps' update checks see only published releases.
+4. Run the `update-check` workflow with the previous version. It installs that version on Windows and Linux and checks that it updates itself to the new one.
 
 ## npm packages
 
