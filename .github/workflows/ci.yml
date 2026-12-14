@@ -1,11 +1,30 @@
 name: ci
 
-# Every push and pull request, on GitHub's runners for Linux, Windows and
-# macOS: typecheck, lint, unit tests, the built app's E2E and the license
-# check of production dependencies.
+# Every push and pull request that touches the code, on GitHub's runners for
+# Linux, Windows and macOS: typecheck, lint, unit tests, the built app's E2E
+# and the license check of production dependencies. Prose, the README banner
+# and the site's pages and cards do not start it (the site has its own
+# workflow); docs/third-party does, since the license check and the notices
+# read it. A later pattern overrides an earlier one.
 on:
   push:
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'docs/third-party/**'
+      - '!.github/*.png'
+      - '!apps/site/public/**'
+      - '!apps/site/cards/**'
   pull_request:
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!docs/**'
+      - 'docs/third-party/**'
+      - '!.github/*.png'
+      - '!apps/site/public/**'
+      - '!apps/site/cards/**'
   workflow_dispatch:
 
 permissions:
