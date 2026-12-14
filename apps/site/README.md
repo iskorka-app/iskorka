@@ -162,6 +162,5 @@ the repository's social preview on GitHub (it accepts 1200 × 630).
 
 - The install command needs the release and the domain (see Install script). "DMG: working on it" stays in the
   hero and the footer until the app is notarized.
-- "View on GitHub" points at `#free`, because the repository is not public yet.
 - `og:url` and `og:image` are absolute links to `https://iskorka.app/`; if the domain changes, change them with the
   install command (the check holds them to the same domain).
