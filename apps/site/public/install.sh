@@ -2,7 +2,7 @@
 # Script: install the app on macOS from its latest GitHub release.
 #
 # Created: 2026-11-26
-# Last updated: 2026-11-30 (the app is Iskorka: APP_NAME and the ISKORKA_ variables)
+# Last updated: 2026-12-14 (Windows and Linux are pointed at the release page)
 # Status: active
 #
 # Purpose:
@@ -19,7 +19,8 @@
 #   On macOS 12 or later, Apple silicon or Intel.
 #
 # When not to use:
-#   Windows and Linux: there are no builds for them yet.
+#   Windows and Linux: their installer, AppImage and .deb are downloaded from
+#   the release page; on those systems the script says where and stops.
 #
 # Inputs:
 #   The latest release of REPO on GitHub (or the tag in ISKORKA_VERSION):
@@ -116,7 +117,9 @@ pick_asset() {
 }
 
 main() {
-  [ "$(uname -s)" = "Darwin" ] || fail "this installs the macOS app; Windows and Linux builds are not out yet."
+  repo="${ISKORKA_REPO:-$REPO}"
+  [ "$(uname -s)" = "Darwin" ] \
+    || fail "this installs the macOS app. For Windows and Linux, download it from https://github.com/$repo/releases/latest"
 
   arch="$(mac_arch)"
   case "$arch" in
@@ -151,7 +154,6 @@ main() {
       *) url="file://$(cd "$(dirname "$url")" && pwd)/$(basename "$url")" ;;
     esac
   else
-    repo="${ISKORKA_REPO:-$REPO}"
     api="${ISKORKA_API:-https://api.github.com}"
     if [ -n "${ISKORKA_VERSION:-}" ]; then
       release_url="$api/repos/$repo/releases/tags/$ISKORKA_VERSION"

@@ -76,10 +76,9 @@ against the SHA-256 GitHub publishes, and puts the app in `/Applications` (`~/Ap
 writable). It stops if the app is running. Running it again updates the app: an unsigned app gets no auto-update.
 Options are environment variables, listed in its header.
 
-The command works only once there is a release with the zips and the repository is public, so the page goes live
-together with the first release, not before. It installs `Iskorka.app`, named by `productName` in
-`apps/desktop/package.json`, from the releases of `iskorka-app/iskorka`, the public repository that opens with the
-first release.
+It installs `Iskorka.app`, named by `productName` in `apps/desktop/package.json`, from the releases of
+`iskorka-app/iskorka`. On Windows and Linux it stops and names the latest release's page, where the installer, the
+AppImage and the `.deb` are; the line under the command links there too.
 
 "Read the script" next to the command links to `install.sh`. The host must serve it as `text/plain`, or the
 browser downloads it instead of showing it; check what the chosen host does with `.sh`.

@@ -13,9 +13,24 @@ A scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its 
 
 Iskorka (is-KOR-ka) is Russian for "a little spark".
 
-## Status
+## Install
 
-There is no release yet. The first one will be for macOS, installed with one command; Windows and Linux builds follow. Until then, run it from source.
+Builds are on the [latest release](https://github.com/iskorka-app/iskorka/releases/latest). Elixir tabs and Gleam on the BEAM need Elixir 1.20 or newer with its Erlang/OTP installed; everything else comes inside the app.
+
+**macOS** 12 or newer, Apple silicon or Intel:
+
+```bash
+curl -fsSL https://iskorka.app/install.sh | sh
+```
+
+The app is not notarized yet, so a zip downloaded in a browser would be stopped by Gatekeeper; the script downloads it with `curl`, checks its SHA-256 and puts `Iskorka.app` in `/Applications` ([read the script](apps/site/public/install.sh)). When a newer version is out, the app shows the same command; running it again updates the app.
+
+**Windows** 10 or newer, x64: run `Iskorka-Setup-<version>.exe`. It installs for your user, without admin rights. The installer is not signed, so SmartScreen may stop it: click **More info**, then **Run anyway**. Updates download in the background and install on restart.
+
+**Linux**, x64 or arm64, as a `.deb` or an AppImage:
+
+- `.deb`: `sudo apt install ./iskorka_<version>_amd64.deb` (`arm64` on ARM). Updates download in the background; Restart to Update asks for your password.
+- AppImage: `chmod +x Iskorka-<version>.AppImage`, then run it. Updates replace the file on restart. On Ubuntu 24.04 and newer, AppArmor stops Chromium's sandbox in apps that have no AppArmor profile; the `.deb` installs one, an AppImage cannot. Start the AppImage with `--no-sandbox`, or allow the sandbox until the next reboot with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
 ## Running from source
 

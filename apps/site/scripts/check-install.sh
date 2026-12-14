@@ -2,7 +2,7 @@
 # Script: check public/install.sh without the network and without the real app.
 #
 # Created: 2026-11-26
-# Last updated: 2026-11-30 (the fake bundle and the zips are named Iskorka)
+# Last updated: 2026-12-14 (Linux is pointed at the release page)
 # Status: active
 #
 # Purpose:
@@ -20,7 +20,8 @@
 #   3. a checksum mismatch, which stops before the old copy is touched;
 #   4. a local zip with the quarantine flag, installed without it;
 #   5. a running app, which stops the installer;
-#   6. the zip picked for arm64, x86_64 and a universal-only release.
+#   6. Linux, which is pointed at the release page and gets nothing installed;
+#   7. the zip picked for arm64, x86_64 and a universal-only release.
 #
 # When not to use:
 #   It does not prove the real Electron bundle survives the zip round trip;
@@ -177,6 +178,18 @@ for shell in $shells; do
   fi
   stop_sleeper
   rm -f "$apps/Iskorka.app/Contents/MacOS/sleeper"
+
+  # Linux, as uname tells it: the installer points at the release's downloads.
+  mkdir -p "$work/linux-bin"
+  printf '#!/bin/sh\necho Linux\n' >"$work/linux-bin/uname"
+  chmod +x "$work/linux-bin/uname"
+  if ! run_installer "$shell" "$work/apps-linux" PATH="$work/linux-bin:$PATH" \
+    && [ ! -e "$work/apps-linux" ] \
+    && grep -q 'https://github.com/owner/repo/releases/latest' "$work/out.txt"; then
+    pass "$shell: on Linux, points at the release page"
+  else
+    flunk "$shell: on Linux, points at the release page"; cat "$work/out.txt"
+  fi
 done
 
 # The picker on its own: the installer without its last line (the call to main).
