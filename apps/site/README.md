@@ -150,7 +150,7 @@ To add a slide, add one more `button.tag` with the next `data-slide` and one mor
 
 Messengers and social sites show `public/og.png` with a link to either page; the repository's social preview on
 GitHub is the same picture, uploaded by hand in Settings → General (there is no API for it). The README opens with a
-banner, `.github/banner-light.png` or `.github/banner-dark.png` by the reader's colour scheme: the landing's hero
+banner, `.github/banner-light.png` or `.github/banner-dark.png` by the reader's GitHub theme: the landing's hero
 with the hero screenshot, 1600 × 900 at twice the pixels, on a card with rounded corners. All three are rendered from
 `cards/`, so they use the site's font and real pictures of the app:
 

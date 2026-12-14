@@ -1,8 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset=".github/banner-light.png">
-  <img alt="Iskorka. Every line answers back: a TypeScript tab with code on the left and the value of each line on the right." src=".github/banner-light.png">
-</picture>
+<a href="https://iskorka.app/#gh-light-mode-only"><img alt="Iskorka. Every line answers back: a TypeScript tab with code on the left and the value of each line on the right." src=".github/banner-light.png"></a><a href="https://iskorka.app/#gh-dark-mode-only"><img alt="Iskorka. Every line answers back: a TypeScript tab with code on the left and the value of each line on the right." src=".github/banner-dark.png"></a>
 
 A scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its value appears next to it: no `console.log`, no Run button.
 
