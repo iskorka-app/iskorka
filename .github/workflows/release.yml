@@ -178,4 +178,6 @@ jobs:
             echo "$tag is already published; raise the version in apps/desktop/package.json" >&2
             exit 1
           fi
-          gh release create "$tag" files/* --draft --title "Iskorka $version" --notes "Draft built from ${{ github.sha }}."
+          # The tag is made when the draft is published, on its target: the
+          # commit these files were built from, not whatever main is by then.
+          gh release create "$tag" files/* --draft --target "${{ github.sha }}" --title "Iskorka $version" --notes "Draft built from ${{ github.sha }}."
