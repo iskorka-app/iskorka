@@ -45,8 +45,10 @@ jobs:
           Start-Process -Wait -FilePath "old\Iskorka-Setup-$env:FROM.exe" -ArgumentList '/S'
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Iskorka.exe | Select-Object -First 1
           if (-not $exe) { throw 'Iskorka.exe is not under %LOCALAPPDATA%\Programs' }
-          "installed $($exe.FullName), version $($exe.VersionInfo.ProductVersion); latest release $to"
-          if ($exe.VersionInfo.ProductVersion -ne $env:FROM) { throw "expected version $env:FROM" }
+          # Windows keeps four parts: 0.1.0.0.
+          $version = ($exe.VersionInfo.ProductVersion.Split('.')[0..2]) -join '.'
+          "installed $($exe.FullName), version $version; latest release $to"
+          if ($version -ne $env:FROM) { throw "expected version $env:FROM" }
           "APP_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
       - name: start it and wait for the download
         run: |
@@ -77,12 +79,14 @@ jobs:
           $app = Get-Process -Id $env:APP_PID -ErrorAction SilentlyContinue
           if ($app) { $app.WaitForExit(60000) | Out-Null }
           if (Get-Process -Id $env:APP_PID -ErrorAction SilentlyContinue) { throw 'the app did not quit' }
-          $deadline = (Get-Date).AddSeconds(180)
+          # With nothing to install, the version has to stay; otherwise the
+          # installer runs once the app has quit.
+          $deadline = (Get-Date).AddSeconds($(if ($env:TO -eq $env:FROM) { 10 } else { 180 }))
           do {
             Start-Sleep -Seconds 5
-            $version = if (Test-Path $env:APP_EXE) { (Get-Item $env:APP_EXE).VersionInfo.ProductVersion } else { 'none' }
+            $version = if (Test-Path $env:APP_EXE) { ((Get-Item $env:APP_EXE).VersionInfo.ProductVersion.Split('.')[0..2]) -join '.' } else { 'none' }
             "installed version: $version"
-          } until ($version -eq $env:TO -or (Get-Date) -gt $deadline)
+          } until (($version -eq $env:TO -and $env:TO -ne $env:FROM) -or (Get-Date) -gt $deadline)
           if ($version -ne $env:TO) { throw "expected version $env:TO" }
       - name: the app's output
         if: always()
@@ -136,6 +140,11 @@ jobs:
           for _ in $(seq 60); do kill -0 "$APPIMAGE_PID" 2>/dev/null || break; sleep 1; done
           if kill -0 "$APPIMAGE_PID" 2>/dev/null; then echo "the app did not quit"; exit 1; fi
           ls -la apps
+          if [ "$TO" = "$FROM" ]; then
+            [ -x "apps/Iskorka-$FROM.AppImage" ] || { echo "the AppImage is gone"; exit 1; }
+            echo "quit, nothing installed"
+            exit 0
+          fi
           # A file name with a version is replaced by the new version's file.
           [ ! -e "apps/Iskorka-$FROM.AppImage" ] || { echo "the old AppImage is still there"; exit 1; }
           gh release download "v$TO" -R "$GITHUB_REPOSITORY" -p "Iskorka-$TO.AppImage" -D expected
