@@ -17,9 +17,10 @@ pnpm workspace package and does not touch the lockfile.
 | `public/images/` | Real screenshots of the app; `slide-ts`, `slide-ex` and `slide-gleam` are the last frames of the videos, used as their posters; `features/` holds the Features page's |
 | `public/videos/` | Real recordings of the app for the carousel, each as MP4 (H.264) and WebM (VP9); `features/` holds the Features page's |
 | `public/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Made from the app icon |
-| `public/og.png` | The link preview card (`og:image`), 1200 × 630, rendered from `og/card.html` |
-| `og/card.html` | The card's source: the landing's headline and the hero spark at rest over the last frame of the TypeScript recording; not served |
-| `scripts/og-image.mjs` | Renders `og/card.html` into `public/og.png` |
+| `public/og.png` | The link preview card (`og:image`), 1200 × 630, rendered from `cards/card.html` |
+| `cards/card.html` | The card's source: the landing's headline and the hero spark at rest over the last frame of the TypeScript recording; not served |
+| `cards/banner.html` | The README banner's source, light and dark: the landing's hero with its screenshot; not served |
+| `scripts/render-cards.mjs` | Renders the cards: `public/og.png`, and the banners into `.github/` at the repository root |
 | `scripts/serve.mjs` | Local preview server, nothing cached |
 | `scripts/check.mjs` | Headless check of the page |
 | `public/install.sh` | Installs the macOS app from the latest GitHub release |
@@ -145,17 +146,21 @@ requests, as static hosts do: Safari plays no video without them.
 To add a slide, add one more `button.tag` with the next `data-slide` and one more `img.slide` or `video.slide` to
 `index.html`. A video needs `muted playsinline preload="none"`, a poster, and its MP4 and WebM sources, in that order.
 
-## Link preview
+## Link preview and README banner
 
-Messengers and social sites show `public/og.png` with a link to either page. It is rendered from `og/card.html`,
-so it uses the site's font and a real frame of the app:
+Messengers and social sites show `public/og.png` with a link to either page; the repository's social preview on
+GitHub is the same picture, uploaded by hand in Settings → General (there is no API for it). The README opens with a
+banner, `.github/banner-light.png` or `.github/banner-dark.png` by the reader's colour scheme: the landing's hero
+with the hero screenshot, 1600 × 900 at twice the pixels, on a card with rounded corners. All three are rendered from
+`cards/`, so they use the site's font and real pictures of the app:
 
 ```bash
-node apps/site/scripts/og-image.mjs apps/desktop
+node apps/site/scripts/render-cards.mjs apps/desktop
 ```
 
-Run it again after changing the card, the headline, the mark or `images/slide-ts.webp`. The same picture can go to
-the repository's social preview on GitHub (it accepts 1200 × 630).
+Run it again after changing a card, the headline, the mark, `images/slide-ts.webp` or `images/hero.webp`. With
+`pngquant` on the PATH the banners come out about a third of their size. After a new og.png, upload it to the
+social preview again. GitHub caches README pictures for a while, so a retaken banner may show late.
 
 ## Hosting
 

@@ -1,6 +1,12 @@
-# Iskorka
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset=".github/banner-light.png">
+  <img alt="Iskorka. Every line answers back: a TypeScript tab with code on the left and the value of each line on the right." src=".github/banner-light.png">
+</picture>
 
 A scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its value appears next to it: no `console.log`, no Run button.
+
+**[iskorka.app](https://iskorka.app)** · [Features](https://iskorka.app/features.html) · [Download](https://github.com/iskorka-app/iskorka/releases/latest)
 
 - **Values as you type.** Every top-level expression shows its value; `//?` shows any expression, even inside a declaration. Console output lands on the line that printed it.
 - **Logpoints and an inspector.** Log a line on every pass without touching the code; click a value to open it as a tree.
