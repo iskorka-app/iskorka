@@ -380,6 +380,7 @@ body,
 .app[data-stale-dim='true'] .output-stale .entry:not(.entry-error),
 .app[data-stale-dim='true'] .output-stale .chronological-line,
 .app[data-stale-dim='true'] .entry-error.output-stale,
+.app[data-stale-dim='true'] .chronological-row.output-stale .entry-error,
 .app[data-stale-dim='true'] .output-error.output-stale,
 .app[data-stale-dim='true'] .value-inspector.output-stale .value-inspector-tree {
   opacity: 0.4;

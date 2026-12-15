@@ -279,3 +279,19 @@ test("should mark a value of the previous run in the inspector, and not the curr
   await expect(inspector).toHaveAttribute('data-stale', 'false');
   expect(errors).toEqual([]);
 });
+
+test("should dim the previous run's error in the chronological output", async () => {
+  const { window, errors } = await launchWithSettings({ outputOrder: 'chronological' });
+  const failing = (age: number): string[] => [
+    `const user = { name: 'Ada', age: ${age} }`,
+    `await new Promise((resolve) => setTimeout(resolve, user.age > 36 ? ${WAIT_MS} : 0))`,
+    "if (user.age === 36) throw new Error('boom')",
+  ];
+  await setCode(window, failing(36));
+  const errorRow = chronologicalRow(window, 3);
+  await expect(errorRow).toContainText('Error: boom', { timeout: WAIT_MS * 3 });
+  await setCode(window, failing(37));
+  await expect(errorRow).toHaveClass(/output-stale/);
+  expect(await errorRow.locator('.entry-error').evaluate((element) => getComputedStyle(element).opacity)).toBe('0.4');
+  expect(errors).toEqual([]);
+});
