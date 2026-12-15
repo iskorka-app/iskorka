@@ -14,6 +14,8 @@ import { isExpandableEntry } from './value-children.ts';
 import { InspectEntryContext, InspectErrorContext } from './ValueInspector.tsx';
 import { useValueNotation } from './value-notation.ts';
 import { ValueText } from './ValueText.tsx';
+import { isStale } from './stale-output.ts';
+import type { Staleness } from './stale-output.ts';
 
 /** Rows rendered above and below the visible ones, so fast scrolling shows no gaps. */
 const OVERSCAN_ROWS = 10;
@@ -63,7 +65,7 @@ interface ChronologicalOutputProps {
   entries: readonly Entry[];
   error: RunError | null;
   dropped: readonly DroppedCount[];
-  stale: boolean;
+  stale: Staleness;
   lineActions: LineActions;
 }
 
@@ -100,7 +102,8 @@ export function ChronologicalOutput({ editor, entries, error, dropped, stale, li
 
   return (
     <div
-      className={stale ? 'chronological output-stale' : 'chronological'}
+      className="chronological"
+      data-stale={isStale(stale)}
       ref={listRef}
       data-testid="chronological-output"
       onScroll={(event) => {
@@ -113,10 +116,11 @@ export function ChronologicalOutput({ editor, entries, error, dropped, stale, li
       <div className="chronological-rows" style={{ height: rows.length * rowHeight }}>
         {rows.slice(first, last).map((row, offset) => {
           const { line } = row;
+          const rowStale = row.error ? stale.error : line === null ? stale.unattributed : stale.lines.has(line);
           return (
             <div
               key={first + offset}
-              className="chronological-row"
+              className={rowStale ? 'chronological-row output-stale' : 'chronological-row'}
               data-testid="chronological-entry"
               data-line={line ?? ''}
               style={{ top: (first + offset) * rowHeight, height: rowHeight, lineHeight: `${rowHeight}px` }}

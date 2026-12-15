@@ -4,6 +4,7 @@ import type { Entry } from '@iskorka/engine-protocol';
 
 import type { RunError } from '../engine/use-runner.ts';
 import { DroppedNote } from './DroppedNote.tsx';
+import type { Staleness } from './stale-output.ts';
 import { entryClassName } from './entries.ts';
 import { EntryMenuContext } from './EntryMenu.tsx';
 import { errorText } from './run-error.ts';
@@ -18,10 +19,11 @@ interface LinelessOutputProps {
   /** Shown here only when it has no line of its own. */
   error: RunError | null;
   droppedUnattributed: number | undefined;
+  stale: Staleness;
 }
 
 /** Output that belongs to no line: library output and an error without a line. */
-export function LinelessOutput({ unattributed, error, droppedUnattributed }: LinelessOutputProps) {
+export function LinelessOutput({ unattributed, error, droppedUnattributed, stale }: LinelessOutputProps) {
   const notation = useValueNotation();
   const openEntryMenu = useContext(EntryMenuContext);
   const inspect = useContext(InspectEntryContext);
@@ -29,7 +31,7 @@ export function LinelessOutput({ unattributed, error, droppedUnattributed }: Lin
   return (
     <>
       {unattributed.length > 0 ? (
-        <section className="output-unattributed" data-testid="unattributed-entries" aria-label="Output without a line">
+        <section className={stale.unattributed ? 'output-unattributed output-stale' : 'output-unattributed'} data-testid="unattributed-entries" aria-label="Output without a line">
           <div className="output-unattributed-header" aria-hidden="true">
             Output without a line
           </div>
@@ -49,7 +51,7 @@ export function LinelessOutput({ unattributed, error, droppedUnattributed }: Lin
       ) : null}
       {error && error.line === undefined ? (
         <div
-          className="output-error entry-expandable"
+          className={stale.error ? 'output-error entry-expandable output-stale' : 'output-error entry-expandable'}
           data-testid="run-error"
           onContextMenu={(event) => openEntryMenu(event, errorText(error))}
           onClick={() => inspectError(error)}

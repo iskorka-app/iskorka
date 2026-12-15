@@ -17,6 +17,8 @@ import { isExpandableEntry } from './value-children.ts';
 import { errorText } from './run-error.ts';
 import { InspectEntryContext, InspectErrorContext } from './ValueInspector.tsx';
 import { ValueText } from './ValueText.tsx';
+import { isStale } from './stale-output.ts';
+import type { Staleness } from './stale-output.ts';
 
 /** Left and right inset of a line (see .output-line). */
 const LINE_INSET_PX = 24;
@@ -24,7 +26,7 @@ const LINE_INSET_PX = 24;
 interface OutputPaneProps {
   editor: monaco.editor.IStandaloneCodeEditor | null;
   entries: SplitEntries;
-  stale: boolean;
+  stale: Staleness;
   error: RunError | null;
   dropped: DroppedCount[];
   lineActions: LineActions;
@@ -79,12 +81,12 @@ function EntryList({ entries }: { entries: Entry[] }) {
 }
 
 /** A run's error on its line; the line may cut it off, so a click opens it whole in the inspector. */
-function RowError({ error }: { error: RunError }) {
+function RowError({ error, stale }: { error: RunError; stale: boolean }) {
   const openEntryMenu = useContext(EntryMenuContext);
   const inspectError = useContext(InspectErrorContext);
   return (
     <span
-      className="entry entry-error entry-expandable"
+      className={stale ? 'entry entry-error entry-expandable output-stale' : 'entry entry-error entry-expandable'}
       data-testid="line-error"
       onContextMenu={(event) => openEntryMenu(event, errorText(error))}
       onClick={(event) => {
@@ -166,15 +168,17 @@ export function OutputPane({ editor, entries, stale, error, dropped, lineActions
   const expandedRow = rows.find((row) => row.line === expandedLine && row.entries.length > 0);
 
   return (
-    <div className={stale ? 'output output-stale' : 'output'} data-stale={stale}>
+    <div className="output" data-stale={isStale(stale)}>
       <div className="output-lines" ref={linesRef}>
         {rows.map((row) => {
           const shown = visibleCount(row);
           const hidden = row.entries.length - shown;
+          // Only the previous run's error makes an entry-less row stale; a syntax error is current.
+          const rowStale = stale.lines.has(row.line) || (row.entries.length === 0 && row.error !== null && stale.error);
           return (
             <div
               key={row.line}
-              className="output-line"
+              className={rowStale ? 'output-line output-stale' : 'output-line'}
               data-testid="output-line"
               data-line={row.line}
               style={{ top: row.top, height: row.height, lineHeight: `${row.height}px` }}
@@ -206,7 +210,7 @@ export function OutputPane({ editor, entries, stale, error, dropped, lineActions
                 {row.error ? (
                   <>
                     {row.entries.length > 0 ? ENTRY_SEPARATOR : null}
-                    <RowError error={row.error} />
+                    <RowError error={row.error} stale={stale.error} />
                   </>
                 ) : null}
               </span>
@@ -239,7 +243,7 @@ export function OutputPane({ editor, entries, stale, error, dropped, lineActions
           </div>
         ) : null}
       </div>
-      <LinelessOutput unattributed={unattributed} error={error} droppedUnattributed={droppedByLine.get(null)} />
+      <LinelessOutput unattributed={unattributed} error={error} droppedUnattributed={droppedByLine.get(null)} stale={stale} />
     </div>
   );
 }

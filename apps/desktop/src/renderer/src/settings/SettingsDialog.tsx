@@ -214,6 +214,18 @@ function GeneralSection({ settings, onChange }: SectionProps) {
           ))}
         </div>
         <Checkbox label="Show undefined" checked={settings.showUndefined} testId="show-undefined" onChange={(showUndefined) => onChange({ showUndefined })} />
+        <Checkbox
+          label="Dim the previous run's output"
+          checked={settings.dimStaleOutput}
+          testId="dim-stale-output"
+          onChange={(dimStaleOutput) => onChange({ dimStaleOutput })}
+        />
+        <Checkbox
+          label="Hatch the previous run's output"
+          checked={settings.hatchStaleOutput}
+          testId="hatch-stale-output"
+          onChange={(hatchStaleOutput) => onChange({ hatchStaleOutput })}
+        />
       </fieldset>
       <SnippetsFolder settings={settings} onChange={onChange} />
       <fieldset>

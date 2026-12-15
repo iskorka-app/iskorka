@@ -45,6 +45,10 @@ export interface Settings {
   showUndefined: boolean;
   /** Colour values in the output with the theme's syntax colours. */
   outputHighlight: boolean;
+  /** Dim the previous run's output while it is on screen (stale entries). */
+  dimStaleOutput: boolean;
+  /** Hatch the previous run's output while it is on screen (stale entries). */
+  hatchStaleOutput: boolean;
   codeFont: CodeFont;
   /** In pixels, for the editor and the output alike. */
   fontSize: number;
@@ -110,6 +114,8 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   outputOrder: 'by-line',
   showUndefined: false,
   outputHighlight: true,
+  dimStaleOutput: true,
+  hatchStaleOutput: true,
   codeFont: 'jetbrains-mono',
   fontSize: 14,
   fontLigatures: true,

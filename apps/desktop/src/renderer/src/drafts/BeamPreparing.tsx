@@ -9,11 +9,11 @@ function waitingText(status: BeamStatus): string | null {
   return null;
 }
 
-// The first Elixir tab waits for the app to find Elixir and compile the
-// runner; this says so instead of a blank pane.
-export function BeamPreparing() {
+/** What a BEAM tab waits for before it can run, in a line; null when it waits for nothing (or is not a BEAM tab). */
+export function useBeamWaiting(beam: boolean): string | null {
   const [status, setStatus] = useState<BeamStatus>({ state: 'unknown' });
   useEffect(() => {
+    if (!beam) return undefined;
     let current = true;
     window.iskorka.beamStatus().then(
       (loaded) => {
@@ -26,8 +26,13 @@ export function BeamPreparing() {
       current = false;
       off();
     };
-  }, []);
-  const text = waitingText(status);
+  }, [beam]);
+  return beam ? waitingText(status) : null;
+}
+
+// The first Elixir tab waits for the app to find Elixir and compile the
+// runner; this says so instead of a blank pane.
+export function BeamPreparing({ text }: { text: string | null }) {
   return text ? (
     <div className="output-banner" role="status" data-testid="beam-preparing">
       {text}

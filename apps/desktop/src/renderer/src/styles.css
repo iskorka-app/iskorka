@@ -2,6 +2,8 @@
 :root {
   color-scheme: light;
   font-family: system-ui, sans-serif;
+  /* The stripes over the previous run's output. */
+  --stale-hatch: color-mix(in srgb, var(--muted) 22%, transparent);
 }
 
 :root[data-theme-kind='dark'] {
@@ -109,7 +111,7 @@ body,
   opacity: 0.85;
 }
 
-.inline-value-stale {
+.app[data-stale-dim='true'] .inline-value-stale {
   opacity: 0.35;
 }
 
@@ -371,8 +373,26 @@ body,
   background: var(--bg);
 }
 
-.output-stale .entry:not(.entry-error) {
+/* The previous run's output (output/stale-output.ts): a stale row or block, or
+   the previous run's error. A syntax error beside stale entries is current.
+   Dim and hatch are settings; the hatch is one pattern for the whole window
+   (fixed), so the stripes of neighbouring rows run on. */
+.app[data-stale-dim='true'] .output-stale .entry:not(.entry-error),
+.app[data-stale-dim='true'] .output-stale .chronological-line,
+.app[data-stale-dim='true'] .entry-error.output-stale,
+.app[data-stale-dim='true'] .output-error.output-stale,
+.app[data-stale-dim='true'] .value-inspector.output-stale .value-inspector-tree {
   opacity: 0.4;
+}
+
+.app[data-stale-hatch='true'] .output-line.output-stale,
+.app[data-stale-hatch='true'] .chronological-row.output-stale,
+.app[data-stale-hatch='true'] .output-unattributed.output-stale,
+.app[data-stale-hatch='true'] .output-error.output-stale,
+.app[data-stale-hatch='true'] .inline-value-stale,
+.app[data-stale-hatch='true'] .value-inspector.output-stale .value-inspector-tree {
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--stale-hatch) 5px 6px);
+  background-attachment: fixed;
 }
 
 .entry-error {
@@ -1688,4 +1708,82 @@ body,
 
 .tab-status + .tab-title {
   padding-left: 6px;
+}
+
+/* Over the output's top right corner while a run goes, so the entries stay
+   opposite their lines; in the footer under the editor in inline mode. */
+.run-pill {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.run-pill-quiet {
+  padding-right: 10px;
+  color: var(--muted);
+  min-height: 26px;
+}
+
+.output-footer .run-pill {
+  position: static;
+  display: flex;
+  width: fit-content;
+  margin: 4px 0;
+}
+
+.run-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: run-pill-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes run-pill-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-pill-dot {
+    animation: none;
+  }
+}
+
+.run-pill-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg);
+}
+
+.run-pill-stop:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.value-inspector-stale {
+  color: var(--muted);
 }

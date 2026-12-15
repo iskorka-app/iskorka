@@ -11,7 +11,7 @@ import { useLineActions } from '../editor/line-actions.ts';
 import type { monaco } from '../editor/monaco.ts';
 import { useRunErrorMarker } from '../editor/run-error-marker.ts';
 import { useRunDiagnosticMarkers } from '../editor/run-diagnostic-markers.ts';
-import { BeamPreparing } from './BeamPreparing.tsx';
+import { BeamPreparing, useBeamWaiting } from './BeamPreparing.tsx';
 import type { Notation } from '../output/format-value.ts';
 import { ValueNotationContext } from '../output/value-notation.ts';
 import { useRunner } from '../engine/use-runner.ts';
@@ -23,6 +23,7 @@ import { isHiddenEntry } from '../output/format-value.ts';
 import { useInlineValues } from '../output/inline-values.ts';
 import { LinelessOutput } from '../output/LinelessOutput.tsx';
 import { OutputPane } from '../output/OutputPane.tsx';
+import { RunPill } from '../output/RunPill.tsx';
 import { InspectEntryContext, InspectErrorContext, ValueInspector } from '../output/ValueInspector.tsx';
 import { WebViewSlot } from '../layout/WebViewSlot.tsx';
 import { WebViewSplitter } from '../layout/WebViewSplitter.tsx';
@@ -83,14 +84,12 @@ export function DraftSession({
   // cost nothing at start.
   const [shown, setShown] = useState(active);
   if (active && !shown) setShown(true);
-  const { state, run, stop, expand } = useRunner(draftId, workingDirectory, environment, { connect: isJsEnvironment(environment) || shown });
+  const { state, run, stop, runOf, expand } = useRunner(draftId, workingDirectory, environment, { connect: isJsEnvironment(environment) || shown });
   useEffect(() => onRunStatus(draftId, state.status), [draftId, onRunStatus, state.status]);
   // The inspected entry stays open across runs; its handles then answer that the values are gone.
   const [inspected, setInspected] = useState<(Inspected & { key: number }) | null>(null);
-  const runIdRef = useRef(state.runId);
-  runIdRef.current = state.runId;
-  const inspect = useCallback((entry: Entry) => setInspected((current) => ({ kind: 'entry', entry, runId: runIdRef.current, key: (current?.key ?? 0) + 1 })), []);
-  const inspectError = useCallback((error: RunError) => setInspected((current) => ({ kind: 'error', error, key: (current?.key ?? 0) + 1 })), []);
+  const inspect = useCallback((entry: Entry) => setInspected((current) => ({ kind: 'entry', entry, runId: runOf(entry), key: (current?.key ?? 0) + 1 })), [runOf]);
+  const inspectError = useCallback((error: RunError) => setInspected((current) => ({ kind: 'error', error, runId: runOf(error), key: (current?.key ?? 0) + 1 })), [runOf]);
   const closeInspector = useCallback(() => setInspected(null), []);
   const autoRunTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Settings are read when a run starts; changing them does not rerun the code.
@@ -165,7 +164,8 @@ export function DraftSession({
   const ownChecks = !isJsEnvironment(environment);
   const elixir = environment === 'beam';
   const gleam = isGleamEnvironment(environment);
-  useRunErrorMarker(active ? editor : null, state.error, ownChecks);
+  // The previous run's error has no marker while the run goes: a marker cannot look stale.
+  useRunErrorMarker(active ? editor : null, state.stale.error ? null : state.error, ownChecks);
   useRunDiagnosticMarkers(active && ownChecks ? editor : null, state.diagnostics, elixir ? 'Elixir' : 'Gleam');
   const { outputMode, outputOrder, showUndefined } = settings;
   const entries = useMemo(() => splitEntries(state.entries, showUndefined), [state.entries, showUndefined]);
@@ -178,6 +178,9 @@ export function DraftSession({
   const notation: Notation = elixir ? 'elixir' : gleam ? 'gleam' : 'js';
   useInlineValues(inlineEditor, { byLine: entries.byLine, error: state.error, dropped: state.dropped, stale: state.stale, notation });
   const lineActions = useLineActions(active ? editor : null);
+  // While Elixir is being found or built its banner says why nothing runs; the pill waits.
+  const beamWaiting = useBeamWaiting(runsOnBeam(environment));
+  const pill = beamWaiting ? null : <RunPill state={state} onStop={stopNow} />;
   // While the web view's splitter is dragged, the page follows it on release (the pointer would be lost over the page).
   const [webViewPreview, setWebViewPreview] = useState<number | null>(null);
 
@@ -199,13 +202,14 @@ export function DraftSession({
         </button>
       </div>
     ) : null;
-  const inspector = inspected ? <ValueInspector key={inspected.key} inspected={inspected} expand={expand} onClose={closeInspector} /> : null;
+  const inspector = inspected ? <ValueInspector key={inspected.key} inspected={inspected} stale={inspected.runId !== null && inspected.runId !== state.latestRunId} expand={expand} onClose={closeInspector} /> : null;
   if (outputMode === 'inline') {
     const droppedUnattributed = state.dropped.find((item) => item.line === null)?.count;
     const footer = (
       <div className="output-footer" data-testid="output-footer">
-        {runsOnBeam(environment) ? <BeamPreparing /> : null}
-        <LinelessOutput unattributed={entries.unattributed} error={state.error} droppedUnattributed={droppedUnattributed} />
+        <BeamPreparing text={beamWaiting} />
+        {pill}
+        <LinelessOutput unattributed={entries.unattributed} error={state.error} droppedUnattributed={droppedUnattributed} stale={state.stale} />
         {inspector}
         {hiddenWebView}
       </div>
@@ -233,8 +237,9 @@ export function DraftSession({
         <InspectErrorContext.Provider value={inspectError}>
           <EntryMenuProvider>
             <section className="pane pane-output" aria-label="Output" data-testid="output-pane" data-run-status={state.status}>
-              {runsOnBeam(environment) ? <BeamPreparing /> : null}
+              <BeamPreparing text={beamWaiting} />
               <div className="output-area">
+                {pill}
                 {outputOrder === 'chronological' ? (
                   <ChronologicalOutput editor={editor} entries={chronological} error={state.error} dropped={state.dropped} stale={state.stale} lineActions={lineActions} />
                 ) : (

@@ -181,3 +181,21 @@ test('should say in the settings that the loop guard is for JavaScript tabs only
   expect(dialog && note && limit && note.x + note.width <= dialog.x + dialog.width && limit.x + limit.width <= dialog.x + dialog.width).toBe(true);
   await testInfo.attach('loop guard settings', { body: await window.screenshot(), contentType: 'image/png' });
 });
+
+test('should keep the lines below a wait stale, with the pill, while an Elixir run goes', async ({}, testInfo) => {
+  const code = (x: number): string => `x = ${x}\nx * 2\nProcess.sleep(3000)\nx + 1`;
+  const { window, errors } = await launchElixir(code(1));
+  await expect(outputLine(window, 4)).toHaveText('2', { timeout: BUILD_TIMEOUT_MS });
+
+  await replaceCode(window, code(5));
+  await expect(outputLine(window, 2)).toHaveText('10', { timeout: 10_000 });
+  await expect(outputLine(window, 4)).toHaveText('2');
+  await expect(outputLine(window, 4)).toHaveClass(/output-stale/);
+  await expect(window.getByTestId('run-pill')).toContainText('Previous run · running');
+  await testInfo.attach('elixir-stale', { body: await window.screenshot(), contentType: 'image/png' });
+
+  await expect(outputLine(window, 4)).toHaveText('6', { timeout: 10_000 });
+  await expect(outputLine(window, 4)).not.toHaveClass(/output-stale/);
+  await expect(window.getByTestId('run-pill')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

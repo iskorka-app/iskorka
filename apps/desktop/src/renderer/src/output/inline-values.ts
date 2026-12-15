@@ -7,6 +7,7 @@ import type { RunError } from '../engine/use-runner.ts';
 import { ENTRY_SEPARATOR, droppedText } from './entries.ts';
 import { formatEntry } from './format-value.ts';
 import type { Notation } from './format-value.ts';
+import type { Staleness } from './stale-output.ts';
 
 /** Inline text is cut here so a big value does not stretch the line far to the right. */
 export const INLINE_VALUE_MAX_CHARS = 150;
@@ -28,7 +29,7 @@ interface InlineValuesInput {
   byLine: Map<number, Entry[]>;
   error: RunError | null;
   dropped: DroppedCount[];
-  stale: boolean;
+  stale: Staleness;
   notation: Notation;
 }
 
@@ -53,17 +54,16 @@ export function useInlineValues(editor: monaco.editor.IStandaloneCodeEditor | nu
     if (!model || !collection) return;
     const lineCount = model.getLineCount();
     const droppedByLine = new Map(dropped.map((item) => [item.line, item.count]));
-    const valueClass = stale ? 'inline-value inline-value-stale' : 'inline-value';
     const decorations: monaco.editor.IModelDeltaDecoration[] = [];
     for (const [line, entries] of byLine) {
       if (line > lineCount) continue;
       const count = droppedByLine.get(line);
       const text = entries.map((entry) => formatEntry(entry, notation)).join(ENTRY_SEPARATOR);
-      decorations.push(afterLine(model, line, count ? `${text}${ENTRY_SEPARATOR}${droppedText(count)}` : text, valueClass));
+      decorations.push(afterLine(model, line, count ? `${text}${ENTRY_SEPARATOR}${droppedText(count)}` : text, stale.lines.has(line) ? 'inline-value inline-value-stale' : 'inline-value'));
     }
     const errorLine = error?.line;
     if (error && errorLine !== undefined && errorLine <= lineCount) {
-      decorations.push(afterLine(model, errorLine, `${error.name}: ${error.message}`, 'inline-value inline-error'));
+      decorations.push(afterLine(model, errorLine, `${error.name}: ${error.message}`, stale.error ? 'inline-value inline-error inline-value-stale' : 'inline-value inline-error'));
     }
     collection.set(decorations);
   }, [editor, byLine, error, dropped, stale, notation]);

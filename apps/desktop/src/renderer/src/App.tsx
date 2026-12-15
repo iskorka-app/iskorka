@@ -377,6 +377,8 @@ export function App() {
       data-platform={window.iskorka.platform}
       data-full-screen={fullScreen}
       data-output-highlight={shown.outputHighlight}
+      data-stale-dim={shown.dimStaleOutput}
+      data-stale-hatch={shown.hatchStaleOutput}
       // The output and the inspector follow the editor's font settings.
       style={
         {

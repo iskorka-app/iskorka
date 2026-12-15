@@ -36,6 +36,8 @@ describe('SettingsStore', () => {
       outputOrder: 'chronological',
       showUndefined: true,
       outputHighlight: false,
+      dimStaleOutput: false,
+      hatchStaleOutput: false,
       codeFont: 'system',
       fontSize: 17,
       fontLigatures: false,
