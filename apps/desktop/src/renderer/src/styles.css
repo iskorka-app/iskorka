@@ -1748,21 +1748,15 @@ body,
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  animation: run-pill-pulse 1s ease-in-out infinite alternate;
 }
 
-@keyframes run-pill-pulse {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0.25;
-  }
+.run-pill-dot-off {
+  opacity: 0.25;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .run-pill-dot {
-    animation: none;
+  .run-pill-dot-off {
+    opacity: 1;
   }
 }
 

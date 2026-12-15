@@ -7,6 +7,8 @@ import { isStale } from './stale-output.ts';
 /** How long "Stopped after …" stays after the user stops a run. */
 export const STOPPED_NOTE_MS = 2500;
 const TICK_MS = 100;
+/** The dot blinks off and on this often; a CSS animation would repaint the window every frame for as long as a run goes. */
+const BLINK_MS = 500;
 const TENTHS_UNTIL_MS = 10_000;
 
 /** 1.2 s under ten seconds, then whole seconds. */
@@ -52,7 +54,7 @@ export function RunPill({ state, onStop }: RunPillProps) {
   if (running) {
     return (
       <div className="run-pill" role="status" data-testid="run-pill" data-state="running">
-        <span className="run-pill-dot" aria-hidden="true" />
+        <span className={Math.floor(elapsed / BLINK_MS) % 2 === 1 ? 'run-pill-dot run-pill-dot-off' : 'run-pill-dot'} aria-hidden="true" />
         <span className="run-pill-text">
           {isStale(state.stale) ? 'Previous run · ' : ''}running · {formatSeconds(elapsed)}
         </span>
