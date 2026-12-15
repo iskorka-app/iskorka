@@ -193,14 +193,39 @@ export function OutputPane({ editor, entries, stale, error, dropped, lineActions
     // geometryVersion is the signal that the editor geometry changed.
   }, [editor, byLine, error, geometryVersion]);
 
+  const fontInfo = editor?.getOption(monaco.editor.EditorOption.fontInfo);
+  const charWidth = fontInfo?.typicalHalfwidthCharacterWidth ?? 0;
+  const columns = charWidth > 0 && linesWidth > 0 ? Math.floor((linesWidth - LINE_INSET_PX) / charWidth) : 0;
+
+  // Lines whose text may take more than one row: longer than the pane is wide, or with a line break.
+  // Monospace text shorter than that fits one row, so only these lines are measured.
+  const textShapes = useMemo(() => {
+    const shapes = new Map<number, { length: number; multiline: boolean }>();
+    const errorLine = error?.line;
+    for (const line of new Set([...byLine.keys(), ...(errorLine === undefined ? [] : [errorLine])])) {
+      const texts = (byLine.get(line) ?? []).map((entry) => formatEntry(entry, notation));
+      if (error && line === errorLine) texts.push(errorText(error));
+      const droppedCount = droppedByLine.get(line);
+      if (droppedCount) texts.push(droppedText(droppedCount));
+      const length = texts.reduce((sum, text, index) => sum + text.length + (index > 0 ? ENTRY_SEPARATOR.length : 0), 0);
+      shapes.set(line, { length, multiline: texts.some((text) => text.includes('\n')) });
+    }
+    return shapes;
+  }, [byLine, error, droppedByLine, notation]);
+
   // Wrapped values: their heights as drawn, then the gaps they need in the code.
   const [valueHeights, setValueHeights] = useState<ReadonlyMap<number, number>>(new Map());
   const rowElementsRef = useRef(new Map<number, HTMLDivElement>());
   // Without wrapping only an unfolded line is taller than its line of code.
   const laidOut = wrap || expandedLine !== null;
+  const mayBeTall = (line: number): boolean => {
+    if (line === expandedLine) return true;
+    const shape = textShapes.get(line);
+    return wrap && columns > 0 && shape !== undefined && (shape.multiline || shape.length > columns);
+  };
   useLayoutEffect(() => {
     if (!laidOut) return;
-    const measured = new Map([...rowElementsRef.current].map(([line, element]) => [line, element.offsetHeight]));
+    const measured = new Map([...rowElementsRef.current].filter(([line]) => mayBeTall(line)).map(([line, element]) => [line, element.offsetHeight]));
     const same = measured.size === valueHeights.size && [...measured].every(([line, height]) => valueHeights.get(line) === height);
     if (!same) setValueHeights(measured);
   });
@@ -229,9 +254,6 @@ export function OutputPane({ editor, entries, stale, error, dropped, lineActions
     setGaps((current) => (current.size === wanted.size && [...wanted].every(([line, height]) => current.get(line) === height) ? current : wanted));
   }, [nextGaps]);
 
-  const fontInfo = editor?.getOption(monaco.editor.EditorOption.fontInfo);
-  const charWidth = fontInfo?.typicalHalfwidthCharacterWidth ?? 0;
-
   // Monospace output: how many entries fit is a matter of character counts.
   const visibleCount = (row: (typeof rows)[number]): number => {
     if (charWidth <= 0 || linesWidth <= 0) return row.entries.length;
@@ -252,7 +274,8 @@ export function OutputPane({ editor, entries, stale, error, dropped, lineActions
           const unfolded = expandedLine === row.line && row.entries.length > 0;
           const shown = unfolded ? row.entries.length : visibleCount(row);
           const hidden = row.entries.length - shown;
-          const tall = wrap || unfolded;
+          // Only a line that may take more rows gets a height of its own; the rest stay one row high, cheaper to lay out.
+          const tall = unfolded || (wrap && mayBeTall(row.line));
           // Only the previous run's error makes an entry-less row stale; a syntax error is current.
           const rowStale = stale.lines.has(row.line) || (row.entries.length === 0 && row.error !== null && stale.error);
           return (

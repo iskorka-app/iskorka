@@ -68,12 +68,21 @@ test('should show an error inline on its line', async () => {
   await expect(window.getByTestId('code-editor').locator('.inline-error')).toHaveText(/Error:\sboom/);
 });
 
-test('should cut a long inline value to about 150 characters', async () => {
-  const { window } = await launchWithSettings({ outputMode: 'inline' });
+test('should cut a long inline value to about 150 characters without word wrap', async () => {
+  const { window } = await launchWithSettings({ outputMode: 'inline', wordWrap: false });
   await typeLines(window, ["'x'.repeat(400)"]);
   await expect(inlineValues(window).first()).toBeVisible();
   // Monaco splits a long injected text into several spans.
   await expect.poll(async () => (await inlineValues(window).allTextContents()).join('').trim()).toHaveLength(150);
+});
+
+test('should wrap a long inline value whole with its line under word wrap', async () => {
+  const { window } = await launchWithSettings({ outputMode: 'inline' });
+  await typeLines(window, ["'x'.repeat(400)"]);
+  await expect(inlineValues(window).first()).toBeVisible();
+  await expect.poll(async () => (await inlineValues(window).allTextContents()).join('').trim()).toBe('x'.repeat(400));
+  // One line of code, drawn in several rows.
+  await expect(window.getByTestId('code-editor').locator('.view-lines .view-line')).not.toHaveCount(1);
 });
 
 test('should show values both in the pane and inline in both mode', async () => {

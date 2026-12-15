@@ -178,7 +178,7 @@ export function DraftSession({
   const inlineEditor = active && outputMode !== 'panel' ? editor : null;
   // Elixir's notation for an Elixir tab's values, Gleam's for a Gleam tab's.
   const notation: Notation = elixir ? 'elixir' : gleam ? 'gleam' : 'js';
-  useInlineValues(inlineEditor, { byLine: entries.byLine, error: state.error, dropped: state.dropped, stale: state.stale, notation });
+  useInlineValues(inlineEditor, { byLine: entries.byLine, error: state.error, dropped: state.dropped, stale: state.stale, notation, wrap: settings.wordWrap });
   const lineActions = useLineActions(active ? editor : null);
   // While Elixir is being found or built its banner says why nothing runs; the pill waits.
   const beamWaiting = useBeamWaiting(runsOnBeam(environment));

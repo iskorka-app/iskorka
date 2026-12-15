@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { clickMenuItem, launchApp, openSettings } from './app.ts';
 import type { LaunchedApp } from './app.ts';
+import { BUILD_TIMEOUT_MS, elixirInstalled, seedProfile } from './elixir.ts';
 
 let launched: LaunchedApp | undefined;
 let profile: string | undefined;
@@ -13,7 +14,8 @@ let profile: string | undefined;
 test.afterEach(async () => {
   await launched?.close();
   launched = undefined;
-  if (profile) rmSync(profile, { recursive: true, force: true });
+  // An Elixir tab's VM halts on its own once the app is gone; on Windows its folder stays locked until then.
+  if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   profile = undefined;
 });
 
@@ -214,4 +216,18 @@ test('should keep the end of a stream of wrapped values in view', async () => {
   const list = await window.getByTestId('chronological-output').boundingBox();
   const box = await last.boundingBox();
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((list?.y ?? 0) + (list?.height ?? 0) + 1);
+});
+
+test('should wrap a long value of an Elixir tab', async () => {
+  test.skip(!elixirInstalled(), 'Elixir is not installed here');
+  const seeded = seedProfile('String.duplicate("ab", 200)\n1 + 2', { environment: 'beam' });
+  profile = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window } = launched;
+  await expect(outputLine(window, 2)).toHaveText('3', { timeout: BUILD_TIMEOUT_MS });
+  await expect(outputLine(window, 1)).toHaveText(`"${'ab'.repeat(200)}"`);
+  expect(await heightOf(outputLine(window, 1))).toBeGreaterThan(2 * (await rowHeight(window)));
+  for (const [line, text] of [[1, 'String'], [2, '1 + 2']] as const) {
+    await expect.poll(async () => Math.abs((await topOf(outputLine(window, line))) - (await topOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
+  }
 });
