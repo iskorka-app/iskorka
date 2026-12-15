@@ -258,12 +258,13 @@ test('should keep the gaps with their tab when switching tabs', async () => {
   // The other tab has no gaps of this one: its lines stand one row apart.
   await window.getByTestId('draft-tab').nth(1).click();
   await expect(outputLine(window, 2)).toHaveText('70');
-  expect((await topOf(codeRow(window, '30 + 40'))) - (await topOf(codeRow(window, '10 + 20')))).toBeCloseTo(row, 0);
+  // Right after the switch the editor may still be drawing the other model's rows.
+  await expect.poll(async () => (await topOf(codeRow(window, '30 + 40'))) - (await topOf(codeRow(window, '10 + 20')))).toBeCloseTo(row, 0);
   await aligned(2, '30 + 40');
 
   await window.getByTestId('draft-tab').nth(0).click();
   await expect(outputLine(window, 3)).toHaveText('3');
   await aligned(2, "'b'");
   await aligned(3, '1 + 2');
-  expect((await topOf(codeRow(window, "'b'"))) - (await topOf(codeRow(window, "'a'")))).toBeGreaterThan(2 * row);
+  await expect.poll(async () => (await topOf(codeRow(window, "'b'"))) - (await topOf(codeRow(window, "'a'")))).toBeGreaterThan(2 * row);
 });
