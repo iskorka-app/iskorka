@@ -1052,6 +1052,8 @@ body,
   position: absolute;
   inset: 0;
   overflow: auto;
+  /* Wrapped rows keep their width when the list grows past the view and a classic scroll bar appears (Windows, Linux). */
+  scrollbar-gutter: stable;
 }
 
 .chronological-rows {
