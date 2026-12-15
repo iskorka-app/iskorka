@@ -239,3 +239,31 @@ test('should wrap a long value of an Elixir tab', async () => {
     await expect.poll(async () => Math.abs((await topOf(outputLine(window, line))) - (await topOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
   }
 });
+
+test('should keep the gaps with their tab when switching tabs', async () => {
+  profile = mkdtempSync(path.join(os.tmpdir(), 'iskorka-e2e-wrap-'));
+  const drafts = [
+    { id: 'gapped', code: "'a'.repeat(400);\n'b'.repeat(400);\n1 + 2;" },
+    { id: 'plain', code: '10 + 20;\n30 + 40;' },
+  ];
+  writeFileSync(path.join(profile, 'drafts.json'), JSON.stringify({ open: drafts, activeId: 'gapped', closed: [] }));
+  launched = await launchApp({ userDataDirectory: profile });
+  const { window } = launched;
+  const aligned = async (line: number, text: string) =>
+    expect.poll(async () => Math.abs((await topOf(outputLine(window, line))) - (await topOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
+  await expect(outputLine(window, 3)).toHaveText('3');
+  const row = await rowHeight(window);
+  await aligned(3, '1 + 2');
+
+  // The other tab has no gaps of this one: its lines stand one row apart.
+  await window.getByTestId('draft-tab').nth(1).click();
+  await expect(outputLine(window, 2)).toHaveText('70');
+  expect((await topOf(codeRow(window, '30 + 40'))) - (await topOf(codeRow(window, '10 + 20')))).toBeCloseTo(row, 0);
+  await aligned(2, '30 + 40');
+
+  await window.getByTestId('draft-tab').nth(0).click();
+  await expect(outputLine(window, 3)).toHaveText('3');
+  await aligned(2, "'b'");
+  await aligned(3, '1 + 2');
+  expect((await topOf(codeRow(window, "'b'"))) - (await topOf(codeRow(window, "'a'")))).toBeGreaterThan(2 * row);
+});
