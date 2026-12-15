@@ -200,6 +200,14 @@ test('should fold a value longer than 10 lines when the setting asks, and unfold
   // Ten rows of the value and the row of its button.
   expect(await heightOf(long)).toBeCloseTo(11 * row, -1);
   const more = Number((await toggle.textContent())?.split(' ')[0]);
+  // The first row starts with the value's first word, not cut at the fold's edge.
+  const value = long.getByTestId('chronological-value');
+  expect(await value.evaluate((element) => {
+    const range = document.createRange();
+    range.setStart(element.firstChild?.firstChild ?? element, 0);
+    range.setEnd(element.firstChild?.firstChild ?? element, 1);
+    return range.getBoundingClientRect().left >= element.getBoundingClientRect().left - 0.5;
+  })).toBe(true);
 
   await toggle.click();
   await expect(toggle).toHaveText('Show less');

@@ -1087,6 +1087,9 @@ body,
 }
 
 .entry-folded {
+  /* It clips what sticks out: reach back over the first row's hanging indent so its first characters stay inside. */
+  margin-left: -2ch;
+  padding-left: 2ch;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   /* FOLDED_ROWS in ChronologicalOutput.tsx. */
