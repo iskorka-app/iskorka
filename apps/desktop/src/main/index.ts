@@ -352,12 +352,13 @@ function openRecentFile(recent: RecentFiles, file: string, window: BrowserWindow
   }
 }
 
-// The application menu follows the recent files, the keybindings and the
-// recording of a shortcut.
+// The application menu follows the recent files, the keybindings, Word Wrap
+// and the recording of a shortcut.
 let menuState: ApplicationMenuState = {
   recent: { files: [], open: () => undefined, clear: () => undefined },
   updates: { enabled: false, check: () => undefined },
   keybindings: {},
+  wordWrap: true,
   recording: false,
 };
 
@@ -737,14 +738,16 @@ void app.whenReady().then(() => {
   // Updates: checked from launch while the setting allows (read at each check); Check for Updates… asks at any time.
   const updates = registerUpdates(isTrustedSender);
   startUpdateChecks = () => updates.start(() => settings.load().checkForUpdates);
-  menuState = { ...menuState, keybindings: settings.load().keybindings, updates: { enabled: updates.checks, check: () => void updates.check({ manual: true }) } };
+  menuState = { ...menuState, keybindings: settings.load().keybindings, wordWrap: settings.load().wordWrap, updates: { enabled: updates.checks, check: () => void updates.check({ manual: true }) } };
   registerRecentFiles(recent, draftsStore);
   // The snippets folder is a setting; a saved change moves the store there.
   const snippetsFolderOf = (saved: Settings): string => saved.snippetsFolder ?? path.join(app.getPath('userData'), SNIPPETS_FOLDER);
   const snippets = new SnippetStore(snippetsFolderOf(settings.load()));
   settings.onSave((saved) => {
     snippets.setFolder(snippetsFolderOf(saved)).catch((error: unknown) => console.error('cannot switch the snippets folder', error));
-    if (JSON.stringify(saved.keybindings) !== JSON.stringify(menuState.keybindings)) updateApplicationMenu({ keybindings: saved.keybindings });
+    if (JSON.stringify(saved.keybindings) !== JSON.stringify(menuState.keybindings) || saved.wordWrap !== menuState.wordWrap) {
+      updateApplicationMenu({ keybindings: saved.keybindings, wordWrap: saved.wordWrap });
+    }
   });
   registerSnippets(snippets);
   // Tests point the build cache at one folder for the whole run and the search at chosen folders.

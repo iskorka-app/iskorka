@@ -56,6 +56,8 @@ export interface Settings {
   lineNumbers: boolean;
   /** Highlight the line the cursor is on. */
   highlightActiveLine: boolean;
+  /** Long lines of code and long values in the output wrap instead of running past the edge. */
+  wordWrap: boolean;
   /** Which limit stops a loop that runs synchronously for too long; `off` leaves only Stop. */
   loopGuardMode: LoopGuardMode;
   loopGuardTimeMs: number;
@@ -121,6 +123,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   fontLigatures: true,
   lineNumbers: false,
   highlightActiveLine: true,
+  wordWrap: true,
   loopGuardMode: 'time',
   loopGuardTimeMs: 1000,
   loopGuardIterations: 10_000_000,

@@ -73,6 +73,7 @@ export type MenuCommand =
   | 'save'
   | 'save-as'
   | 'format-document'
+  | 'toggle-word-wrap'
   /** About in the app's menu: the settings, on their About section. No shortcut, so not in the keybindings. */
   | 'open-about';
 

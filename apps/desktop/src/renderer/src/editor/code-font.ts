@@ -16,7 +16,7 @@ export const CODE_FONT_FAMILIES: Record<CodeFont, string> = {
   system: SYSTEM_MONOSPACE,
 };
 
-export type EditorAppearance = Pick<Settings, 'codeFont' | 'fontSize' | 'fontLigatures' | 'lineNumbers' | 'highlightActiveLine'>;
+export type EditorAppearance = Pick<Settings, 'codeFont' | 'fontSize' | 'fontLigatures' | 'lineNumbers' | 'highlightActiveLine' | 'wordWrap'>;
 
 export function editorOptions(appearance: EditorAppearance): monaco.editor.IEditorOptions {
   return {
@@ -32,6 +32,9 @@ export function editorOptions(appearance: EditorAppearance): monaco.editor.IEdit
     showFoldingControls: appearance.lineNumbers ? 'mouseover' : 'never',
     lineDecorationsWidth: appearance.lineNumbers ? 2 : 4,
     renderLineHighlight: appearance.highlightActiveLine ? 'line' : 'none',
+    // At the editor's width; a wrapped line goes on at its own indentation.
+    wordWrap: appearance.wordWrap ? 'on' : 'off',
+    wrappingIndent: 'same',
   };
 }
 

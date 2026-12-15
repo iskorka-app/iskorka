@@ -233,11 +233,11 @@ export function CodeEditor({ drafts, activeId, onChange, onLogpointsChange, onEd
     };
   }, [toggleLogpoint]);
 
-  const { codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine } = appearance;
+  const { codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, wordWrap } = appearance;
   useEffect(() => {
-    editorRef.current?.updateOptions(editorOptions({ codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine }));
+    editorRef.current?.updateOptions(editorOptions({ codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, wordWrap }));
     if (codeFont === 'jetbrains-mono') void remeasureWhenBundledFontLoads();
-  }, [codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine]);
+  }, [codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, wordWrap]);
 
   // Models follow the open drafts: created from stored code, disposed on close.
   useEffect(() => {

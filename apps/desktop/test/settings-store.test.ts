@@ -43,6 +43,7 @@ describe('SettingsStore', () => {
       fontLigatures: false,
       lineNumbers: false,
       highlightActiveLine: false,
+      wordWrap: false,
       loopGuardMode: 'iterations',
       loopGuardTimeMs: 2500,
       loopGuardIterations: 5000,

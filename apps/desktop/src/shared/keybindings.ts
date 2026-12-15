@@ -24,6 +24,7 @@ export const COMMANDS: readonly CommandInfo[] = [
   { id: 'format-document', label: 'Format Document', defaultChord: 'Alt+Shift+F' },
   { id: 'toggle-logpoint', label: 'Toggle Logpoint', defaultChord: 'F9' },
   { id: 'clear-logpoints', label: 'Remove All Logpoints', defaultChord: 'CmdOrCtrl+Shift+F9' },
+  { id: 'toggle-word-wrap', label: 'Word Wrap', defaultChord: 'Alt+Z' },
   { id: 'choose-working-folder', label: 'Choose Working Folder…', defaultChord: '' },
   { id: 'reset-working-folder', label: 'Use the Default Working Folder', defaultChord: '' },
   { id: 'open-settings', label: 'Settings', defaultChord: 'CmdOrCtrl+,' },

@@ -304,6 +304,7 @@ function AppearanceSection({ settings, onChange }: SectionProps) {
         <legend>Editor and output</legend>
         <Checkbox label="Ligatures" checked={settings.fontLigatures} testId="font-ligatures" onChange={(fontLigatures) => onChange({ fontLigatures })} />
         <Checkbox label="Line numbers" checked={settings.lineNumbers} testId="line-numbers" onChange={(lineNumbers) => onChange({ lineNumbers })} />
+        <Checkbox label="Wrap long lines" checked={settings.wordWrap} testId="word-wrap" onChange={(wordWrap) => onChange({ wordWrap })} />
         <Checkbox
           label="Highlight the line with the cursor"
           checked={settings.highlightActiveLine}

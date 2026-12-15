@@ -92,6 +92,8 @@ export interface ApplicationMenuState {
   recent: RecentFilesMenu;
   updates: UpdatesMenu;
   keybindings: Keybindings;
+  /** The Word Wrap setting, ticked in View. */
+  wordWrap: boolean;
   /** A shortcut is being recorded in the settings: the menu must not run what the user presses. */
   recording: boolean;
 }
@@ -102,14 +104,14 @@ export interface ApplicationMenuState {
 // About, in the app menu on macOS and in Help elsewhere, opens the settings'
 // About section, with the app's version and licenses, instead of Electron's panel;
 // Check for Updates… follows it.
-// Installed again whenever the recent files or the keybindings change.
+// Installed again whenever the recent files, the keybindings or Word Wrap change.
 //
 // The menu runs the commands' shortcuts, even with the focus
 // in a Browser draft's page. The editor knows the same chords
 // (renderer/editor/keybindings.ts): a key goes to the page first, so where
 // the editor would take a chord for itself, it runs the command instead and
 // the menu stays silent. Either way a command runs once.
-export function installApplicationMenu({ recent, updates, keybindings, recording }: ApplicationMenuState): void {
+export function installApplicationMenu({ recent, updates, keybindings, wordWrap, recording }: ApplicationMenuState): void {
   const isMac = process.platform === 'darwin';
   const shortcutOf: ShortcutOf = (id) => (recording ? undefined : acceleratorOf(chordOf(id, keybindings)));
   const settings = command('open-settings', shortcutOf, isMac ? 'Settings…' : 'Settings');
@@ -151,7 +153,12 @@ export function installApplicationMenu({ recent, updates, keybindings, recording
     },
     {
       label: 'View',
-      submenu: [...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as const]), { role: 'togglefullscreen' }],
+      submenu: [
+        { ...command('toggle-word-wrap', shortcutOf), type: 'checkbox', checked: wordWrap },
+        { type: 'separator' },
+        ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as const]),
+        { role: 'togglefullscreen' },
+      ],
     },
     { role: 'windowMenu' },
     ...(isMac ? [] : [{ label: 'Help', submenu: [about, checkForUpdates] }]),

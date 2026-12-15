@@ -68,6 +68,7 @@ const VALIDATORS: { [Key in keyof Settings]: (value: unknown) => value is Settin
   fontSize: (value): value is number => isIntegerWithin(FONT_SIZE_RANGE, value),
   fontLigatures: isBoolean,
   lineNumbers: isBoolean,
+  wordWrap: isBoolean,
   highlightActiveLine: isBoolean,
   loopGuardMode: isOneOf(LOOP_GUARD_MODES),
   loopGuardTimeMs: (value): value is number => isIntegerWithin(LOOP_GUARD_TIME_MS_RANGE, value),

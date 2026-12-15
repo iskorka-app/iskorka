@@ -352,13 +352,14 @@ export function App() {
       else if (command === 'close-draft' && activeId) closeTab(activeId);
       else if (command === 'open-file') openFromDisk();
       else if (command === 'format-document' && activeId) void editorControlsRef.current?.format(activeId);
+      else if (command === 'toggle-word-wrap') updateSettings({ wordWrap: !shown.wordWrap });
       else if (command === 'save' || command === 'save-as') {
         const latest = current();
         const shown = latest?.open.find((draft) => draft.id === latest.activeId);
         if (shown) void saveDraft(shown, command === 'save-as');
       }
     },
-    [activeId, chooseFolderFor, closeTab, create, current, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory],
+    [activeId, chooseFolderFor, closeTab, create, current, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory, shown.wordWrap, updateSettings],
   );
   const runCommandRef = useRef(runCommand);
   runCommandRef.current = runCommand;
