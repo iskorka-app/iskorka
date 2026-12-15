@@ -64,6 +64,7 @@ const VALIDATORS: { [Key in keyof Settings]: (value: unknown) => value is Settin
   outputHighlight: isBoolean,
   dimStaleOutput: isBoolean,
   hatchStaleOutput: isBoolean,
+  foldLongValues: isBoolean,
   codeFont: isOneOf(CODE_FONTS),
   fontSize: (value): value is number => isIntegerWithin(FONT_SIZE_RANGE, value),
   fontLigatures: isBoolean,

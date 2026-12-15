@@ -243,9 +243,27 @@ export function DraftSession({
               <div className="output-area">
                 {pill}
                 {outputOrder === 'chronological' ? (
-                  <ChronologicalOutput editor={editor} entries={chronological} error={state.error} dropped={state.dropped} stale={state.stale} lineActions={lineActions} />
+                  <ChronologicalOutput
+                    editor={editor}
+                    entries={chronological}
+                    error={state.error}
+                    dropped={state.dropped}
+                    stale={state.stale}
+                    lineActions={lineActions}
+                    wrap={settings.wordWrap}
+                    foldLong={settings.foldLongValues}
+                  />
                 ) : (
-                  <OutputPane editor={editor} entries={entries} stale={state.stale} error={state.error} dropped={state.dropped} lineActions={lineActions} />
+                  <OutputPane
+                    editor={editor}
+                    entries={entries}
+                    stale={state.stale}
+                    error={state.error}
+                    dropped={state.dropped}
+                    lineActions={lineActions}
+                    wrap={settings.wordWrap}
+                    running={state.status === 'running'}
+                  />
                 )}
                 {inspector}
               </div>

@@ -38,6 +38,7 @@ describe('SettingsStore', () => {
       outputHighlight: false,
       dimStaleOutput: false,
       hatchStaleOutput: false,
+      foldLongValues: true,
       codeFont: 'system',
       fontSize: 17,
       fontLigatures: false,

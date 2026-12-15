@@ -75,5 +75,143 @@ test('should toggle wrapping with Alt+Z in the editor without typing into the co
   await expect(editorRows(window)).toHaveCount(1);
   await window.keyboard.press('Alt+KeyZ');
   await expect(editorRows(window)).not.toHaveCount(1);
-  await expect(window.getByTestId('code-editor').locator('.view-lines')).toHaveText(LONG_LINE.replaceAll(' ', ' '));
+  await expect(window.getByTestId('code-editor').locator('.view-lines')).toHaveText(LONG_LINE.replaceAll(' ', '\u00a0'));
+});
+
+/** Types code line by line, each line from its start (the editor would indent after a brace). */
+async function typeCode(window: Page, lines: string[]): Promise<void> {
+  await window.getByTestId('code-editor').locator('.view-lines').click();
+  for (const [index, line] of lines.entries()) {
+    if (index > 0) await window.keyboard.press('Enter');
+    await window.keyboard.press('Home');
+    await window.keyboard.type(line);
+  }
+}
+
+const outputLine = (window: Page, line: number) => window.locator(`[data-testid="output-line"][data-line="${line}"]`);
+/** The first row the editor draws for the line that starts with `text`. */
+const codeRow = (window: Page, text: string) => {
+  const start = text.replaceAll(' ', '\u00a0').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return window.getByTestId('code-editor').locator('.view-line').filter({ hasText: new RegExp(`^${start}`) }).first();
+};
+
+async function topOf(locator: ReturnType<Page['locator']>): Promise<number> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('not on screen');
+  return box.y;
+}
+
+async function heightOf(locator: ReturnType<Page['locator']>): Promise<number> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('not on screen');
+  return box.height;
+}
+
+/** Height of one row of code: any row the editor draws. */
+const rowHeight = (window: Page) => heightOf(window.getByTestId('code-editor').locator('.view-line').first());
+
+test('should keep a value opposite its line when a line above it wraps', async () => {
+  launched = await launchApp();
+  const { window } = launched;
+  await typeCode(window, [`const long = '${'word '.repeat(60)}'`, 'long.length']);
+  await expect(outputLine(window, 2)).toHaveText('300');
+  expect(Math.abs((await topOf(outputLine(window, 2))) - (await topOf(codeRow(window, 'long.length'))))).toBeLessThanOrEqual(1);
+});
+
+test('should wrap a long value over the lines below that have no output, without moving the code', async () => {
+  launched = await launchApp();
+  const { window } = launched;
+  await typeCode(window, ["const text = 'x'.repeat(250)", 'text', '', '', '', '', '', '', '1 + 2']);
+  await expect(outputLine(window, 9)).toHaveText('3');
+  const row = await rowHeight(window);
+  await expect(outputLine(window, 2)).toHaveText('x'.repeat(250));
+  expect(await heightOf(outputLine(window, 2))).toBeGreaterThan(2 * row);
+  // No gap: line 9 is seven rows under line 2, as without output.
+  expect((await topOf(codeRow(window, '1 + 2'))) - (await topOf(codeRow(window, 'text')))).toBeCloseTo(7 * row, 0);
+  expect(Math.abs((await topOf(outputLine(window, 9))) - (await topOf(codeRow(window, '1 + 2'))))).toBeLessThanOrEqual(1);
+});
+
+test('should open a gap in the code when a long value has no free lines under it', async () => {
+  launched = await launchApp();
+  const { window } = launched;
+  await typeCode(window, ["'a'.repeat(400);", "'b'.repeat(400);", '1 + 2;']);
+  await expect(outputLine(window, 3)).toHaveText('3');
+  const row = await rowHeight(window);
+  for (const [line, text] of [[1, "'a'"], [2, "'b'"], [3, '1 + 2']] as const) {
+    await expect.poll(async () => Math.abs((await topOf(outputLine(window, line))) - (await topOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
+  }
+  // The code moved apart to make room, and the values do not overlap.
+  expect((await topOf(codeRow(window, "'b'"))) - (await topOf(codeRow(window, "'a'")))).toBeGreaterThan(2 * row);
+  const first = await outputLine(window, 1).boundingBox();
+  expect((first?.y ?? 0) + (first?.height ?? 0)).toBeLessThanOrEqual((await topOf(outputLine(window, 2))) + 1);
+});
+
+test('should wrap an error on its line', async () => {
+  launched = await launchApp();
+  const { window } = launched;
+  await typeCode(window, [`throw new Error('${'broken '.repeat(40)}')`]);
+  await expect(outputLine(window, 1).getByTestId('line-error')).toBeVisible();
+  expect(await heightOf(outputLine(window, 1))).toBeGreaterThan(2 * (await heightOf(codeRow(window, 'throw'))));
+});
+
+test('should not pull the code up while a run goes, only after it ends', async () => {
+  launched = await launchApp();
+  const { window } = launched;
+  await typeCode(window, ["const v = 'a'.repeat(400); v", 'await new Promise((resolve) => setTimeout(resolve, 3000)); 1 + 2']);
+  await expect(outputLine(window, 2)).toHaveText('3', { timeout: 10_000 });
+  const row = await rowHeight(window);
+  const gapped = await topOf(codeRow(window, 'await'));
+
+  // The value gets short at once; the gap stays until the run is over.
+  await codeRow(window, 'const v').click();
+  await window.keyboard.press('End');
+  await window.keyboard.press('Home');
+  await window.keyboard.press('Shift+End');
+  await window.keyboard.type("const v = 'a'; v");
+  await expect(outputLine(window, 1)).toHaveText('a');
+  expect(await topOf(codeRow(window, 'await'))).toBeCloseTo(gapped, 0);
+  await expect.poll(() => topOf(codeRow(window, 'await')), { timeout: 10_000 }).toBeLessThan(gapped - row);
+});
+
+const chronologicalEntries = (window: Page) => window.getByTestId('chronological-entry');
+
+test('should wrap long values in the chronological output, each row as tall as its value', async () => {
+  const { window } = await launchWithSettings({ outputOrder: 'chronological' });
+  await typeCode(window, ["'x'.repeat(300)", '1 + 2']);
+  await expect(chronologicalEntries(window)).toHaveCount(2);
+  const row = await rowHeight(window);
+  const [long, short] = [chronologicalEntries(window).first(), chronologicalEntries(window).last()];
+  await expect(long).toContainText('x'.repeat(300));
+  expect(await heightOf(long)).toBeGreaterThan(2 * row);
+  const box = await long.boundingBox();
+  expect(Math.abs((await topOf(short)) - ((box?.y ?? 0) + (box?.height ?? 0)))).toBeLessThanOrEqual(1);
+});
+
+test('should fold a value longer than 10 lines when the setting asks, and unfold it on click', async () => {
+  const { window } = await launchWithSettings({ outputOrder: 'chronological', foldLongValues: true });
+  await typeCode(window, ["'word '.repeat(400)", '1 + 2']);
+  await expect(chronologicalEntries(window)).toHaveCount(2);
+  const row = await rowHeight(window);
+  const long = chronologicalEntries(window).first();
+  const toggle = long.getByTestId('fold-toggle');
+  await expect(toggle).toHaveText(/^\d+ more lines$/);
+  // Ten rows of the value and the row of its button.
+  expect(await heightOf(long)).toBeCloseTo(11 * row, -1);
+  const more = Number((await toggle.textContent())?.split(' ')[0]);
+
+  await toggle.click();
+  await expect(toggle).toHaveText('Show less');
+  expect(await heightOf(long)).toBeCloseTo((10 + more + 1) * row, -1);
+  await toggle.click();
+  await expect(toggle).toHaveText(`${more} more lines`);
+});
+
+test('should keep the end of a stream of wrapped values in view', async () => {
+  const { window } = await launchWithSettings({ outputOrder: 'chronological' });
+  await typeCode(window, ["for (let i = 0; i < 300; i++) console.log(`line ${i} ` + 'y'.repeat((i % 5) * 40))"]);
+  const last = chronologicalEntries(window).filter({ hasText: 'line 299 ' });
+  await expect(last).toBeVisible({ timeout: 10_000 });
+  const list = await window.getByTestId('chronological-output').boundingBox();
+  const box = await last.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual((list?.y ?? 0) + (list?.height ?? 0) + 1);
 });

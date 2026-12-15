@@ -49,6 +49,8 @@ export interface Settings {
   dimStaleOutput: boolean;
   /** Hatch the previous run's output while it is on screen (stale entries). */
   hatchStaleOutput: boolean;
+  /** With wrapping, a value longer than 10 lines in the chronological output is folded until opened. */
+  foldLongValues: boolean;
   codeFont: CodeFont;
   /** In pixels, for the editor and the output alike. */
   fontSize: number;
@@ -118,6 +120,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   outputHighlight: true,
   dimStaleOutput: true,
   hatchStaleOutput: true,
+  foldLongValues: false,
   codeFont: 'jetbrains-mono',
   fontSize: 14,
   fontLigatures: true,

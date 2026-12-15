@@ -226,6 +226,12 @@ function GeneralSection({ settings, onChange }: SectionProps) {
           testId="hatch-stale-output"
           onChange={(hatchStaleOutput) => onChange({ hatchStaleOutput })}
         />
+        <Checkbox
+          label="Fold long values after 10 lines"
+          checked={settings.foldLongValues}
+          testId="fold-long-values"
+          onChange={(foldLongValues) => onChange({ foldLongValues })}
+        />
       </fieldset>
       <SnippetsFolder settings={settings} onChange={onChange} />
       <fieldset>

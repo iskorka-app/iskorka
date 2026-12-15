@@ -326,6 +326,36 @@ body,
   text-overflow: ellipsis;
 }
 
+/* A wrapped value: as many rows as it needs, the rows after its first two characters in. */
+.output-line-wrap {
+  white-space: pre-wrap;
+}
+
+.output-line-wrap .output-line-entries {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+
+/* An unfolded line: its entries one under another, each cut at the edge unless values wrap. */
+.output-line-unfolded .output-line-entries {
+  overflow: visible;
+}
+
+.output-line-unfolded .entry,
+.output-line-unfolded .entry-dropped,
+.output-line-unfolded .more-entries {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.output-line-unfolded:not(.output-line-wrap) .entry {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .output-line .entry-dropped {
   flex: none;
 }
@@ -701,21 +731,6 @@ body,
   cursor: pointer;
 }
 
-.line-entries-list {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  max-height: 50%;
-  overflow: auto;
-  z-index: 1;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  box-shadow: 0 4px 12px #0002;
-  white-space: pre;
-}
-
 .settings {
   width: min(640px, calc(100vw - 48px));
   padding: 0;
@@ -1053,6 +1068,42 @@ body,
   white-space: pre;
   cursor: pointer;
   color: var(--fg);
+}
+
+/* A wrapped row: as tall as its value, the value's rows after its first two characters in. */
+.chronological-row-wrap {
+  white-space: pre-wrap;
+}
+
+.chronological-value {
+  flex: 1;
+  min-width: 0;
+}
+
+.chronological-row-wrap .chronological-value {
+  overflow-wrap: anywhere;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+
+.entry-folded {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  /* FOLDED_ROWS in ChronologicalOutput.tsx. */
+  -webkit-line-clamp: 10;
+  overflow: hidden;
+}
+
+.fold-toggle {
+  display: block;
+  font: inherit;
+  text-indent: 0;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
 }
 
 .chronological-row .entry-console {

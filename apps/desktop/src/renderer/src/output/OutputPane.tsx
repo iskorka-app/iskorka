@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import type { DroppedCount, Entry } from '@iskorka/engine-protocol';
 
@@ -19,6 +19,7 @@ import { InspectEntryContext, InspectErrorContext } from './ValueInspector.tsx';
 import { ValueText } from './ValueText.tsx';
 import { isStale } from './stale-output.ts';
 import type { Staleness } from './stale-output.ts';
+import { layoutWrappedOutput } from './wrap-layout.ts';
 
 /** Left and right inset of a line (see .output-line). */
 const LINE_INSET_PX = 24;
@@ -30,6 +31,10 @@ interface OutputPaneProps {
   error: RunError | null;
   dropped: DroppedCount[];
   lineActions: LineActions;
+  /** Long values wrap and take the room down to the next line with output. */
+  wrap: boolean;
+  /** A run is going: gaps in the code may grow but not shrink. */
+  running: boolean;
 }
 
 // Re-renders whenever the editor scrolls, resizes or changes, so every entry
@@ -46,6 +51,8 @@ function useEditorGeometryVersion(editor: monaco.editor.IStandaloneCodeEditor | 
       editor.onDidLayoutChange(bump),
       editor.onDidChangeModelContent(bump),
       editor.onDidChangeConfiguration(bump),
+      // A gap in the code moves the lines below it without a scroll when all the code fits in the window.
+      editor.onDidContentSizeChange(bump),
     ];
     bump();
     return () => subscriptions.forEach((subscription) => subscription.dispose());
@@ -53,7 +60,42 @@ function useEditorGeometryVersion(editor: monaco.editor.IStandaloneCodeEditor | 
   return version;
 }
 
-function EntryList({ entries }: { entries: Entry[] }) {
+// Gaps under lines of code (view zones), where wrapped values need more room
+// than the code gives them. Returns the gaps open now. Switching the editor's
+// model drops its view zones, so they are opened again on the new one.
+function useCodeGaps(editor: monaco.editor.IStandaloneCodeEditor | null, gaps: ReadonlyMap<number, number>): ReadonlyMap<number, number> {
+  const idsRef = useRef<string[]>([]);
+  const standingRef = useRef<ReadonlyMap<number, number>>(new Map());
+  const [modelVersion, setModelVersion] = useState(0);
+  const key = [...gaps].map(([line, height]) => `${line}:${height}`).join(',');
+  useEffect(() => {
+    if (!editor) return undefined;
+    const subscription = editor.onDidChangeModel(() => {
+      idsRef.current = [];
+      standingRef.current = new Map();
+      setModelVersion((current) => current + 1);
+    });
+    return () => {
+      subscription.dispose();
+      editor.changeViewZones((accessor) => idsRef.current.forEach((id) => accessor.removeZone(id)));
+      idsRef.current = [];
+      standingRef.current = new Map();
+    };
+  }, [editor]);
+  useEffect(() => {
+    if (!editor) return;
+    editor.changeViewZones((accessor) => {
+      idsRef.current.forEach((id) => accessor.removeZone(id));
+      idsRef.current = [...gaps].map(([line, height]) => accessor.addZone({ afterLineNumber: line, heightInPx: height, domNode: document.createElement('div') }));
+    });
+    standingRef.current = new Map(gaps);
+    // key stands for the gaps; modelVersion opens them again on a new model.
+  }, [editor, key, modelVersion]);
+  return standingRef.current;
+}
+
+/** A line's entries in a row, or `stacked`, one under another when the line is unfolded. */
+function EntryList({ entries, stacked = false }: { entries: Entry[]; stacked?: boolean }) {
   const notation = useValueNotation();
   const openEntryMenu = useContext(EntryMenuContext);
   const inspect = useContext(InspectEntryContext);
@@ -61,7 +103,7 @@ function EntryList({ entries }: { entries: Entry[] }) {
     const expandable = isExpandableEntry(entry);
     return (
       <Fragment key={index}>
-        {index > 0 ? ENTRY_SEPARATOR : null}
+        {index > 0 && !stacked ? ENTRY_SEPARATOR : null}
         <span
           className={expandable ? `${entryClassName(entry)} entry-expandable` : entryClassName(entry)}
           data-testid="entry"
@@ -112,10 +154,8 @@ function useElementWidth(): [(element: HTMLElement | null) => void, number] {
   return [setElement, width];
 }
 
-export function OutputPane({ editor, entries, stale, error, dropped, lineActions }: OutputPaneProps) {
+export function OutputPane({ editor, entries, stale, error, dropped, lineActions, wrap, running }: OutputPaneProps) {
   const notation = useValueNotation();
-  const openEntryMenu = useContext(EntryMenuContext);
-  const inspect = useContext(InspectEntryContext);
   const geometryVersion = useEditorGeometryVersion(editor);
   const [linesRef, linesWidth] = useElementWidth();
   const [expandedLine, setExpandedLine] = useState<number | null>(null);
@@ -153,6 +193,42 @@ export function OutputPane({ editor, entries, stale, error, dropped, lineActions
     // geometryVersion is the signal that the editor geometry changed.
   }, [editor, byLine, error, geometryVersion]);
 
+  // Wrapped values: their heights as drawn, then the gaps they need in the code.
+  const [valueHeights, setValueHeights] = useState<ReadonlyMap<number, number>>(new Map());
+  const rowElementsRef = useRef(new Map<number, HTMLDivElement>());
+  // Without wrapping only an unfolded line is taller than its line of code.
+  const laidOut = wrap || expandedLine !== null;
+  useLayoutEffect(() => {
+    if (!laidOut) return;
+    const measured = new Map([...rowElementsRef.current].map(([line, element]) => [line, element.offsetHeight]));
+    const same = measured.size === valueHeights.size && [...measured].every(([line, height]) => valueHeights.get(line) === height);
+    if (!same) setValueHeights(measured);
+  });
+  const [gaps, setGaps] = useState<ReadonlyMap<number, number>>(new Map());
+  const standing = useCodeGaps(editor, gaps);
+  const layout = useMemo(() => {
+    const model = editor?.getModel();
+    if (!laidOut || !editor || !model) return null;
+    const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
+    // The code's geometry as if no gaps were open: the layout decides them anew.
+    const gapsAbove = (line: number): number => [...standing].reduce((sum, [after, height]) => (after < line ? sum + height : sum), 0);
+    const allGaps = [...standing.values()].reduce((sum, height) => sum + height, 0);
+    return layoutWrappedOutput({
+      rows: rows.map((row) => ({ line: row.line, height: valueHeights.get(row.line) ?? lineHeight })),
+      topOf: (line) => editor.getTopForLineNumber(line) - gapsAbove(line),
+      contentBottom: editor.getContentHeight() - allGaps,
+      lineCount: model.getLineCount(),
+      lineHeight,
+      standing,
+      holdGaps: running,
+    });
+  }, [editor, laidOut, rows, valueHeights, standing, running]);
+  const nextGaps = layout?.gaps;
+  useEffect(() => {
+    const wanted = nextGaps ?? new Map<number, number>();
+    setGaps((current) => (current.size === wanted.size && [...wanted].every(([line, height]) => current.get(line) === height) ? current : wanted));
+  }, [nextGaps]);
+
   const fontInfo = editor?.getOption(monaco.editor.EditorOption.fontInfo);
   const charWidth = fontInfo?.typicalHalfwidthCharacterWidth ?? 0;
 
@@ -162,86 +238,72 @@ export function OutputPane({ editor, entries, stale, error, dropped, lineActions
     const droppedCount = droppedByLine.get(row.line);
     const reserved = (droppedCount ? ENTRY_SEPARATOR.length + droppedText(droppedCount).length : 0)
       + (row.error ? ENTRY_SEPARATOR.length + row.error.name.length + 2 + row.error.message.length : 0);
-    const availableChars = Math.floor((linesWidth - LINE_INSET_PX) / charWidth) - reserved;
+    // A wrapped line fits entries in every row of its room.
+    const rowsOfRoom = wrap && layout ? Math.max(1, Math.floor((layout.room.get(row.line) ?? row.height) / row.height)) : 1;
+    const availableChars = Math.floor((linesWidth - LINE_INSET_PX) / charWidth) * rowsOfRoom - reserved;
     return fitEntries(row.entries.map((entry) => formatEntry(entry, notation).length), availableChars, ENTRY_SEPARATOR.length);
   };
-  const expandedRow = rows.find((row) => row.line === expandedLine && row.entries.length > 0);
 
   return (
     <div className="output" data-stale={isStale(stale)}>
       <div className="output-lines" ref={linesRef}>
         {rows.map((row) => {
-          const shown = visibleCount(row);
+          // An unfolded line shows all its entries, one under another, and moves the code below apart.
+          const unfolded = expandedLine === row.line && row.entries.length > 0;
+          const shown = unfolded ? row.entries.length : visibleCount(row);
           const hidden = row.entries.length - shown;
+          const tall = wrap || unfolded;
           // Only the previous run's error makes an entry-less row stale; a syntax error is current.
           const rowStale = stale.lines.has(row.line) || (row.entries.length === 0 && row.error !== null && stale.error);
           return (
             <div
               key={row.line}
-              className={rowStale ? 'output-line output-stale' : 'output-line'}
+              ref={(element) => {
+                if (element) rowElementsRef.current.set(row.line, element);
+                else rowElementsRef.current.delete(row.line);
+              }}
+              className={`output-line${wrap ? ' output-line-wrap' : ''}${unfolded ? ' output-line-unfolded' : ''}${rowStale ? ' output-stale' : ''}`}
               data-testid="output-line"
               data-line={row.line}
-              style={{ top: row.top, height: row.height, lineHeight: `${row.height}px` }}
+              style={tall ? { top: row.top, minHeight: row.height, lineHeight: `${row.height}px` } : { top: row.top, height: row.height, lineHeight: `${row.height}px` }}
               onMouseEnter={() => lineActions.highlightLine(row.line)}
               onMouseLeave={() => lineActions.highlightLine(null)}
               onClick={() => lineActions.goToLine(row.line)}
             >
               <span className="output-line-entries">
-                <EntryList entries={row.entries.slice(0, shown)} />
-                {hidden > 0 ? (
+                <EntryList entries={row.entries.slice(0, shown)} stacked={unfolded} />
+                {hidden > 0 || unfolded ? (
                   <>
-                    {ENTRY_SEPARATOR}
+                    {unfolded ? null : ENTRY_SEPARATOR}
                     <button
                       type="button"
                       className="more-entries"
                       data-testid="more-entries"
-                      aria-expanded={expandedLine === row.line}
+                      aria-expanded={unfolded}
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={(event) => {
-                        // The row itself moves the cursor; this button only unfolds the list.
+                        // The row itself moves the cursor; this button only folds and unfolds the line.
                         event.stopPropagation();
                         setExpandedLine(expandedRef.current === row.line ? null : row.line);
                       }}
                     >
-                      +{hidden}
+                      {unfolded ? 'Show less' : `+${hidden}`}
                     </button>
                   </>
                 ) : null}
                 {row.error ? (
                   <>
-                    {row.entries.length > 0 ? ENTRY_SEPARATOR : null}
+                    {row.entries.length > 0 && !unfolded ? ENTRY_SEPARATOR : null}
                     <RowError error={row.error} stale={stale.error} />
                   </>
                 ) : null}
+                {tall ? <DroppedNote count={droppedByLine.get(row.line)} /> : null}
               </span>
               {/* Kept outside the clipped entries, so the count stays visible on a long line. */}
-              <DroppedNote count={droppedByLine.get(row.line)} />
+              {tall ? null : <DroppedNote count={droppedByLine.get(row.line)} />}
             </div>
           );
         })}
-        {expandedRow ? (
-          <div
-            className="line-entries-list"
-            data-testid="line-entries-list"
-            aria-label={`All entries of line ${expandedRow.line}`}
-            style={{ top: expandedRow.top + expandedRow.height }}
-          >
-            {expandedRow.entries.map((entry, index) => (
-              <div
-                key={index}
-                className={entryClassName(entry)}
-                data-testid="line-entries-item"
-                onContextMenu={(event) => openEntryMenu(event, formatEntry(entry, notation))}
-                onClick={() => (isExpandableEntry(entry) ? inspect(entry) : undefined)}
-              >
-                <ValueText tokens={entryTokens(entry, notation)} />
-              </div>
-            ))}
-            {droppedByLine.get(expandedRow.line) ? (
-              <div className="entry-dropped">{droppedText(droppedByLine.get(expandedRow.line) ?? 0)}</div>
-            ) : null}
-          </div>
-        ) : null}
       </div>
       <LinelessOutput unattributed={unattributed} error={error} droppedUnattributed={droppedByLine.get(null)} stale={stale} />
     </div>
