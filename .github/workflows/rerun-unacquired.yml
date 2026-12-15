@@ -1,0 +1,69 @@
+name: rerun-unacquired
+
+# Sometimes GitHub finds no hosted runner for a job (macOS on Apple silicon
+# under load) and cancels it after a while; the run fails though nothing is
+# wrong with the code. When every job that did not succeed is such a job,
+# this reruns them, and again while they keep getting no runner, a few times
+# at most. A run with a real failure is left alone. Nothing from the run is
+# checked out or executed here.
+on:
+  workflow_run:
+    workflows: [ci, release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      MAX_ATTEMPTS: 4
+    steps:
+      - name: Rerun the jobs no runner picked up
+        run: |
+          # A rerun started with this workflow's token starts no new workflow_run
+          # event, so this job waits for each attempt itself.
+          set -euo pipefail
+          while true; do
+            attempt=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.run_attempt')
+            status=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.status')
+            if [ "$status" != "completed" ]; then
+              sleep 60
+              continue
+            fi
+            conclusion=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq '.conclusion')
+            if [ "$conclusion" != "failure" ]; then
+              echo "attempt $attempt: $conclusion"
+              exit 0
+            fi
+            jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$attempt/jobs" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .id')
+            unacquired=0
+            other=0
+            for job in $jobs; do
+              # Read whole first: grep -q stopping early would fail the pipe under pipefail.
+              messages=$(gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message')
+              if grep -q 'was not acquired by Runner' <<<"$messages"; then
+                unacquired=$((unacquired + 1))
+              else
+                other=$((other + 1))
+              fi
+            done
+            echo "attempt $attempt: $unacquired job(s) got no runner, $other failed otherwise"
+            if [ "$unacquired" -eq 0 ] || [ "$other" -gt 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -ge "$MAX_ATTEMPTS" ]; then
+              echo "::warning::still no runner after $attempt attempts; rerun it by hand later"
+              exit 0
+            fi
+            gh run rerun "$RUN_ID" --failed
+            sleep 30
+          done
