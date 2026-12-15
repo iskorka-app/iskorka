@@ -97,3 +97,31 @@ test('should start with default settings when settings.json is broken', async ()
   expect(readdirSync(profile).some((name) => name.startsWith('settings.json.broken-'))).toBe(true);
   expect(launched.errors).toEqual([]);
 });
+
+test('should paste into the editor after the settings close', async () => {
+  launched = await launchApp();
+  const { app, window, errors } = launched;
+  const editor = window.getByTestId('code-editor');
+  await editor.locator('.view-lines').click();
+  await openSettings(app, window, 'general');
+  await window.getByTestId('settings-done').click();
+  await expect(window.getByTestId('settings')).toBeHidden();
+  await editor.locator('.view-lines').click();
+
+  // Where the paste goes, caught and dropped before anything reads the clipboard.
+  await window.evaluate(() => {
+    const record = globalThis as typeof globalThis & { pastedInEditor?: boolean };
+    document.addEventListener(
+      'paste',
+      (event) => {
+        record.pastedInEditor = event.target instanceof Node && document.querySelector('[data-testid="code-editor"]')?.contains(event.target) === true;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      { capture: true, once: true },
+    );
+  });
+  await window.keyboard.press('ControlOrMeta+V');
+  await expect.poll(() => window.evaluate(() => (globalThis as typeof globalThis & { pastedInEditor?: boolean }).pastedInEditor)).toBe(true);
+  expect(errors).toEqual([]);
+});

@@ -194,6 +194,16 @@ export function CodeEditor({ drafts, activeId, onChange, onLogpointsChange, onEd
       const line = event.target.position?.lineNumber;
       if (event.target.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN && line) toggleLogpoint(line);
     });
+    // Monaco takes typing through an EditContext, and a paste goes where the
+    // document's selection is. A modal dialog takes the selection with it, and
+    // focus comes back to the editor without it: put the selection back.
+    editor.onDidFocusEditorText(() => {
+      const focused = document.activeElement;
+      const selection = document.getSelection();
+      if (!focused || !selection || !container.contains(focused)) return;
+      if (selection.anchorNode && container.contains(selection.anchorNode)) return;
+      selection.collapse(focused, 0);
+    });
     onEditorReadyRef.current(editor);
     const models = modelsRef.current;
     // Format Document (Edit menu, Shift+Alt+F, the context menu) formats with Prettier.
