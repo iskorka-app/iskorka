@@ -3,7 +3,7 @@ import { Square } from 'lucide-react';
 
 import type { RunnerState } from '../engine/use-runner.ts';
 import { isStale } from './stale-output.ts';
-import { useHeld } from './use-held.ts';
+import { useHeld } from '../engine/use-held.ts';
 
 /** How long "Stopped after …" stays after the user stops a run. */
 export const STOPPED_NOTE_MS = 2500;

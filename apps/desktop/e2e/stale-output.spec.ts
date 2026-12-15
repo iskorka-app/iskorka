@@ -228,18 +228,20 @@ test('should stop the run from the pill and say after how long', async () => {
 
 interface Seen {
   pill: boolean;
+  stopButton: boolean;
   squiggleGone: boolean;
   staleOutput: boolean;
 }
 type Watched = typeof globalThis & { seen: Seen };
 
-/** Notes from now on whether the page ever shows the pill, loses the error's underline, or marks output stale. */
+/** Notes from now on whether the page ever shows the pill or Stop, loses the error's underline, or marks output stale. */
 async function watch(window: Page): Promise<void> {
   await window.evaluate(() => {
-    const seen: Seen = { pill: false, squiggleGone: false, staleOutput: false };
+    const seen: Seen = { pill: false, stopButton: false, squiggleGone: false, staleOutput: false };
     (globalThis as Watched).seen = seen;
     new MutationObserver(() => {
       if (document.querySelector('[data-testid="run-pill"]')) seen.pill = true;
+      if (document.querySelector('[data-testid="run-button"][aria-label="Stop"]')) seen.stopButton = true;
       if (!document.querySelector('[data-testid="code-editor"] .squiggly-error')) seen.squiggleGone = true;
       if (document.querySelector('.output-stale')) seen.staleOutput = true;
     }).observe(document.body, { subtree: true, childList: true, attributes: true });
@@ -263,7 +265,7 @@ test('should show the pill only once a run has gone on for a moment', async () =
   expect(errors).toEqual([]);
 });
 
-test("should not flash the pill or take the error's underline off for a run that ends at once", async () => {
+test("should not flash the pill or Stop, or take the error's underline off, for a run that ends at once", async () => {
   launched = await launchApp();
   const { window, errors } = launched;
   await setCode(window, ['// comment', "throw new Error('boom')"]);
@@ -277,7 +279,30 @@ test("should not flash the pill or take the error's underline off for a run that
   await window.keyboard.type('s');
   await expect.poll(async () => (await seen(window)).staleOutput).toBe(true);
   await expect(error).not.toHaveClass(/output-stale/);
-  expect(await seen(window)).toEqual({ pill: false, squiggleGone: false, staleOutput: true });
+  expect(await seen(window)).toEqual({ pill: false, stopButton: false, squiggleGone: false, staleOutput: true });
+  expect(errors).toEqual([]);
+});
+
+test("should light the tab's dot only once a run has gone on for a moment", async () => {
+  launched = await launchApp();
+  const { window, errors } = launched;
+  await setCode(window, ['1 + 1']);
+  await expect(outputLine(window, 1)).toHaveText('2');
+  // How the dot looks the moment the tab says it runs; a CSS delay keeps it as it was.
+  await window.evaluate(() => {
+    const record = globalThis as typeof globalThis & { dotAtStart?: string };
+    const tab = document.querySelector('[data-testid="draft-tab"][data-active="true"]');
+    const dot = tab?.querySelector('.tab-status');
+    if (!tab || !dot) throw new Error('no active tab dot');
+    new MutationObserver(() => {
+      if (tab.getAttribute('data-status') === 'running') record.dotAtStart ??= getComputedStyle(dot).visibility;
+    }).observe(tab, { attributes: true, attributeFilter: ['data-status'] });
+  });
+  await setCode(window, waitInTheMiddle(36));
+  const tab = window.locator('[data-testid="draft-tab"][data-active="true"]');
+  await expect(tab).toHaveAttribute('data-status', 'running');
+  expect(await window.evaluate(() => (globalThis as typeof globalThis & { dotAtStart?: string }).dotAtStart)).toBe('hidden');
+  await expect.poll(() => tab.locator('.tab-status').evaluate((dot) => getComputedStyle(dot).visibility)).toBe('visible');
   expect(errors).toEqual([]);
 });
 

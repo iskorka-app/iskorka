@@ -52,6 +52,7 @@ test('should stop and run the draft again from the activity bar, with the status
 
   await runButton(window).click();
   await expect(runButton(window)).toHaveAttribute('data-status', 'running');
+  await expect(runButton(window)).toHaveAccessibleName('Stop');
   await runButton(window).click();
   await expect(runButton(window)).toHaveAttribute('data-status', 'stopped');
   expect(errors).toEqual([]);

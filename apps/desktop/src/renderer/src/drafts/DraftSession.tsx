@@ -24,7 +24,7 @@ import { useInlineValues } from '../output/inline-values.ts';
 import { LinelessOutput } from '../output/LinelessOutput.tsx';
 import { OutputPane } from '../output/OutputPane.tsx';
 import { RunPill } from '../output/RunPill.tsx';
-import { useHeld } from '../output/use-held.ts';
+import { useHeld } from '../engine/use-held.ts';
 import { InspectEntryContext, InspectErrorContext, ValueInspector } from '../output/ValueInspector.tsx';
 import { WebViewSlot } from '../layout/WebViewSlot.tsx';
 import { WebViewSplitter } from '../layout/WebViewSplitter.tsx';

@@ -88,6 +88,7 @@ test('should stop an endless loop in a Browser + Node draft', async () => {
   launched = await launchApp({ userDataDirectory: profileDirectory });
   const { window } = launched;
   await expect(runStatus(window)).toHaveAttribute('data-status', 'running');
+  await expect(runStatus(window)).toHaveAccessibleName('Stop');
   await window.getByTestId('run-button').click();
   await expect(runStatus(window)).toHaveAttribute('data-status', 'stopped');
   await window.getByTestId('code-editor').locator('.view-lines').click();

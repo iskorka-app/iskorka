@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';
 
 import type { RunnerState } from '../engine/use-runner.ts';
+import { useHeld } from '../engine/use-held.ts';
 
 export type SidePanelId = 'drafts' | 'snippets' | 'packages' | 'environment';
 
@@ -72,7 +73,8 @@ export function ActivityBar({
   onOpenSettings,
   shortcuts,
 }: ActivityBarProps) {
-  const running = runStatus === 'running';
+  // Stop only once a run has gone a moment: a rerun while typing ends at once and would flash it.
+  const running = useHeld(runStatus === 'running');
   return (
     <nav className="activity-bar" aria-label="Activity">
       {onOpenMenu ? (

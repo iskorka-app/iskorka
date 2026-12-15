@@ -87,6 +87,7 @@ test('should stop an endless loop in a Browser draft and run the next code', asy
   launched = await launchApp({ userDataDirectory: profileDirectory });
   const { window } = launched;
   await expect(runStatus(window)).toHaveAttribute('data-status', 'running');
+  await expect(runStatus(window)).toHaveAccessibleName('Stop');
   await window.getByTestId('run-button').click();
   await expect(runStatus(window)).toHaveAttribute('data-status', 'stopped');
   await replaceCode(window, 'typeof globalThis.leftover');

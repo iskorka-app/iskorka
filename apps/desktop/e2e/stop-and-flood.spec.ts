@@ -49,6 +49,8 @@ test('should stop an endless loop and run the next code right away', async ({}, 
   await expect(window.getByTestId('code-editor').locator('.view-lines')).toContainText('// still typing');
   await testInfo.attach('running', { body: await window.screenshot(), contentType: 'image/png' });
 
+  // The button turns into Stop once the rerun has gone a moment.
+  await expect(runStatus(window)).toHaveAccessibleName('Stop');
   await window.getByTestId('run-button').click();
   await expect(runStatus(window)).toHaveAttribute('data-status', 'stopped');
 
@@ -78,6 +80,7 @@ test('should not restart the code when Stop is pressed right after typing', asyn
   const { window, errors } = launched;
   await typeIntoEditor(window, 'for(;;){}');
   await expect(runStatus(window)).toHaveAttribute('data-status', 'running');
+  await expect(runStatus(window)).toHaveAccessibleName('Stop');
   // Type and stop at once, inside the autorun debounce window.
   await window.keyboard.type(' ');
   await window.getByTestId('run-button').click();
