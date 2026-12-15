@@ -3,6 +3,7 @@ import { Square } from 'lucide-react';
 
 import type { RunnerState } from '../engine/use-runner.ts';
 import { isStale } from './stale-output.ts';
+import { useHeld } from './use-held.ts';
 
 /** How long "Stopped after …" stays after the user stops a run. */
 export const STOPPED_NOTE_MS = 2500;
@@ -46,12 +47,15 @@ interface RunPillProps {
 }
 
 // Says what the output is while it is not the current run's: a run goes (and
-// the dimmed lines are the previous run's), or the code does not parse.
+// the dimmed lines are the previous run's), or the code does not parse. Either
+// only once it has lasted a moment, so typing does not flash it.
 export function RunPill({ state, onStop }: RunPillProps) {
   const running = state.status === 'running';
   const elapsed = useElapsed(running ? state.startedAt : null);
   const stopped = useStoppedNote(state.stoppedAfterMs);
-  if (running) {
+  const longRun = useHeld(running);
+  const longSyntaxError = useHeld(state.stale.reason === 'syntax');
+  if (longRun) {
     return (
       <div className="run-pill" role="status" data-testid="run-pill" data-state="running">
         <span className={Math.floor(elapsed / BLINK_MS) % 2 === 1 ? 'run-pill-dot run-pill-dot-off' : 'run-pill-dot'} aria-hidden="true" />
@@ -64,7 +68,7 @@ export function RunPill({ state, onStop }: RunPillProps) {
       </div>
     );
   }
-  if (state.stale.reason === 'syntax') {
+  if (longSyntaxError) {
     return (
       <div className="run-pill run-pill-quiet" role="status" data-testid="run-pill" data-state="syntax">
         Previous run · the code doesn't parse

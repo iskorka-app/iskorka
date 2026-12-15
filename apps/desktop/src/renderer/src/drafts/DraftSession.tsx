@@ -24,6 +24,7 @@ import { useInlineValues } from '../output/inline-values.ts';
 import { LinelessOutput } from '../output/LinelessOutput.tsx';
 import { OutputPane } from '../output/OutputPane.tsx';
 import { RunPill } from '../output/RunPill.tsx';
+import { useHeld } from '../output/use-held.ts';
 import { InspectEntryContext, InspectErrorContext, ValueInspector } from '../output/ValueInspector.tsx';
 import { WebViewSlot } from '../layout/WebViewSlot.tsx';
 import { WebViewSplitter } from '../layout/WebViewSplitter.tsx';
@@ -164,8 +165,9 @@ export function DraftSession({
   const ownChecks = !isJsEnvironment(environment);
   const elixir = environment === 'beam';
   const gleam = isGleamEnvironment(environment);
-  // The previous run's error has no marker while the run goes: a marker cannot look stale.
-  useRunErrorMarker(active ? editor : null, state.stale.error ? null : state.error, ownChecks);
+  // The previous run's error has no marker once the run has gone a moment: a marker cannot look stale.
+  const longRun = useHeld(state.status === 'running');
+  useRunErrorMarker(active ? editor : null, state.stale.error && longRun ? null : state.error, ownChecks);
   useRunDiagnosticMarkers(active && ownChecks ? editor : null, state.diagnostics, elixir ? 'Elixir' : 'Gleam');
   const { outputMode, outputOrder, showUndefined } = settings;
   const entries = useMemo(() => splitEntries(state.entries, showUndefined), [state.entries, showUndefined]);

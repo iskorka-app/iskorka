@@ -226,6 +226,76 @@ test('should stop the run from the pill and say after how long', async () => {
   expect(errors).toEqual([]);
 });
 
+interface Seen {
+  pill: boolean;
+  squiggleGone: boolean;
+  staleOutput: boolean;
+}
+type Watched = typeof globalThis & { seen: Seen };
+
+/** Notes from now on whether the page ever shows the pill, loses the error's underline, or marks output stale. */
+async function watch(window: Page): Promise<void> {
+  await window.evaluate(() => {
+    const seen: Seen = { pill: false, squiggleGone: false, staleOutput: false };
+    (globalThis as Watched).seen = seen;
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="run-pill"]')) seen.pill = true;
+      if (!document.querySelector('[data-testid="code-editor"] .squiggly-error')) seen.squiggleGone = true;
+      if (document.querySelector('.output-stale')) seen.staleOutput = true;
+    }).observe(document.body, { subtree: true, childList: true, attributes: true });
+  });
+}
+const seen = (window: Page): Promise<Seen> => window.evaluate(() => (globalThis as Watched).seen);
+
+test('should show the pill only once a run has gone on for a moment', async () => {
+  launched = await launchApp();
+  const { window, errors } = launched;
+  await window.evaluate(() => {
+    const record = globalThis as typeof globalThis & { firstPill?: string };
+    new MutationObserver(() => {
+      record.firstPill ??= document.querySelector('[data-testid="run-pill"]')?.textContent ?? undefined;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await setCode(window, waitInTheMiddle(36));
+  await expect(pill(window)).toBeVisible();
+  const first = await window.evaluate(() => (globalThis as typeof globalThis & { firstPill?: string }).firstPill);
+  expect(Number(/running · (\d+\.\d) s/.exec(first ?? '')?.[1])).toBeGreaterThanOrEqual(0.5);
+  expect(errors).toEqual([]);
+});
+
+test("should not flash the pill or take the error's underline off for a run that ends at once", async () => {
+  launched = await launchApp();
+  const { window, errors } = launched;
+  await setCode(window, ['// comment', "throw new Error('boom')"]);
+  const error = outputLine(window, 2).getByTestId('line-error');
+  await expect(error).toHaveText('Error: boom');
+  await expect(window.getByTestId('code-editor').locator('.squiggly-error').first()).toBeVisible();
+
+  await watch(window);
+  await window.keyboard.press('PageUp');
+  await window.keyboard.press('End');
+  await window.keyboard.type('s');
+  await expect.poll(async () => (await seen(window)).staleOutput).toBe(true);
+  await expect(error).not.toHaveClass(/output-stale/);
+  expect(await seen(window)).toEqual({ pill: false, squiggleGone: false, staleOutput: true });
+  expect(errors).toEqual([]);
+});
+
+test("should not flash the pill for code that doesn't parse for a moment while it is typed", async () => {
+  launched = await launchApp();
+  const { window, errors } = launched;
+  await setCode(window, ['1 + 1']);
+  await expect(outputLine(window, 1)).toHaveText('2');
+
+  await watch(window);
+  await window.keyboard.type(' +');
+  await expect(outputLine(window, 1)).toHaveClass(/output-stale/);
+  await window.keyboard.type(' 1');
+  await expect(outputLine(window, 1)).toHaveText('3');
+  expect((await seen(window)).pill).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test("should say the code doesn't parse while the previous run's output is on screen", async () => {
   launched = await launchApp();
   const { window, errors } = launched;
