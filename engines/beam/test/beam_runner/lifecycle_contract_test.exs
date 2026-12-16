@@ -179,7 +179,14 @@ defmodule BeamRunner.LifecycleContractTest do
 
     test "should answer, then exit with status 3 when the atom table is nearly full" do
       session = warm_session(vm_flags: ["+t", "32768"])
-      code = "for i <- 1..10_000, do: String.to_atom(\"atom_\#{i}\")\n:done"
+      # Enough new atoms to cross 90 % of the table, whatever the warm-up
+      # left in it: that differs between OTP releases.
+      code = """
+      missing = trunc(:erlang.system_info(:atom_limit) * 0.9) - :erlang.system_info(:atom_count) + 100
+      for i <- 1..missing, do: String.to_atom("atom_\#{i}")
+      :done
+      """
+
       assert {:ok, %{"status" => "completed"}} = Session.run(session, "atoms", code).result
       assert Session.exit_status(session) == 3
     end
