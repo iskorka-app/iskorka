@@ -277,7 +277,12 @@ defmodule BeamRunner.RunContractTest do
       assert {:ok, %{"status" => "failed"}} = run.result
       by_line = Map.new(run.diagnostics, &{&1["line"], &1["message"]})
       assert by_line[2] =~ "Foo.bar/0 is undefined"
-      assert by_line[3] =~ "incompatible types given to String.upcase/1"
+
+      # Type errors come from the type checker of Elixir 1.20 and newer.
+      if Version.match?(System.version(), ">= 1.20.0") do
+        assert by_line[3] =~ "incompatible types given to String.upcase/1"
+      end
+
       refute Map.has_key?(by_line, 1)
       # 0.4: the compiler's, as warnings, with the UTF-16 column where Elixir gives one.
       assert Enum.all?(

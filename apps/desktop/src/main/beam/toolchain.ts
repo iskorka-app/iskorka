@@ -10,7 +10,9 @@ import path from 'node:path';
 // asdf and mise are tried too. A path set in the settings is the only one
 // tried when it is there.
 
-export const MIN_ELIXIR_VERSION = '1.20.0';
+export const MIN_ELIXIR_VERSION = '1.18.0';
+/** The Erlang of Gleam's libraries, built into the runner, is written for OTP 27 (`~"…"` binaries). */
+export const MIN_OTP_RELEASE = '27';
 
 export interface Toolchain {
   elixir: string;
@@ -174,6 +176,14 @@ async function probe(elixir: string, folder: string, shellPath: string, platform
     }
     if (!versionAtLeast(answer.elixir, MIN_ELIXIR_VERSION)) {
       return { ok: false, problem: 'too-old', detail: `Elixir ${answer.elixir} at ${elixir}; the runner needs ${MIN_ELIXIR_VERSION} or newer`, searched: [folder] };
+    }
+    if (!versionAtLeast(answer.otp, MIN_OTP_RELEASE)) {
+      return {
+        ok: false,
+        problem: 'too-old',
+        detail: `Elixir ${answer.elixir} on Erlang/OTP ${answer.otp} at ${elixir}; the runner needs Erlang/OTP ${MIN_OTP_RELEASE} or newer`,
+        searched: [folder],
+      };
     }
     const names = executableNames(platform);
     return {

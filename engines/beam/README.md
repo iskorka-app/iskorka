@@ -26,4 +26,5 @@ mix run --no-start -e 'IO.puts(BeamRunner.Launch.json())' > tmp/launch.json
 node test/node/fd3-channel.mjs tmp/launch.json  # the channel as Node opens it
 ```
 
-Toolchain: `.tool-versions` (Erlang 29.1.2, Elixir 1.20.5). No Hex dependencies.
+Toolchain: `.tool-versions` (Erlang 29.1.2, Elixir 1.20.5). The oldest it supports is Elixir 1.18 on
+Erlang/OTP 27 (CI runs both). No Hex dependencies.

@@ -15,17 +15,17 @@ afterEach(() => {
 
 /**
  * A folder with an `elixir` script that answers the probe as one of the given
- * version would, or fails. `systemTools`: it first runs `dirname`, as
+ * version (on OTP 29 unless given) would, or fails. `systemTools`: it first runs `dirname`, as
  * Homebrew's `elixir` does, which is in /usr/bin.
  */
-function fakeElixir(name: string, answer: { version: string } | { fails: string }, { systemTools = false } = {}): string {
+function fakeElixir(name: string, answer: { version: string; otp?: string } | { fails: string }, { systemTools = false } = {}): string {
   root ??= mkdtempSync(path.join(os.tmpdir(), 'iskorka-toolchain-'));
   const folder = path.join(root, name);
   mkdirSync(folder, { recursive: true });
   const body =
     'fails' in answer
       ? `echo '${answer.fails}' >&2\nexit 1`
-      : `echo "erl=/opt/erlang/bin/erl"\necho "elixir=${answer.version}"\necho "otp=29"\necho "erts=17.1.1"`;
+      : `echo "erl=/opt/erlang/bin/erl"\necho "elixir=${answer.version}"\necho "otp=${answer.otp ?? '29'}"\necho "erts=17.1.1"`;
   const tools = systemTools ? 'dirname "$0" > /dev/null || exit 1\n' : '';
   writeFileSync(path.join(folder, 'elixir'), `#!/bin/sh\n${tools}${body}\n`);
   chmodSync(path.join(folder, 'elixir'), 0o755);
@@ -67,23 +67,27 @@ describe.skipIf(process.platform === 'win32')('findToolchain', () => {
   });
 
   it('should take the first elixir that answers and is new enough', async () => {
-    const old = fakeElixir('old', { version: '1.18.4' });
+    const old = fakeElixir('old', { version: '1.17.3' });
+    const oldOtp = fakeElixir('old-otp', { version: '1.18.4', otp: '26' });
     const broken = fakeElixir('broken', { fails: 'erl: command not found' });
-    const good = fakeElixir('good', { version: '1.20.5' });
-    const result = await findToolchain({ searchFolders: [old, broken, good] });
+    const good = fakeElixir('good', { version: '1.18.0', otp: '27' });
+    const result = await findToolchain({ searchFolders: [old, oldOtp, broken, good] });
     expect(result).toMatchObject({
       ok: true,
-      toolchain: { elixir: path.join(good, 'elixir'), mix: path.join(good, 'mix'), erl: '/opt/erlang/bin/erl', elixirVersion: '1.20.5', otpRelease: '29' },
+      toolchain: { elixir: path.join(good, 'elixir'), mix: path.join(good, 'mix'), erl: '/opt/erlang/bin/erl', elixirVersion: '1.18.0', otpRelease: '27' },
     });
     if (result.ok) expect(result.toolchain.pathEnv.split(':').slice(0, 2)).toEqual(['/opt/erlang/bin', good]);
   });
 
   it('should tell an elixir that is too old or does not start', async () => {
-    expect(await findToolchain({ searchFolders: [fakeElixir('old', { version: '1.18.4' })] })).toMatchObject({
+    expect(await findToolchain({ searchFolders: [fakeElixir('old', { version: '1.17.3' })] })).toMatchObject({
       ok: false,
       problem: 'too-old',
-      detail: expect.stringContaining('Elixir 1.18.4'),
+      detail: expect.stringContaining('Elixir 1.17.3'),
     });
+    const oldOtp = await findToolchain({ searchFolders: [fakeElixir('old-otp', { version: '1.18.4', otp: '26' })] });
+    expect(oldOtp).toMatchObject({ ok: false, problem: 'too-old', detail: expect.stringContaining('Elixir 1.18.4 on Erlang/OTP 26') });
+    expect(oldOtp).toMatchObject({ detail: expect.stringContaining('needs Erlang/OTP 27 or newer') });
     expect(await findToolchain({ searchFolders: [fakeElixir('broken', { fails: 'erl: command not found' })] })).toMatchObject({
       ok: false,
       problem: 'broken',

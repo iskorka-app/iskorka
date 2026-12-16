@@ -17,7 +17,7 @@ Iskorka (is-KOR-ka) is Russian for "a little spark".
 
 ## Install
 
-Builds are on the [latest release](https://github.com/iskorka-app/iskorka/releases/latest). Elixir tabs and Gleam on the BEAM need Elixir 1.20 or newer with its Erlang/OTP installed; everything else comes inside the app.
+Builds are on the [latest release](https://github.com/iskorka-app/iskorka/releases/latest). Elixir tabs and Gleam on the BEAM need Elixir 1.18 or newer on Erlang/OTP 27 or newer installed; everything else comes inside the app.
 
 **macOS** 12 or newer, Apple silicon or Intel:
 
@@ -41,7 +41,7 @@ Requirements:
 - Node.js 24 or newer.
 - pnpm 10 (`corepack enable` installs the version from `packageManager`).
 - macOS, Linux or Windows.
-- For Elixir tabs and Gleam on the BEAM: Elixir 1.20 or newer with its Erlang/OTP.
+- For Elixir tabs and Gleam on the BEAM: Elixir 1.18 or newer on Erlang/OTP 27 or newer.
 
 ```bash
 pnpm install

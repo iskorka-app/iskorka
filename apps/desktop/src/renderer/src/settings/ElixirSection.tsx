@@ -108,7 +108,7 @@ export function ElixirSection({ settings, onChange }: ElixirSectionProps) {
             </button>
           ) : null}
         </div>
-        <span className="settings-hint">The folder with the elixir program, such as /opt/homebrew/bin. Elixir 1.20 or newer.</span>
+        <span className="settings-hint">The folder with the elixir program, such as /opt/homebrew/bin. Elixir 1.18 or newer on Erlang/OTP 27 or newer.</span>
       </fieldset>
     </>
   );

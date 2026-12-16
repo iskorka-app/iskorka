@@ -5,7 +5,7 @@ defmodule BeamRunner.MixProject do
     [
       app: :beam_runner,
       version: "0.1.0",
-      elixir: "~> 1.20",
+      elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
       erlc_paths: gleam_erlang_paths(),
       start_permanent: Mix.env() == :prod,

@@ -75,7 +75,7 @@ test('should try only the folder chosen in the settings, and go back to finding 
   await window.getByTestId('elixir-check').click();
   await expect(window.getByTestId('elixir-status')).toHaveAttribute('data-state', 'missing');
   await expect(window.getByTestId('elixir-status')).toContainText('Elixir 1.17.3');
-  await expect(window.getByTestId('elixir-status')).toContainText('needs 1.20.0 or newer');
+  await expect(window.getByTestId('elixir-status')).toContainText('needs 1.18.0 or newer');
 
   await window.getByTestId('elixir-folder-reset').click();
   await expect(window.getByTestId('elixir-status')).toContainText('Elixir is not installed');
