@@ -116,17 +116,66 @@ defmodule BeamRunner.Probe do
 
   @doc """
   `:dbg_callback` of Elixir (set by `BeamRunner.CLI`): `dbg(x)` in tab code
-  shows the code and its value as a tree, at level `debug`. `dbg` elsewhere
-  keeps Elixir's own behaviour.
+  shows the code and its value as a tree, at level `debug`. A piped `dbg`
+  shows each step, as Elixir lists them, on the step's own line. `dbg`
+  elsewhere keeps Elixir's own behaviour.
   """
   def dbg_callback(code, options, %Macro.Env{} = env) do
-    if Path.basename(to_string(env.file)) == BeamRunner.Instrument.file_name() do
-      text = Macro.to_string(code)
-      quote(do: BeamRunner.Probe.dbg(unquote(env.line), unquote(text), unquote(code)))
-    else
-      Macro.dbg(code, options, env)
+    cond do
+      Path.basename(to_string(env.file)) != BeamRunner.Instrument.file_name() ->
+        Macro.dbg(code, options, env)
+
+      match?({:|>, _, _}, code) ->
+        dbg_steps(code, env.line)
+
+      true ->
+        text = Macro.to_string(code)
+        quote(do: BeamRunner.Probe.dbg(unquote(env.line), unquote(text), unquote(code)))
     end
   end
+
+  # A pipe that starts with a literal does not show it: its value is the code
+  # itself, and with no line of its own it would push the next step's value
+  # behind "+1".
+  defp dbg_steps(code, dbg_line) do
+    [{first, 0} | rest] = Macro.unpipe(code)
+    value = Macro.var(:dbg_value, __MODULE__)
+
+    first_step =
+      case first do
+        {_, meta, _} when is_list(meta) ->
+          quote do
+            unquote(value) =
+              BeamRunner.Probe.dbg(
+                unquote(step_line(first, dbg_line)),
+                unquote(Macro.to_string(first)),
+                unquote(first)
+              )
+          end
+
+        literal ->
+          quote(do: unquote(value) = unquote(literal))
+      end
+
+    steps =
+      for {call, position} <- rest do
+        quote do
+          unquote(value) =
+            BeamRunner.Probe.dbg(
+              unquote(step_line(call, dbg_line)),
+              unquote("|> " <> Macro.to_string(call)),
+              unquote(Macro.pipe(value, call, position))
+            )
+        end
+      end
+
+    {:__block__, [], [first_step | steps] ++ [value]}
+  end
+
+  defp step_line({_, meta, _}, fallback) when is_list(meta),
+    do: Keyword.get(meta, :line, fallback)
+
+  defp step_line(_literal, fallback), do: fallback
 
   def dbg(line, text, value) do
     entry(%{

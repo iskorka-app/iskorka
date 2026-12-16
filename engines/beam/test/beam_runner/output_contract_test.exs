@@ -132,6 +132,23 @@ defmodule BeamRunner.OutputContractTest do
              ]
     end
 
+    test "should show each step of a piped dbg on the step's line, as Elixir lists them",
+         %{session: session} do
+      code =
+        "x = 5\nx\n|> Kernel.*(2)\n|> Kernel.+(1)\n|> dbg()\n" <>
+          "2 |> Kernel.*(3) |> dbg()\n" <>
+          "7\n|> Kernel.-(1)\n|> dbg()"
+
+      # A literal at the start is the code itself: it is not shown.
+      assert inspected(run(session, code)) == [
+               {2, "debug", [string("x #=>")], number("5")},
+               {3, "debug", [string("|> Kernel.*(2) #=>")], number("10")},
+               {4, "debug", [string("|> Kernel.+(1) #=>")], number("11")},
+               {6, "debug", [string("|> Kernel.*(3) #=>")], number("6")},
+               {8, "debug", [string("|> Kernel.-(1) #=>")], number("6")}
+             ]
+    end
+
     test "should turn :erlang.display into an entry instead of a write to fd 1", %{
       session: session
     } do
