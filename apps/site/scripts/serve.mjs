@@ -3,11 +3,12 @@
  * Script: serve the static site locally, never cached.
  *
  * Created: 2026-12-02
+ * Last updated: 2026-12-16 (addresses without .html, as on GitHub Pages)
  * Status: active
  *
  * Purpose:
  *   Serve apps/site/public on 127.0.0.1 for a look in a browser, with Cache-Control: no-store, so a reload always
- *   shows the files on disk.
+ *   shows the files on disk. Like GitHub Pages, /features serves features.html.
  *
  * Context:
  *   Pictures and videos are replaced under the same names when they are retaken. Python's http.server lets the
@@ -60,9 +61,13 @@ const TYPES = {
 const port = Number(process.argv[2] ?? DEFAULT_PORT);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
-/** The file a path names inside root, or undefined when it points outside (a sibling folder named public-x too). */
+/**
+ * The file a path names inside root, or undefined when it points outside (a sibling folder named public-x too). Like
+ * GitHub Pages, a path with no extension names its .html file: /features is features.html.
+ */
 function fileInRoot(pathname) {
-  const file = path.join(root, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
+  let file = path.join(root, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
+  if (!path.extname(file) && !existsSync(file)) file += '.html';
   const relative = path.relative(root, file);
   return relative.startsWith('..') || path.isAbsolute(relative) ? undefined : file;
 }

@@ -2,7 +2,7 @@
 
 A scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its value appears next to it: no `console.log`, no Run button.
 
-**[iskorka.app](https://iskorka.app)** · [Features](https://iskorka.app/features.html) · [Download](https://github.com/iskorka-app/iskorka/releases/latest)
+**[iskorka.app](https://iskorka.app)** · [Features](https://iskorka.app/features) · [Download](https://github.com/iskorka-app/iskorka/releases/latest)
 
 - **Values as you type.** Every top-level expression shows its value; `//?` shows any expression, even inside a declaration. Console output lands on the line that printed it.
 - **Logpoints and an inspector.** Log a line on every pass without touching the code; click a value to open it as a tree.

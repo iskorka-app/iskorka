@@ -48,11 +48,12 @@ Stop the server with Ctrl+C when done.
 node apps/site/scripts/check.mjs apps/desktop /tmp/site-shots
 ```
 
-It serves `public/` on a port the OS picks and opens each page, the landing and Features, in headless Chromium at
+It serves `public/` on a port the OS picks, `/features` as `features.html` like GitHub Pages, and opens each page, the landing and Features, in headless Chromium at
 1280, 768 and 375 px. It checks that the fonts load, that no request leaves the machine, that there is no horizontal
 scroll and no page error, that every image decodes, that the install command is right and not cut off, and that
-every link to the site's files loads and every `#part` it points to exists. The link preview tags must point at the
-domain of the install command, and `og.png` must be a PNG of the size they declare. Then it clicks Copy and checks the
+every link to the site's files loads, links to a page by its address without `.html`, and every `#part` it points to
+exists. The link preview tags must point at the domain of the install command, `og:url` must be the page's address
+without `.html` and match its canonical link, and `og.png` must be a PNG of the size they declare. Then it clicks Copy and checks the
 whole command was copied, into a stub, so no clipboard is touched, and that `install.sh` is served. Then the
 carousel: every video and each of its sources loads at 1200 × 934 with its poster, its bar lasts as long as the
 video, the active one plays, a click starts another one, and the end of a bar moves on to the next slide. Then the
@@ -172,6 +173,10 @@ headless Chromium on Linux, then publishes `public/` as is. Run it by hand from 
 - Its DNS is at Cloudflare: A and AAAA records of `iskorka.app` point at GitHub Pages, `www` is a CNAME to
   `iskorka-app.github.io`. All of them are DNS only: behind Cloudflare's proxy, GitHub cannot issue the certificate,
   and an `.app` domain opens only over HTTPS.
+- Pages have addresses without `.html`: `iskorka.app/features` is `features.html`, as GitHub Pages serves it (so does
+  `serve.mjs`). Links between the pages, `og:url` and `<link rel="canonical">` use that address, and the landing is
+  `/`; the check fails on a link to a `.html` address. A new page `foo.html` is linked as `/foo`. The old
+  `features.html` address still opens, since links to it are already out there.
 
 ## Before launch
 

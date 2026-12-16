@@ -5,14 +5,16 @@
  * Created: 2026-11-25
  * Last updated: 2026-11-30 (the carousel's videos: load, size, bar as long as the video, plays, advances; nothing
  *   plays or loads under reduced motion; the server answers Range requests like a real host. Then the Features page
- *   too, and links between the pages; then the Features page's recordings; then the link preview tags and og.png)
+ *   too, and links between the pages; then the Features page's recordings; then the link preview tags and og.png;
+ *   2026-12-16: pages by their addresses without .html, a canonical link, the old features.html address still opens)
  * Status: active
  *
  * Purpose:
  *   Serve apps/site/public on a throwaway local port and look at each page (the landing and Features) at 1280, 768
  *   and 375 px: fonts loaded, no request leaves the machine, no horizontal scroll, no page errors, every image
- *   decoded, the install command right and not cut off, every link to the site's files loads and every #part
- *   exists, and the link preview: og:url and og:image on the install command's domain, og.png a PNG of the declared
+ *   decoded, the install command right and not cut off, every link to the site's files loads, none to a .html
+ *   address (/features, not features.html), and every #part exists, and the link preview: og:url and og:image on the
+ *   install command's domain, og:url without .html and the same as the canonical link, og.png a PNG of the declared
  *   1200 x 630, the large card. Then, on the landing, clicks Copy and checks the whole command was copied (into a stub: no clipboard is touched)
  *   and that install.sh is served. Then the carousel: each video loads at 1200 x 934 with its poster, each of its
  *   sources (MP4 and WebM) on its own too, its language's bar lasts as long as it does, the active one plays, a
@@ -58,7 +60,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WIDTHS = [1280, 768, 375];
-const PAGES = [{ name: 'index', path: '' }, { name: 'features', path: 'features.html' }];
+const PAGES = [{ name: 'index', path: '' }, { name: 'features', path: 'features' }];
 const SETTLE_MS = 800;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -98,9 +100,13 @@ function log(event, data = {}) {
   console.log(JSON.stringify({ ts: new Date().toISOString(), event, ...data }));
 }
 
-/** The file a path names inside root, or undefined when it points outside (a sibling folder named public-x too). */
+/**
+ * The file a path names inside root, or undefined when it points outside (a sibling folder named public-x too). Like
+ * GitHub Pages, a path with no extension names its .html file: /features is features.html.
+ */
 function fileInRoot(pathname) {
-  const file = path.join(root, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
+  let file = path.join(root, pathname.endsWith('/') ? `${pathname}index.html` : pathname);
+  if (!path.extname(file) && !existsSync(file)) file += '.html';
   const relative = path.relative(root, file);
   return relative.startsWith('..') || path.isAbsolute(relative) ? undefined : file;
 }
@@ -150,7 +156,10 @@ const watch = (page) => {
 };
 const isMedia = (url) => /\.(mp4|webm)$/.test(new URL(url).pathname);
 
-/** Links to files of the site that do not load, and links to a part of a page that has no element with that id. */
+/**
+ * Links to files of the site that do not load, links to a part of a page that has no element with that id, and links
+ * to a page by its .html address.
+ */
 function brokenLinks(page) {
   return page.evaluate(async () => {
     const broken = [];
@@ -159,6 +168,8 @@ function brokenLinks(page) {
       const href = link.getAttribute('href');
       const url = new URL(href, location.href);
       if (url.origin !== location.origin) continue;
+      // A page's address has no .html: /features, and / for the landing.
+      if (url.pathname.endsWith('.html')) broken.push(`${href}: links to a .html address`);
       if (!pages.has(url.pathname)) {
         const response = await fetch(url.pathname);
         if (!response.ok) {
@@ -175,8 +186,9 @@ function brokenLinks(page) {
 }
 /**
  * What is wrong with the page's link preview: og:image and og:url must be absolute links to the site's own domain
- * (the one in the install command, since a preview is fetched from the live site), the picture must exist in
- * public/ as a PNG of the size the page declares, and the card must be the large one.
+ * (the one in the install command, since a preview is fetched from the live site), og:url the address without .html
+ * and the same as the canonical link, the picture must exist in public/ as a PNG of the size the page declares, and
+ * the card must be the large one.
  */
 async function previewProblems(page, command) {
   const meta = await page.evaluate(() => Object.fromEntries(
@@ -188,6 +200,9 @@ async function previewProblems(page, command) {
     const value = meta[key] ?? '';
     if (!value.startsWith(`https://${host}/`)) found.push(`${key} is not a link to https://${host}/: ${JSON.stringify(value)}`);
   }
+  if (meta['og:url']?.endsWith('.html')) found.push(`og:url ends in .html: ${meta['og:url']}`);
+  const canonical = await page.evaluate(() => document.querySelector('link[rel="canonical"]')?.getAttribute('href'));
+  if (canonical !== meta['og:url']) found.push(`canonical link is ${JSON.stringify(canonical)}, not og:url ${JSON.stringify(meta['og:url'])}`);
   if (meta['twitter:card'] !== 'summary_large_image') found.push(`twitter:card is ${JSON.stringify(meta['twitter:card'])}`);
   if (!meta['og:image:alt']) found.push('og:image:alt is missing');
   const file = path.join(root, new URL(meta['og:image'] ?? '', 'https://invalid').pathname);
@@ -253,6 +268,10 @@ try {
     for (const link of links) problems.push(`broken link on ${page.name}: ${link}`);
     log('page_checked', { page: page.name, fonts, brokenLinks: links });
   }
+  // Links to the old .html address are already out there, so it still has to open.
+  const oldAddress = await tab.evaluate(async () => (await fetch('/features.html')).status);
+  if (oldAddress !== 200) problems.push(`/features.html answers ${oldAddress}`);
+  log('old_address', { path: '/features.html', status: oldAddress });
 
   // The Copy button and the carousel are checked on the landing.
   await tab.goto(`${origin}/`);
@@ -346,7 +365,7 @@ try {
 
   // The Features page's recordings: each keeps its row's height before it loads, its poster and each source match the
   // size it declares, and one plays once scrolled to and pauses once scrolled away.
-  await tab.goto(`${origin}/features.html`);
+  await tab.goto(`${origin}/features`);
   await tab.mouse.move(0, 0);
   const clips = await tab.evaluate(() => Promise.all([...document.querySelectorAll('video.clip')].map(async (video) => {
     const box = video.getBoundingClientRect();
@@ -403,7 +422,7 @@ try {
   if (!quiet || mediaRequests.length) problems.push(`with reduced motion a video loads or plays: ${JSON.stringify(mediaRequests)}`);
   log('carousel_reduced_motion', { quiet, mediaRequests });
   // The same on Features, past every recording.
-  await still.goto(`${origin}/features.html`);
+  await still.goto(`${origin}/features`);
   for (const video of await still.locator('video.clip').all()) await video.scrollIntoViewIfNeeded();
   await still.waitForTimeout(SETTLE_MS * 2);
   const clipsQuiet = await still.evaluate(() => [...document.querySelectorAll('video.clip')].every((video) => video.paused && video.readyState === 0));
