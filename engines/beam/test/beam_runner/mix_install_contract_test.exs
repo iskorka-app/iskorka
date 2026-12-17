@@ -237,7 +237,7 @@ defmodule BeamRunner.MixInstallContractTest do
 
       assert [%{"line" => 1, "message" => message}] = run.errors
       assert message =~ "econnrefused"
-      assert message =~ "HTTPS_PROXY in the tab's environment variables"
+      assert message =~ "A proxy goes in Environment variables, as HTTPS_PROXY"
     end
 
     test "should reinstall with force: true", %{tmp_dir: dir} do

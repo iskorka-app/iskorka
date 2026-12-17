@@ -28,6 +28,6 @@ Jason.encode!(%{hello: "world"})
 
 Deleting the folder removes every installed package; the next `Mix.install` installs them again.
 
-**A proxy.** Hex reads `HTTPS_PROXY` and `HTTP_PROXY`. An app opened from the Dock or the Start menu does not see the variables of your shell, so set them in the panel of environment variables (the `(x)` icon in the sidebar). Elixir tabs pick them up at the next run. When hex.pm cannot be reached, the error says so.
+**A proxy.** Hex reads `HTTPS_PROXY` and `HTTP_PROXY`. An app opened from the Dock or the Start menu does not see the variables of your shell, so set them in **Environment variables** (the `(x)` icon in the sidebar). Elixir tabs pick them up at the next run. When hex.pm cannot be reached, the error says so.
 
 **Git and C packages.** A package from Git needs `git`, and a package with C code needs `make` and a C compiler. The VM looks for them on the same `PATH` where the app found Elixir.

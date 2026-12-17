@@ -38,7 +38,7 @@ defmodule BeamRunner.Install do
   @lock_name ".beam_runner.lock"
   # Errors of reaching hex.pm (httpc's), as opposed to Hex's answers.
   @network_error ~r/failed_connect|econnrefused|nxdomain|ehostunreach|enetunreach|etimedout|:timeout/
-  @proxy_hint "Check the network. A proxy goes in HTTPS_PROXY in the tab's environment variables."
+  @proxy_hint "Check the network. A proxy goes in Environment variables, as HTTPS_PROXY."
 
   @lock_touch_ms 2_000
   @lock_stale_ms 10_000
