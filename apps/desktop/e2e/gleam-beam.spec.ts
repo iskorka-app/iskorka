@@ -174,12 +174,14 @@ test("should point code of one target's externals to the other target, both ways
   expect(errors).toEqual([]);
 });
 
-test('should open a .gleam file on the Gleam target chosen last', async () => {
+test('should open a .gleam file on the Gleam target chosen last, after its tab is closed', async () => {
   test.skip(!elixirInstalled(), 'Elixir is not installed here');
   const { app, window, errors } = await launchGleam('1 + 1', 'gleam-js');
   await expect(outputLine(window, 1)).toHaveText('2', { timeout: 15_000 });
   await chooseEnvironment(window, GLEAM_BEAM);
   await expect(outputLine(window, 1)).toHaveText('2', { timeout: BUILD_TIMEOUT_MS });
+  // Closing the tab that chose it does not forget the choice.
+  await clickMenuItem(app, 'close-draft');
 
   const script = path.join(root ?? '', 'project', 'big.gleam');
   writeFileSync(script, 'import gleam/int\nint.product([99999999999, 99999999999])');

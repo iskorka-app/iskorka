@@ -56,7 +56,7 @@ function closeDraft(state: DraftsState, id: string, newEnvironment: Environment)
   // Closing the last draft leaves a fresh empty one, so there is always a tab.
   const open = remaining.length > 0 ? remaining : [newDraft(newEnvironment)];
   const activeId = state.activeId === id ? (open[Math.min(index, open.length - 1)]?.id ?? null) : state.activeId;
-  return { open, activeId, closed: [closing, ...state.closed].slice(0, MAX_RECENTLY_CLOSED) };
+  return { ...state, open, activeId, closed: [closing, ...state.closed].slice(0, MAX_RECENTLY_CLOSED) };
 }
 
 function updateDraft(state: DraftsState, id: string, change: (draft: StoredDraft) => StoredDraft): DraftsState {
