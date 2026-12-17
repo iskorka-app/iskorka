@@ -27,7 +27,9 @@ defmodule BeamRunner.Runs do
     answered or not; one that had not answered answers `superseded`.
   - **Reset** before each run: the previous run's processes are gone, the
     applications it started are stopped, its modules are purged (every module
-    in memory that was not there after the warm-up). Atoms are never
+    in memory that was not there after the warm-up). Applications that
+    `Mix.install` started stay (`keep_applications/1`): they are part of the
+    VM from then on, as the packages' modules, loaded from files, are. Atoms are never
     collected: when the table is 90 % full after a run, the runner answers,
     sends the run's diagnostics and then exits with status 3, and the host
     starts a fresh one.
@@ -62,6 +64,9 @@ defmodule BeamRunner.Runs do
   def expand(run_id, handle, offset, limit),
     do: GenServer.call(__MODULE__, {:expand, run_id, handle, offset, limit})
 
+  @doc "Applications that the reset before a run leaves running from now on (`BeamRunner.Install`)."
+  def keep_applications(apps), do: GenServer.call(__MODULE__, {:keep_applications, apps})
+
   @doc "Exit status of a runner that asks the host for a fresh VM."
   def restart_exit_status, do: @restart_exit_status
 
@@ -70,7 +75,7 @@ defmodule BeamRunner.Runs do
     Collector.create_table()
     runs = self()
     spawn_link(fn -> warm_up(runs) end)
-    {:ok, %{warm: false, queued: nil, current: nil, baseline: MapSet.new()}}
+    {:ok, %{warm: false, queued: nil, current: nil, baseline: MapSet.new(), kept_apps: []}}
   end
 
   @impl true
@@ -119,6 +124,9 @@ defmodule BeamRunner.Runs do
 
   def handle_call({:expand, _run_id, _handle, _offset, _limit}, _from, state),
     do: {:reply, :expired, state}
+
+  def handle_call({:keep_applications, apps}, _from, state),
+    do: {:reply, :ok, %{state | kept_apps: Enum.uniq(state.kept_apps ++ apps)}}
 
   @impl true
   def handle_info(:warm, state) do
@@ -223,7 +231,7 @@ defmodule BeamRunner.Runs do
         do: state,
         else: answer(state, %{status: status, duration_ms: elapsed_ms(current.started)})
 
-    stop_applications(started_applications() -- current.apps_before)
+    stop_applications(started_applications() -- (current.apps_before ++ state.kept_apps))
     Collector.unregister(current.collector)
     Process.exit(current.collector, :kill)
     %{state | current: nil}

@@ -759,6 +759,7 @@ void app.whenReady().then(() => {
     sources: beamRunnerSources(),
     // Gleam's libraries go into the runner, for Gleam tabs on the BEAM.
     gleamErlang: vendorLayout(gleamVendorRoot()).erlangModules,
+    packages: path.join(app.getPath('userData'), 'elixir-packages'),
     ...(searchPath !== undefined ? { searchFolders: searchPath.split(path.delimiter).filter(Boolean) } : {}),
   });
   beamService = beam;

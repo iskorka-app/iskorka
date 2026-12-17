@@ -32,7 +32,7 @@ defmodule BeamRunner.Launch do
       Keyword.get_lazy(opts, :app_ebin, fn -> Path.join(:code.lib_dir(:beam_runner), "ebin") end)
 
     code_paths = [
-      app_ebin | for(app <- [:elixir, :logger], do: Path.join(:code.lib_dir(app), "ebin"))
+      app_ebin | for(app <- [:elixir, :logger, :mix], do: Path.join(:code.lib_dir(app), "ebin"))
     ]
 
     args =

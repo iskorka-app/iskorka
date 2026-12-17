@@ -11,13 +11,16 @@ defmodule BeamRunner.Instrument do
   - Not auto-logged: matches (`x = …`, like `const` in JS), `defmodule`,
     `alias`, `import`, `require`, `use`, and top-level output calls
     (`IO.puts(…)`, `x |> IO.inspect()`): their output is the entry already.
+    `Mix.install(…)` neither: it is setup, like `import`, and what Mix
+    prints is its entry.
+  - `Mix.install(…)` becomes `BeamRunner.Install.install(line, …)`.
   - A call to `BeamRunner.Probe.started/0` goes first, so an error can tell
     whether any tab code ran.
   - Generated calls carry the line of the code they wrap, so stack frames
     keep tab lines.
   """
 
-  alias BeamRunner.{Magic, Position, Probe}
+  alias BeamRunner.{Install, Magic, Position, Probe}
 
   @file_name "tab.exs"
   @no_autolog [:=, :defmodule, :alias, :import, :require, :use, :defprotocol, :defimpl]
@@ -184,12 +187,15 @@ defmodule BeamRunner.Instrument do
     cond do
       meta[:beam_runner_tagged] -> false
       target == :erlang -> fun == :display and arity == 1
+      mix_install?(target, fun) -> arity in [1, 2]
       logger?(target) -> fun in @logger_calls
       true -> Map.has_key?(Map.get(@io_calls, {alias_parts(target), fun}, %{}), arity)
     end
   end
 
   defp logger?(target), do: alias_parts(target) == [:Logger]
+
+  defp mix_install?(target, fun), do: alias_parts(target) == [:Mix] and fun == :install
 
   defp tag_call(target, fun, args, meta) do
     line = meta[:line]
@@ -206,6 +212,9 @@ defmodule BeamRunner.Instrument do
           line: line,
           do: unquote(Probe).inspect(unquote(line), unquote(device), unquote(item), unquote(opts))
         )
+
+      mix_install?(target, fun) ->
+        quote(line: line, do: unquote(Install).install(unquote(line), unquote_splicing(args)))
 
       logger?(target) ->
         call = {{:., meta, [target, fun]}, meta, args}

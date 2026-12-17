@@ -43,4 +43,6 @@ export interface RunnerLaunch {
   args: string[];
   /** The fd the runner answers on: 3, or 1 on Windows (fd 3 fails there). */
   protocolFd: number;
+  /** Variables the runner VM needs (the toolchain's PATH, where Mix.install keeps packages); a tab's own variables win. */
+  environment?: Readonly<Record<string, string>>;
 }

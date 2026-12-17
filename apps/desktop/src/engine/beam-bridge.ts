@@ -124,7 +124,7 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
 
   const start = (startLaunch: RunnerLaunch): Runner => {
     const stdio: Array<'pipe'> = startLaunch.protocolFd === 3 ? ['pipe', 'pipe', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe'];
-    const child = spawn(startLaunch.command, startLaunch.args, { cwd: workingDirectory, env: { ...process.env, ...environment }, stdio, windowsHide: true });
+    const child = spawn(startLaunch.command, startLaunch.args, { cwd: workingDirectory, env: { ...process.env, ...startLaunch.environment, ...environment }, stdio, windowsHide: true });
     const channel = child.stdio[startLaunch.protocolFd];
     if (!child.stdin || !channel || !('on' in channel)) throw new Error('the runner has no protocol channel');
     // Writing to a VM that has just died fails with EPIPE; its exit, not the write, says what happened.

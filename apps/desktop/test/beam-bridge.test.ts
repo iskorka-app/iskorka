@@ -50,12 +50,12 @@ afterEach(async () => {
 
 afterAll(() => rmSync(cache, { recursive: true, force: true }));
 
-function openSession(options: { environment?: Record<string, string>; unavailable?: string } = {}): Session {
+function openSession(options: { environment?: Record<string, string>; unavailable?: string; launchEnvironment?: Record<string, string> } = {}): Session {
   const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'iskorka-beam-tab-')));
   const { port1, port2 } = new MessageChannel();
   const bridge = startBeamBridge({
     client: nodePortTransport(port1),
-    launch: options.unavailable ? null : launch,
+    launch: options.unavailable || !launch ? null : { ...launch, ...(options.launchEnvironment ? { environment: options.launchEnvironment } : {}) },
     ...(options.unavailable ? { unavailable: options.unavailable } : {}),
     workingDirectory: folder,
     environment: options.environment ?? {},
@@ -144,6 +144,16 @@ describe.skipIf(!found.ok)('BEAM engine host', () => {
     session.bridge.setEnvironment({ GREETING: 'bonjour' });
     await session.run('env2', 'System.get_env("GREETING")').result;
     expect(values(session, 'env2')).toEqual([[1, { kind: 'string', value: 'bonjour' }]]);
+  }, 60_000);
+
+  it("should give the VM the launch's variables, the tab's own winning", async () => {
+    const session = openSession({ launchEnvironment: { MIX_HOME: '/from/launch', HEX_HOME: '/from/launch' }, environment: { HEX_HOME: '/from/tab' } });
+    await initialize(session);
+    await session.run('launch-env', 'System.get_env("MIX_HOME")\nSystem.get_env("HEX_HOME")').result;
+    expect(values(session, 'launch-env')).toEqual([
+      [1, { kind: 'string', value: '/from/launch' }],
+      [2, { kind: 'string', value: '/from/tab' }],
+    ]);
   }, 60_000);
 });
 

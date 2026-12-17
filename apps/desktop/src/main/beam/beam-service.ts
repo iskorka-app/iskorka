@@ -24,8 +24,25 @@ export interface BeamServiceOptions {
   sources: string;
   /** The Erlang of Gleam's libraries, built into the runner. */
   gleamErlang: string;
+  /** userData/elixir-packages: Hex and what Mix.install installs. */
+  packages: string;
   /** Tests: look only in these folders. */
   searchFolders?: string[];
+}
+
+/**
+ * Variables of the runner VM: the toolchain's PATH, which an app opened from
+ * the Finder does not have (Mix.install calls git, make and the C compiler),
+ * and the app's own Mix and Hex homes and install folder, so Mix.install
+ * leaves the user's ~/.mix and ~/.hex alone.
+ */
+export function runnerEnvironment(toolchain: Pick<Toolchain, 'pathEnv'>, packages: string): Record<string, string> {
+  return {
+    PATH: toolchain.pathEnv,
+    MIX_HOME: path.join(packages, 'mix-home'),
+    HEX_HOME: path.join(packages, 'hex-home'),
+    MIX_INSTALL_DIR: path.join(packages, 'installs'),
+  };
 }
 
 const info = ({ elixir, erl, elixirVersion, otpRelease }: Toolchain): ToolchainInfo => ({ elixir, erl, elixirVersion, otpRelease });
@@ -93,7 +110,8 @@ export class BeamService {
     if (!toolchain) return null;
     this.setStatus({ state: 'building', toolchain: info(toolchain) });
     try {
-      const build = await ensureRunner({ toolchain, sources: this.options.sources, gleamErlang: this.options.gleamErlang, cache: this.options.cache });
+      const built = await ensureRunner({ toolchain, sources: this.options.sources, gleamErlang: this.options.gleamErlang, cache: this.options.cache });
+      const build = { ...built, launch: { ...built.launch, environment: runnerEnvironment(toolchain, this.options.packages) } };
       this.build = build;
       this.setStatus({ state: 'ready', toolchain: info(toolchain) });
       return build;
