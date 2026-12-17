@@ -17,6 +17,9 @@ import type { RunnerLaunch } from '../shared/beam.ts';
 //   the next message starts a fresh VM, which gets the tab's `initialize` again.
 //   Exit code 3 is the runner asking for a fresh VM (its atom table is nearly
 //   full): no failure is reported for it unless a run was going.
+// - Exit code 4 is the runner asking for the run that was going to be sent to
+//   a fresh VM (Mix.install with other packages than the VM has): the fresh
+//   VM gets the same run, and the tab sees one run. A run is sent again once.
 // - New environment variables need a new VM (the runner reads them at
 //   start): it is replaced as soon as no run is going.
 // - Without Elixir there is no VM: `initialize` and `run` answer why.
@@ -25,6 +28,7 @@ import type { RunnerLaunch } from '../shared/beam.ts';
 // (gleam-beam-bridge.ts): for all of the above it is a run too.
 
 const RUNNER_ASKS_FOR_FRESH_VM = 3;
+const RUNNER_ASKS_TO_RERUN_IN_FRESH_VM = 4;
 /** The VM halts when its stdin closes; one that does not is killed after this. */
 const CLOSE_GRACE_MS = 2000;
 /** Raw output is sent in batches, as the runner sends its entries. */
@@ -71,6 +75,10 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
   let nextOwnId = OWN_REQUEST_IDS_FROM;
   /** The tab's requests the current VM has not answered: id → run id, or null for other methods. */
   const pending = new Map<number, string | null>();
+  /** The run requests the current VM has not answered, to send again to a fresh VM. */
+  const pendingRuns = new Map<number, JsonRpcRequest>();
+  /** Ids of runs already sent again: a second ask fails them. */
+  const sentAgain = new Set<number>();
   let currentRunId: string | null = null;
   let restartWhenIdle = false;
   const crashes: number[] = [];
@@ -113,6 +121,7 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
       }
     }
     pending.clear();
+    pendingRuns.clear();
   };
 
   const stop = (target: Runner): void => {
@@ -147,6 +156,7 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
       if ('id' in message && !('method' in message) && typeof message.id === 'number' && message.id >= OWN_REQUEST_IDS_FROM) return;
       if ('id' in message && !('method' in message)) {
         pending.delete(message.id);
+        pendingRuns.delete(message.id);
         if (restartWhenIdle && ![...pending.values()].some((runId) => runId !== null)) replace();
       }
       flushRaw();
@@ -175,6 +185,15 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
     if (gone.closing || closed) return;
     flushRaw();
     const runGoing = [...pending.values()].some((runId) => runId !== null);
+    if (code === RUNNER_ASKS_TO_RERUN_IN_FRESH_VM && pendingRuns.size > 0) {
+      if ([...pendingRuns.keys()].some((id) => sentAgain.has(id))) {
+        failPending('The run asked for a fresh VM again in the fresh VM it was sent to');
+        startNext();
+        return;
+      }
+      sendAgainToFreshVm();
+      return;
+    }
     if (code === RUNNER_ASKS_FOR_FRESH_VM && !runGoing) {
       failPending('the runner restarted');
       startNext();
@@ -184,6 +203,26 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
     failPending(`The BEAM VM stopped (${cause ?? `exit code ${String(code)}`})${stderr ? `: ${stderr}` : ''}`);
     if (Date.now() - gone.startedAt < CRASH_LOOP_WINDOW_MS) crashes.push(Date.now());
     startNext();
+  };
+
+  /** The going runs to a fresh VM, with their ids; other open requests were about the gone VM's values. */
+  const sendAgainToFreshVm = (): void => {
+    const runs = [...pendingRuns.values()].map((request) => ({ request, runId: pending.get(request.id) ?? null }));
+    for (const { request } of runs) pending.delete(request.id);
+    failPending('the runner restarted');
+    startNext();
+    const target = runner;
+    if (!target) {
+      for (const { request, runId } of runs) pending.set(request.id, runId);
+      failPending('The BEAM VM keeps stopping as soon as it starts');
+      return;
+    }
+    for (const { request, runId } of runs) {
+      sentAgain.add(request.id);
+      pending.set(request.id, runId);
+      pendingRuns.set(request.id, request);
+      target.transport.send(request);
+    }
   };
 
   const replace = (): void => {
@@ -211,6 +250,7 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
       const runId = isRun(message) ? ((message.params as { runId?: unknown } | undefined)?.runId ?? null) : null;
       if (typeof runId === 'string') currentRunId = runId;
       pending.set(message.id, typeof runId === 'string' ? runId : null);
+      if (isRun(message)) pendingRuns.set(message.id, message);
     }
     target.transport.send(message);
   });

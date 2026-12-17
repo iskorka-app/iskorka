@@ -11,6 +11,8 @@ defmodule BeamRunner.MixInstallContractTest do
 
   @install_timeout 120_000
   @greeter Path.expand("../fixtures/mix_install/greeter", __DIR__)
+  @parting Path.expand("../fixtures/mix_install/parting", __DIR__)
+  @rerun_in_fresh_vm 4
 
   defp session(dir, env \\ []) do
     Session.start(
@@ -102,6 +104,41 @@ defmodule BeamRunner.MixInstallContractTest do
     for run <- runs do
       assert {:ok, %{"status" => "completed"}} = run.result
       assert value(run, 2) == ["hello, both"]
+    end
+  end
+
+  describe "other packages than the VM has" do
+    defp installed_greeter(dir) do
+      session = session(dir)
+      assert {:ok, %{"status" => "completed"}} = run(session, install_greeter()).result
+      session
+    end
+
+    defp start_run(session, code) do
+      id = Session.start_request(session, "run", %{runId: "other", code: code})
+      {id, Session.exit_status(session, @install_timeout)}
+    end
+
+    test "should ask for a fresh VM before the run makes any output", %{tmp_dir: dir} do
+      session = installed_greeter(dir)
+
+      code = "IO.puts(\"before\")\nMix.install([{:parting, path: #{inspect(@parting)}}])"
+      assert {_id, @rerun_in_fresh_vm} = start_run(session, code)
+      assert Session.take_run(session, "other").entries == []
+    end
+
+    test "should ask for a fresh VM for packages made at run time too", %{tmp_dir: dir} do
+      session = installed_greeter(dir)
+
+      code = "deps = [{:parting, path: #{inspect(@parting)}}]\nMix.install(deps)"
+      assert {_id, @rerun_in_fresh_vm} = start_run(session, code)
+    end
+
+    test "should ask for a fresh VM when only the options differ", %{tmp_dir: dir} do
+      session = installed_greeter(dir)
+
+      code = "Mix.install([{:greeter, path: #{inspect(@greeter)}}], verbose: true)"
+      assert {_id, @rerun_in_fresh_vm} = start_run(session, code)
     end
   end
 

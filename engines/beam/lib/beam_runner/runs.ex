@@ -37,7 +37,7 @@ defmodule BeamRunner.Runs do
 
   use GenServer
 
-  alias BeamRunner.{Connection, Gleam, Instrument, Probe}
+  alias BeamRunner.{Connection, Gleam, Install, Instrument, Probe}
   alias BeamRunner.Run.{Collector, Outcome, Tracker, Values}
 
   @check_module BeamRunner.Check
@@ -272,6 +272,7 @@ defmodule BeamRunner.Runs do
         {outcome, fn -> [] end}
 
       {:ok, instrumented, info} ->
+        Install.before_run(instrumented)
         {result, diagnostics} = Code.with_diagnostics(fn -> compile_and_run(instrumented) end)
         duration_ms = elapsed_ms(started)
         error = Outcome.error(result, Probe.started?(), diagnostics, code)

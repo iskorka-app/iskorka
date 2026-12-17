@@ -12,7 +12,8 @@ defmodule BeamRunner.Launch do
   **For the host:** use `protocol_fd: 1` on Windows (fd 3 fails there with
   `:ebadf`) and write frame headers with `\n` only there (`BeamRunner.Frame`);
   always drain the runner's stdout and stderr; exit status 3 means "start a
-  fresh runner", not a crash. `test/node/fd3-channel.mjs` is a reference.
+  fresh runner", not a crash, and exit status 4 "send the run that was going
+  to a fresh runner" (`BeamRunner.Install`). `test/node/fd3-channel.mjs` is a reference.
   """
 
   @vm_flags ~w(+S 2:2 +SDcpu 1:1 +SDio 1 +A 1 +MBacul 0 +MHacul 0 +P 262144 +Q 16384)

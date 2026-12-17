@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +16,8 @@ const INSTALL_TIMEOUT_MS = BUILD_TIMEOUT_MS + 60_000;
 // Elixir reads a backslash in a string as an escape: the path goes with forward slashes.
 const GREETER = fileURLToPath(new URL('../../../engines/beam/test/fixtures/mix_install/greeter', import.meta.url)).replaceAll('\\', '/');
 const INSTALL_GREETER = `Mix.install([{:greeter, path: "${GREETER}"}])`;
+const PARTING = fileURLToPath(new URL('../../../engines/beam/test/fixtures/mix_install/parting', import.meta.url)).replaceAll('\\', '/');
+const INSTALL_PARTING = `Mix.install([{:parting, path: "${PARTING}"}])`;
 
 let launched: LaunchedApp | undefined;
 let root: string | undefined;
@@ -42,5 +45,27 @@ test("should install a package into the app's own folder and show what Mix print
   await expect(outputLine(window, 1)).toContainText('greeter');
   await testInfo.attach('installed', { body: await window.screenshot(), contentType: 'image/png' });
   expect(existsSync(path.join(seeded.profile, 'elixir-packages', 'installs'))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+/** Puts `code` in the editor in one edit, as a paste does, without the clipboard. */
+async function replaceCode(window: Page, code: string): Promise<void> {
+  await window.getByTestId('code-editor').locator('.view-lines').click();
+  await window.keyboard.press('ControlOrMeta+A');
+  await window.keyboard.insertText(code);
+}
+
+test('should run code that asks for other packages, in a fresh VM, without an error', async () => {
+  test.setTimeout(2 * INSTALL_TIMEOUT_MS);
+  const seeded = seedProfile(`${INSTALL_GREETER}\nGreeter.hello("you")`, { environment: 'beam' });
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window, errors } = launched;
+  await expect(outputLine(window, 2)).toHaveText('"hello, you"', { timeout: INSTALL_TIMEOUT_MS });
+
+  await replaceCode(window, `${INSTALL_PARTING}\nParting.bye("you")`);
+  await expect(outputLine(window, 2)).toHaveText('"bye, you"', { timeout: INSTALL_TIMEOUT_MS });
+  await expect(window.getByTestId('run-error')).toHaveCount(0);
+  await expect(window.getByTestId('line-error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

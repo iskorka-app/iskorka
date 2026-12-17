@@ -146,6 +146,22 @@ describe.skipIf(!found.ok)('BEAM engine host', () => {
     expect(values(session, 'env2')).toEqual([[1, { kind: 'string', value: 'bonjour' }]]);
   }, 60_000);
 
+  it('should send a run that changes the packages to a fresh VM, as one run for the tab', async () => {
+    const packages = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'iskorka-beam-packages-')));
+    const fixture = (name: string) => path.join(SOURCES, 'test', 'fixtures', 'mix_install', name).replaceAll('\\', '/');
+    const install = (name: string) => `Mix.install([{:${name}, path: "${fixture(name)}"}])`;
+    try {
+      const session = openSession({ launchEnvironment: { MIX_HOME: path.join(packages, 'mix-home'), MIX_INSTALL_DIR: path.join(packages, 'installs') } });
+      await initialize(session);
+      expect(await session.run('greeter', `${install('greeter')}\nGreeter.hello("you")`).result).toMatchObject({ status: 'completed' });
+      expect(await session.run('parting', `${install('parting')}\nParting.bye("you")`).result).toMatchObject({ status: 'completed' });
+      expect(values(session, 'parting').at(-1)).toEqual([2, { kind: 'string', value: 'bye, you' }]);
+      expect(session.errors.get('parting')).toBeUndefined();
+    } finally {
+      rmSync(packages, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it("should give the VM the launch's variables, the tab's own winning", async () => {
     const session = openSession({ launchEnvironment: { MIX_HOME: '/from/launch', HEX_HOME: '/from/launch' }, environment: { HEX_HOME: '/from/tab' } });
     await initialize(session);
@@ -180,6 +196,31 @@ describe.skipIf(process.platform === 'win32')('BEAM engine host with a VM that d
       rmSync(folder, { recursive: true, force: true });
     }
   });
+});
+
+describe.skipIf(process.platform === 'win32')('BEAM engine host with a VM that asks for a fresh one on every run', () => {
+  it('should send the run to a fresh VM once, then fail it and say why', async () => {
+    const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'iskorka-beam-tab-')));
+    const { port1, port2 } = new MessageChannel();
+    const bridge = startBeamBridge({
+      client: nodePortTransport(port1),
+      launch: { command: '/bin/sh', args: ['-c', 'sleep 0.5; exit 4'], protocolFd: 3 },
+      workingDirectory: folder,
+      environment: {},
+    });
+    const client = createConnection(nodePortTransport(port2));
+    const errors: RunErrorParams['error'][] = [];
+    client.onNotification(Methods.runError, (params: RunErrorParams) => errors.push(params.error));
+    try {
+      const result = await client.sendRequest<RunResult>(Methods.run, { runId: 'again', code: 'Mix.install([])' }).result;
+      expect(result).toMatchObject({ status: 'failed' });
+      expect(errors).toEqual([expect.objectContaining({ name: 'RunnerExit', message: expect.stringMatching(/fresh VM.*again/) })]);
+    } finally {
+      client.dispose();
+      await bridge.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 20_000);
 });
 
 describe('BEAM engine host without Elixir', () => {

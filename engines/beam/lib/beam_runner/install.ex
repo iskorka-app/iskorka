@@ -16,19 +16,53 @@ defmodule BeamRunner.Install do
     folder. The lock is a folder (made atomically) holding the OS pid of its
     VM, touched every 2 s while held. A lock untouched for 10 s, or held by this VM (a run killed while
     installing), is taken over.
+  - **Other packages** than this VM has installed need a fresh VM: Mix
+    installs once per VM. The runner then exits with status 4, which asks
+    the host to start a fresh VM and send it the same run. A run whose
+    `Mix.install` calls have literal arguments is checked before it runs
+    (`before_run/1`), so it has made no output the fresh VM would make again;
+    other calls are checked when they are made.
   - **A Hex update** makes Mix exit with `{:shutdown, 0}` after updating, to
     be run again: the call is made once more.
   """
 
-  alias BeamRunner.{MixShell, Runs}
+  alias BeamRunner.{Connection, MixShell, Runs}
 
+  @rerun_in_fresh_vm_exit_status 4
+  @installed_key {__MODULE__, :installed}
   @lock_name ".beam_runner.lock"
   @lock_touch_ms 2_000
   @lock_stale_ms 10_000
   @lock_poll_ms 100
 
+  @doc "Exit status of a runner that asks the host to send the current run to a fresh VM."
+  def rerun_in_fresh_vm_exit_status, do: @rerun_in_fresh_vm_exit_status
+
+  @doc """
+  Called with the instrumented code before it runs: asks for a fresh VM if
+  a call with literal arguments wants other packages than this VM has.
+  """
+  def before_run(instrumented) do
+    {_, calls} =
+      Macro.prewalk(instrumented, [], fn
+        {{:., _, [__MODULE__, :install]}, _, [_line | args]} = node, calls ->
+          {node, [args | calls]}
+
+        node, calls ->
+          {node, calls}
+      end)
+
+    for args <- calls, Macro.quoted_literal?(args) do
+      {[deps | opts], _} = Code.eval_quoted(args)
+      if other_packages?(deps, List.first(opts, [])), do: rerun_in_fresh_vm()
+    end
+
+    :ok
+  end
+
   @doc "`Mix.install(deps, opts)` called on `line` of the tab."
   def install(line, deps, opts \\ []) do
+    if other_packages?(deps, opts), do: rerun_in_fresh_vm()
     apps_before = started_applications()
 
     try do
@@ -44,9 +78,28 @@ defmodule BeamRunner.Install do
   end
 
   defp install_again_after_update(deps, opts) do
-    Mix.install(deps, opts)
+    installed(deps, opts)
   catch
-    :exit, {:shutdown, 0} -> Mix.install(deps, opts)
+    :exit, {:shutdown, 0} -> installed(deps, opts)
+  end
+
+  defp installed(deps, opts) do
+    result = Mix.install(deps, opts)
+    :persistent_term.put(@installed_key, {deps, opts})
+    result
+  end
+
+  defp other_packages?(deps, opts) do
+    case :persistent_term.get(@installed_key, nil) do
+      nil -> false
+      installed -> installed != {deps, opts}
+    end
+  end
+
+  # The run stops here: the host sends it to a fresh VM.
+  defp rerun_in_fresh_vm do
+    Connection.halt(@rerun_in_fresh_vm_exit_status)
+    Process.sleep(:infinity)
   end
 
   # Where Mix.install keeps its projects.
