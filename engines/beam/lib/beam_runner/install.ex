@@ -13,15 +13,17 @@ defmodule BeamRunner.Install do
     call with the same packages finds them installed and does nothing.
   - **One install at a time** in the install folder, across VMs: two tabs
     opened with the same packages would otherwise build into the same
-    folder. The lock is a folder (made atomically) holding the OS pid of its
-    VM, touched every 2 s while held. A lock untouched for 10 s, or held by this VM (a run killed while
-    installing), is taken over.
+    folder. The lock is a folder (made atomically) with a file holding the
+    OS pid of its VM, touched every 2 s while held. A lock untouched for
+    10 s, or held by this VM (a run killed while installing), is taken over.
   - **Other packages** than this VM has installed need a fresh VM: Mix
     installs once per VM. The runner then exits with status 4, which asks
     the host to start a fresh VM and send it the same run. A run whose
     `Mix.install` calls have literal arguments is checked before it runs
     (`before_run/1`), so it has made no output the fresh VM would make again;
-    other calls are checked when they are made.
+    other calls are checked when they are made. A run that itself calls
+    `Mix.install` twice with other packages fails, as in Elixir: a fresh VM
+    would get to the second call again.
   - **An error** of the install is raised on the line of the call, with a
     stack of that call only: Mix's own frames say nothing about the tab's
     code. What Mix printed before it raised is on the line already. When
@@ -35,6 +37,7 @@ defmodule BeamRunner.Install do
   @rerun_in_fresh_vm_exit_status 4
   @installed_key {__MODULE__, :installed}
   @lock_key {__MODULE__, :lock}
+  @same_dependencies "Mix.install/2 can only be called with the same dependencies in the given VM"
   @lock_name ".beam_runner.lock"
   # Errors of reaching hex.pm (httpc's), as opposed to Hex's answers.
   @network_error ~r/failed_connect|econnrefused|nxdomain|ehostunreach|enetunreach|etimedout|:timeout/
@@ -63,7 +66,7 @@ defmodule BeamRunner.Install do
 
     for args <- calls, Macro.quoted_literal?(args) do
       {[deps | opts], _} = Code.eval_quoted(args)
-      if other_packages?(deps, List.first(opts, [])), do: rerun_in_fresh_vm()
+      if installed(deps, List.first(opts, [])) == :other, do: rerun_in_fresh_vm()
     end
 
     :ok
@@ -71,7 +74,18 @@ defmodule BeamRunner.Install do
 
   @doc "`Mix.install(deps, opts)` called on `line` of the tab."
   def install(line, deps, opts \\ []) do
-    if other_packages?(deps, opts), do: rerun_in_fresh_vm()
+    case installed(deps, opts) do
+      :other ->
+        rerun_in_fresh_vm()
+
+      # As Elixir does: a fresh VM would get here again.
+      :other_in_this_run ->
+        reraise Mix.Error.exception(@same_dependencies), [call_frame(line, opts)]
+
+      _ ->
+        :ok
+    end
+
     apps_before = started_applications()
     modules_before = in_memory_modules()
     :ok = Runs.install_started()
@@ -133,21 +147,30 @@ defmodule BeamRunner.Install do
   end
 
   defp install_again_after_update(deps, opts) do
-    installed(deps, opts)
+    install_and_remember(deps, opts)
   catch
-    :exit, {:shutdown, 0} -> installed(deps, opts)
+    :exit, {:shutdown, 0} -> install_and_remember(deps, opts)
   end
 
-  defp installed(deps, opts) do
+  defp install_and_remember(deps, opts) do
     result = Mix.install(deps, opts)
-    :persistent_term.put(@installed_key, {deps, opts})
+    # The run's collector says which run installed them.
+    :persistent_term.put(@installed_key, {deps, opts, Process.group_leader()})
     result
   end
 
-  defp other_packages?(deps, opts) do
+  # :none, :same, :other (installed by an earlier run: a fresh VM can run
+  # this one), :other_in_this_run (a fresh VM would get here again).
+  defp installed(deps, opts) do
     case :persistent_term.get(@installed_key, nil) do
-      nil -> false
-      installed -> installed != {deps, opts}
+      nil ->
+        :none
+
+      {^deps, ^opts, _run} ->
+        :same
+
+      {_deps, _opts, run} ->
+        if run == Process.group_leader(), do: :other_in_this_run, else: :other
     end
   end
 
@@ -204,16 +227,20 @@ defmodule BeamRunner.Install do
     end
   end
 
+  # The pid file, not the folder: touching a folder may do nothing on Windows.
+  # A lock just made has no pid file for a moment: then the folder's time.
   defp stale?(lock) do
-    case File.stat(lock, time: :posix) do
+    with {:error, _} <- File.stat(Path.join(lock, "pid"), time: :posix),
+         {:error, _} <- File.stat(lock, time: :posix) do
+      true
+    else
       {:ok, %{mtime: touched}} -> System.os_time(:second) - touched > div(@lock_stale_ms, 1000)
-      {:error, _} -> true
     end
   end
 
   defp touch(lock) do
     Process.sleep(@lock_touch_ms)
-    File.touch(lock)
+    File.touch(Path.join(lock, "pid"))
     touch(lock)
   end
 

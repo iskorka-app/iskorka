@@ -137,6 +137,18 @@ defmodule BeamRunner.MixInstallContractTest do
       assert {_id, @rerun_in_fresh_vm} = start_run(session, code)
     end
 
+    test "should fail a run that itself installs twice with other packages, as Elixir does", %{
+      tmp_dir: dir
+    } do
+      code =
+        install_greeter() <> "\nMix.install([{:parting, path: #{inspect(@parting)}}])"
+
+      run = run(session(dir), code)
+
+      assert [%{"line" => 2, "name" => "Mix.Error", "message" => message}] = run.errors
+      assert message =~ "can only be called with the same dependencies"
+    end
+
     test "should ask for a fresh VM when only the options differ", %{tmp_dir: dir} do
       session = installed_greeter(dir)
 
