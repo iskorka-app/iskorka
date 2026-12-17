@@ -16,6 +16,8 @@ defmodule BeamRunner.Launch do
   to a fresh runner" (`BeamRunner.Install`). `test/node/fd3-channel.mjs` is a reference.
   """
 
+  @elixir_apps [:elixir, :logger, :mix, :eex, :ex_unit, :iex]
+
   @vm_flags ~w(+S 2:2 +SDcpu 1:1 +SDio 1 +A 1 +MBacul 0 +MHacul 0 +P 262144 +Q 16384)
 
   def vm_flags, do: @vm_flags
@@ -32,8 +34,10 @@ defmodule BeamRunner.Launch do
     app_ebin =
       Keyword.get_lazy(opts, :app_ebin, fn -> Path.join(:code.lib_dir(:beam_runner), "ebin") end)
 
+    # Elixir's own applications, as the `elixir` command has them: packages
+    # from Mix.install count on EEx and ExUnit too.
     code_paths = [
-      app_ebin | for(app <- [:elixir, :logger, :mix], do: Path.join(:code.lib_dir(app), "ebin"))
+      app_ebin | for(app <- @elixir_apps, do: Path.join(:code.lib_dir(app), "ebin"))
     ]
 
     args =

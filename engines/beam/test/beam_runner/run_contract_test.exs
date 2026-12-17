@@ -164,6 +164,22 @@ defmodule BeamRunner.RunContractTest do
     end
   end
 
+  describe "Elixir's own applications" do
+    # As the `elixir` command has them: packages count on EEx and ExUnit
+    # (Req has a test helper on ExUnit; templates are EEx).
+    test "should have EEx, ExUnit and IEx in the code path", %{session: session} do
+      run =
+        Session.run(
+          session,
+          "own-apps",
+          ~s|EEx.eval_string("<%= 1 + 1 %>")\nCode.ensure_loaded?(ExUnit.Callbacks)\nCode.ensure_loaded?(IEx)|
+        )
+
+      yes = %{"kind" => "boolean", "value" => true}
+      assert lines(run) == [{1, string("2")}, {2, yes}, {3, yes}]
+    end
+  end
+
   describe "errors" do
     test "should report a syntax error with its UTF-16 column and run nothing", %{
       session: session
