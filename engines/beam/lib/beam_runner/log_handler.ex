@@ -11,6 +11,10 @@ defmodule BeamRunner.LogHandler do
   (`BeamRunner.Probe.with_line/2`), else none — a library's log or a crash
   report of a run process. Events of other processes (the runner's own) are
   written to stderr as raw output.
+
+  An application stopped on purpose is not news and is dropped: the reset
+  before a run stops what the previous run started, and `Mix.install` stops
+  Hex once it is done.
   """
 
   alias BeamRunner.{Instrument, Probe, Value}
@@ -36,7 +40,17 @@ defmodule BeamRunner.LogHandler do
   end
 
   # :logger calls this; a handler that raises is removed, so nothing may raise.
-  def log(%{level: level, meta: meta} = event, _config) do
+  def log(
+        %{msg: {:report, %{label: {:application_controller, :exit}, report: report}}} = event,
+        config
+      ) do
+    if not (is_list(report) and List.keyfind(report, :exited, 0) == {:exited, :stopped}),
+      do: write(event, config)
+  end
+
+  def log(event, config), do: write(event, config)
+
+  defp write(%{level: level, meta: meta} = event, _config) do
     text = event |> :logger_formatter.format(@formatter) |> IO.chardata_to_string()
     collector = Collector.current()
 
