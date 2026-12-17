@@ -12,6 +12,7 @@ defmodule BeamRunner.MixInstallContractTest do
   @install_timeout 120_000
   @greeter Path.expand("../fixtures/mix_install/greeter", __DIR__)
   @parting Path.expand("../fixtures/mix_install/parting", __DIR__)
+  @slow Path.expand("../fixtures/mix_install/slow", __DIR__)
   @rerun_in_fresh_vm 4
 
   defp session(dir, env \\ []) do
@@ -139,6 +140,60 @@ defmodule BeamRunner.MixInstallContractTest do
 
       code = "Mix.install([{:greeter, path: #{inspect(@greeter)}}], verbose: true)"
       assert {_id, @rerun_in_fresh_vm} = start_run(session, code)
+    end
+  end
+
+  describe "runs that come while a run installs" do
+    defp install_slow, do: "Mix.install([{:slow, path: #{inspect(@slow)}}])"
+
+    defp start(session, run_id, code),
+      do: Session.start_request(session, "run", %{runId: run_id, code: code})
+
+    defp answer(session, id), do: Session.await(session, id, @install_timeout)
+
+    # Mix has printed its first line: the install is going, and slow's build
+    # keeps it going for 1.5 s more.
+    defp installing(session, run_id),
+      do: :ok = Session.await_notification(session, run_id, "run/entries", @install_timeout)
+
+    test "should wait for the install, then run the latest, the install not made again", %{
+      tmp_dir: dir
+    } do
+      session = session(dir)
+      installing = start(session, "installing", install_slow())
+      installing(session, "installing")
+      waiting = start(session, "waiting", install_slow() <> "\n1")
+      latest = start(session, "latest", install_slow() <> "\nSlow.hi()")
+
+      assert {:ok, %{"status" => "superseded"}} = answer(session, installing)
+      assert {:ok, %{"status" => "superseded"}} = answer(session, waiting)
+      assert {:ok, %{"status" => "completed"}} = answer(session, latest)
+      :ok = Session.await_notification(session, "latest", "run/diagnostics", @install_timeout)
+
+      installed = Session.take_run(session, "installing")
+      assert "Generated slow app" in texts(installed, 1)
+      latest = Session.take_run(session, "latest")
+      assert texts(latest, 1) == []
+      assert value(latest, 2) == ["hi after :ok"]
+    end
+
+    test "should stop an install on Stop, ask for a fresh VM, and finish the install there", %{
+      tmp_dir: dir
+    } do
+      session = session(dir)
+      installing = start(session, "installing", install_slow())
+      installing(session, "installing")
+      :ok = Session.notify(session, "$/cancelRequest", %{id: installing})
+      assert {:ok, %{"status" => "stopped"}} = answer(session, installing)
+      # Mix is left half way: its project stack, the working directory.
+      assert Session.exit_status(session) == BeamRunner.Runs.restart_exit_status()
+
+      started = System.monotonic_time(:millisecond)
+      run = run(session(dir), install_slow() <> "\nSlow.hi()")
+      assert {:ok, %{"status" => "completed"}} = run.result
+      assert value(run, 2) == ["hi after :ok"]
+      # The killed run's lock was let go: the fresh VM did not wait for it to go stale.
+      assert System.monotonic_time(:millisecond) - started < 8_000
     end
   end
 

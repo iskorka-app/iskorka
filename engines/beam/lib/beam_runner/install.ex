@@ -30,6 +30,7 @@ defmodule BeamRunner.Install do
 
   @rerun_in_fresh_vm_exit_status 4
   @installed_key {__MODULE__, :installed}
+  @lock_key {__MODULE__, :lock}
   @lock_name ".beam_runner.lock"
   @lock_touch_ms 2_000
   @lock_stale_ms 10_000
@@ -64,6 +65,8 @@ defmodule BeamRunner.Install do
   def install(line, deps, opts \\ []) do
     if other_packages?(deps, opts), do: rerun_in_fresh_vm()
     apps_before = started_applications()
+    modules_before = in_memory_modules()
+    :ok = Runs.install_started()
 
     try do
       {:ok, _} = Application.ensure_all_started(:mix)
@@ -73,8 +76,25 @@ defmodule BeamRunner.Install do
         with_lock(install_folder(), fn -> install_again_after_update(deps, opts) end)
       end)
     after
-      Runs.keep_applications(started_applications() -- apps_before)
+      Runs.install_done(
+        started_applications() -- apps_before,
+        MapSet.difference(in_memory_modules(), modules_before) |> MapSet.to_list()
+      )
     end
+  end
+
+  @doc """
+  After a run was killed while installing: lets go of the lock it held, so
+  the fresh VM the runner restarts into does not wait for it.
+  """
+  def clean_up_killed do
+    case :persistent_term.get(@lock_key, nil) do
+      nil -> :ok
+      lock -> File.rm_rf(lock)
+    end
+
+    :persistent_term.erase(@lock_key)
+    :ok
   end
 
   defp install_again_after_update(deps, opts) do
@@ -112,6 +132,7 @@ defmodule BeamRunner.Install do
     lock = Path.join(folder, @lock_name)
     File.mkdir_p!(folder)
     acquire(lock, false)
+    :persistent_term.put(@lock_key, lock)
     toucher = spawn_link(fn -> touch(lock) end)
 
     try do
@@ -120,6 +141,7 @@ defmodule BeamRunner.Install do
       Process.unlink(toucher)
       Process.exit(toucher, :kill)
       File.rm_rf(lock)
+      :persistent_term.erase(@lock_key)
     end
   end
 
@@ -159,6 +181,9 @@ defmodule BeamRunner.Install do
     File.touch(lock)
     touch(lock)
   end
+
+  defp in_memory_modules,
+    do: for({module, []} <- :code.all_loaded(), into: MapSet.new(), do: module)
 
   defp started_applications, do: for({app, _, _} <- Application.started_applications(), do: app)
 end

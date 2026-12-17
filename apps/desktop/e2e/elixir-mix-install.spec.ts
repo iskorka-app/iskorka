@@ -18,6 +18,9 @@ const GREETER = fileURLToPath(new URL('../../../engines/beam/test/fixtures/mix_i
 const INSTALL_GREETER = `Mix.install([{:greeter, path: "${GREETER}"}])`;
 const PARTING = fileURLToPath(new URL('../../../engines/beam/test/fixtures/mix_install/parting', import.meta.url)).replaceAll('\\', '/');
 const INSTALL_PARTING = `Mix.install([{:parting, path: "${PARTING}"}])`;
+// Slow takes 1.5 s to build: time to edit the code while it installs.
+const SLOW = fileURLToPath(new URL('../../../engines/beam/test/fixtures/mix_install/slow', import.meta.url)).replaceAll('\\', '/');
+const INSTALL_SLOW = `Mix.install([{:slow, path: "${SLOW}"}])`;
 
 let launched: LaunchedApp | undefined;
 let root: string | undefined;
@@ -66,6 +69,20 @@ test('should run code that asks for other packages, in a fresh VM, without an er
   await replaceCode(window, `${INSTALL_PARTING}\nParting.bye("you")`);
   await expect(outputLine(window, 2)).toHaveText('"bye, you"', { timeout: INSTALL_TIMEOUT_MS });
   await expect(window.getByTestId('run-error')).toHaveCount(0);
+  await expect(window.getByTestId('line-error')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('should run the code as it is after an install that was going while it was edited', async () => {
+  test.setTimeout(INSTALL_TIMEOUT_MS + 30_000);
+  const seeded = seedProfile(`${INSTALL_SLOW}\nSlow.hi()`, { environment: 'beam' });
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window, errors } = launched;
+  await expect(outputLine(window, 1)).toContainText('Compiling', { timeout: INSTALL_TIMEOUT_MS });
+
+  await replaceCode(window, `${INSTALL_SLOW}\nSlow.hi() <> "!"`);
+  await expect(outputLine(window, 2)).toHaveText('"hi after :ok!"', { timeout: INSTALL_TIMEOUT_MS });
   await expect(window.getByTestId('line-error')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -27,9 +27,17 @@ defmodule BeamRunner.Runs do
     answered or not; one that had not answered answers `superseded`.
   - **Reset** before each run: the previous run's processes are gone, the
     applications it started are stopped, its modules are purged (every module
-    in memory that was not there after the warm-up). Applications that
-    `Mix.install` started stay (`keep_applications/1`): they are part of the
-    VM from then on, as the packages' modules, loaded from files, are. Atoms are never
+    in memory that was not there after the warm-up). What `Mix.install`
+    started and loaded stays (`install_done/2`): its applications and the
+    modules of the packages' `mix.exs` are part of the VM from then on, as
+    the packages' modules, loaded from files, are.
+  - **Installing.** A run that installs packages (`BeamRunner.Install`) is
+    not superseded: a `run` that comes meanwhile waits until the install is
+    done, and only the latest one waits (an earlier one answers
+    `superseded`). Stop kills the install. A run that ends while installing
+    leaves Mix half way (its project stack, the working directory), so the
+    runner answers and exits with status 3: the next run, or the one that
+    was waiting, gets a fresh VM, where `Mix.install` finishes the install. Atoms are never
     collected: when the table is 90 % full after a run, the runner answers,
     sends the run's diagnostics and then exits with status 3, and the host
     starts a fresh one.
@@ -64,8 +72,14 @@ defmodule BeamRunner.Runs do
   def expand(run_id, handle, offset, limit),
     do: GenServer.call(__MODULE__, {:expand, run_id, handle, offset, limit})
 
-  @doc "Applications that the reset before a run leaves running from now on (`BeamRunner.Install`)."
-  def keep_applications(apps), do: GenServer.call(__MODULE__, {:keep_applications, apps})
+  @doc "The current run has started to install packages (`BeamRunner.Install`)."
+  def install_started, do: GenServer.call(__MODULE__, :install_started)
+
+  @doc """
+  The install is done: `apps` it started and `modules` it compiled in memory
+  stay through the reset before each run from now on.
+  """
+  def install_done(apps, modules), do: GenServer.call(__MODULE__, {:install_done, apps, modules})
 
   @doc "Exit status of a runner that asks the host for a fresh VM."
   def restart_exit_status, do: @restart_exit_status
@@ -79,7 +93,8 @@ defmodule BeamRunner.Runs do
   end
 
   @impl true
-  def handle_cast({:run, request_id, run_id, source}, %{warm: false} = state) do
+  def handle_cast({:run, request_id, run_id, source}, state)
+      when not state.warm or (state.current != nil and state.current.installing) do
     if state.queued, do: answer_superseded(state.queued.request_id)
     {:noreply, %{state | queued: %{request_id: request_id, run_id: run_id, source: source}}}
   end
@@ -99,9 +114,9 @@ defmodule BeamRunner.Runs do
       ) do
     Tracker.kill_all(state.current.tracker)
     state = put_in(state.current.stopped, true)
-
-    {:noreply,
-     answer(state, %{status: "stopped", duration_ms: elapsed_ms(state.current.started)})}
+    state = answer(state, %{status: "stopped", duration_ms: elapsed_ms(state.current.started)})
+    if state.current.installing, do: restart_after_install(state)
+    {:noreply, state}
   end
 
   def handle_cast({:cancel, _request_id}, state), do: {:noreply, state}
@@ -125,8 +140,20 @@ defmodule BeamRunner.Runs do
   def handle_call({:expand, _run_id, _handle, _offset, _limit}, _from, state),
     do: {:reply, :expired, state}
 
-  def handle_call({:keep_applications, apps}, _from, state),
-    do: {:reply, :ok, %{state | kept_apps: Enum.uniq(state.kept_apps ++ apps)}}
+  def handle_call(:install_started, _from, %{current: %{}} = state),
+    do: {:reply, :ok, put_in(state.current.installing, true)}
+
+  def handle_call({:install_done, apps, modules}, _from, state) do
+    if state.queued, do: send(self(), :start_queued)
+
+    state = %{
+      state
+      | kept_apps: Enum.uniq(state.kept_apps ++ apps),
+        baseline: MapSet.union(state.baseline, MapSet.new(modules))
+    }
+
+    {:reply, :ok, if(state.current, do: put_in(state.current.installing, false), else: state)}
+  end
 
   @impl true
   def handle_info(:warm, state) do
@@ -137,6 +164,14 @@ defmodule BeamRunner.Runs do
       run -> {:noreply, start_run(%{state | queued: nil}, run.request_id, run.run_id, run.source)}
     end
   end
+
+  def handle_info(:start_queued, %{queued: run, current: current} = state)
+      when run != nil and (current == nil or not current.installing) do
+    state = end_current(%{state | queued: nil}, "superseded")
+    {:noreply, start_run(state, run.request_id, run.run_id, run.source)}
+  end
+
+  def handle_info(:start_queued, state), do: {:noreply, state}
 
   def handle_info({:run_done, main, outcome}, %{current: %{main: main, answered: false}} = state),
     do: {:noreply, answer(state, outcome)}
@@ -164,6 +199,7 @@ defmodule BeamRunner.Runs do
 
     # No check ran: the run still says its diagnostics are done.
     Collector.diagnostics(current.collector, [])
+    if current.installing, do: restart_after_install(state)
     {:noreply, state}
   end
 
@@ -210,7 +246,8 @@ defmodule BeamRunner.Runs do
       tracker: tracker,
       apps_before: apps_before,
       started: started,
-      answered: false
+      answered: false,
+      installing: false
     }
 
     %{state | current: current}
@@ -235,6 +272,13 @@ defmodule BeamRunner.Runs do
     Collector.unregister(current.collector)
     Process.exit(current.collector, :kill)
     %{state | current: nil}
+  end
+
+  # The run's answer goes first; the host starts a fresh VM and sends it a run
+  # that was waiting, if any.
+  defp restart_after_install(_state) do
+    Install.clean_up_killed()
+    Connection.halt(@restart_exit_status)
   end
 
   defp started_applications, do: for({app, _, _} <- Application.started_applications(), do: app)

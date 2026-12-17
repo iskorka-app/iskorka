@@ -15,11 +15,12 @@ import type { RunnerLaunch } from '../shared/beam.ts';
 //   the VM's own complaints) become entries without a line of the current run.
 // - A VM that dies takes its run with it: the run fails with the reason, and
 //   the next message starts a fresh VM, which gets the tab's `initialize` again.
-//   Exit code 3 is the runner asking for a fresh VM (its atom table is nearly
-//   full): no failure is reported for it unless a run was going.
-// - Exit code 4 is the runner asking for the run that was going to be sent to
-//   a fresh VM (Mix.install with other packages than the VM has): the fresh
-//   VM gets the same run, and the tab sees one run. A run is sent again once.
+//   Exit code 3 is the runner asking for a fresh VM: its atom table is nearly
+//   full, or a run was killed while installing packages. Exit code 4 asks for
+//   the run that was going to be sent to a fresh VM (Mix.install with other
+//   packages than the VM has). No failure is reported for either: a run
+//   still going (one that waited for the install, the one asking) goes to the
+//   fresh VM, and the tab sees one run. A run is sent again once.
 // - New environment variables need a new VM (the runner reads them at
 //   start): it is replaced as soon as no run is going.
 // - Without Elixir there is no VM: `initialize` and `run` answer why.
@@ -185,7 +186,7 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
     if (gone.closing || closed) return;
     flushRaw();
     const runGoing = [...pending.values()].some((runId) => runId !== null);
-    if (code === RUNNER_ASKS_TO_RERUN_IN_FRESH_VM && pendingRuns.size > 0) {
+    if ((code === RUNNER_ASKS_FOR_FRESH_VM || code === RUNNER_ASKS_TO_RERUN_IN_FRESH_VM) && pendingRuns.size > 0) {
       if ([...pendingRuns.keys()].some((id) => sentAgain.has(id))) {
         failPending('The run asked for a fresh VM again in the fresh VM it was sent to');
         startNext();

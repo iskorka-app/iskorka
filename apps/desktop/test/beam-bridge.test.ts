@@ -199,12 +199,13 @@ describe.skipIf(process.platform === 'win32')('BEAM engine host with a VM that d
 });
 
 describe.skipIf(process.platform === 'win32')('BEAM engine host with a VM that asks for a fresh one on every run', () => {
-  it('should send the run to a fresh VM once, then fail it and say why', async () => {
+  // 3: a fresh VM (a run killed while installing waits in the runner); 4: the run that was going in a fresh VM.
+  it.each([3, 4])('should send a waiting run to a fresh VM once on exit status %i, then fail it and say why', async (status) => {
     const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'iskorka-beam-tab-')));
     const { port1, port2 } = new MessageChannel();
     const bridge = startBeamBridge({
       client: nodePortTransport(port1),
-      launch: { command: '/bin/sh', args: ['-c', 'sleep 0.5; exit 4'], protocolFd: 3 },
+      launch: { command: '/bin/sh', args: ['-c', `sleep 0.5; exit ${String(status)}`], protocolFd: 3 },
       workingDirectory: folder,
       environment: {},
     });
