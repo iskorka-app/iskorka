@@ -22,16 +22,24 @@ defmodule BeamRunner.Install do
     `Mix.install` calls have literal arguments is checked before it runs
     (`before_run/1`), so it has made no output the fresh VM would make again;
     other calls are checked when they are made.
+  - **An error** of the install is raised on the line of the call, with a
+    stack of that call only: Mix's own frames say nothing about the tab's
+    code. What Mix printed before it raised is on the line already. When
+    hex.pm cannot be reached, the message says where a proxy goes.
   - **A Hex update** makes Mix exit with `{:shutdown, 0}` after updating, to
     be run again: the call is made once more.
   """
 
-  alias BeamRunner.{Connection, MixShell, Runs}
+  alias BeamRunner.{Connection, Instrument, MixShell, Runs}
 
   @rerun_in_fresh_vm_exit_status 4
   @installed_key {__MODULE__, :installed}
   @lock_key {__MODULE__, :lock}
   @lock_name ".beam_runner.lock"
+  # Errors of reaching hex.pm (httpc's), as opposed to Hex's answers.
+  @network_error ~r/failed_connect|econnrefused|nxdomain|ehostunreach|enetunreach|etimedout|:timeout/
+  @proxy_hint "Check the network. A proxy goes in HTTPS_PROXY in the tab's environment variables."
+
   @lock_touch_ms 2_000
   @lock_stale_ms 10_000
   @lock_poll_ms 100
@@ -72,9 +80,11 @@ defmodule BeamRunner.Install do
       {:ok, _} = Application.ensure_all_started(:mix)
       Mix.shell(MixShell)
 
-      MixShell.with_line(line, fn ->
+      MixShell.with_line(line, headline(deps), fn ->
         with_lock(install_folder(), fn -> install_again_after_update(deps, opts) end)
       end)
+    rescue
+      error -> reraise with_proxy_hint(error), [call_frame(line, opts)]
     after
       Runs.install_done(
         started_applications() -- apps_before,
@@ -82,6 +92,31 @@ defmodule BeamRunner.Install do
       )
     end
   end
+
+  defp headline(deps) when is_list(deps),
+    do: "Installing " <> Enum.map_join(deps, ", ", &dep_name/1)
+
+  defp headline(_deps), do: "Installing packages"
+
+  defp dep_name(dep) when is_atom(dep), do: Atom.to_string(dep)
+
+  defp dep_name(dep) when is_tuple(dep) and is_atom(elem(dep, 0)),
+    do: Atom.to_string(elem(dep, 0))
+
+  defp dep_name(dep), do: inspect(dep)
+
+  defp with_proxy_hint(%Mix.Error{message: message} = error) when is_binary(message) do
+    if Regex.match?(@network_error, message),
+      do: %{error | message: String.trim_trailing(message) <> "\n\n" <> @proxy_hint},
+      else: error
+  end
+
+  defp with_proxy_hint(error), do: error
+
+  defp call_frame(line, opts),
+    do:
+      {Mix, :install, if(opts == [], do: 1, else: 2),
+       [file: String.to_charlist(Instrument.file_name()), line: line]}
 
   @doc """
   After a run was killed while installing: lets go of the lock it held, so

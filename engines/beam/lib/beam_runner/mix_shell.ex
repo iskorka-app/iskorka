@@ -3,10 +3,12 @@ defmodule BeamRunner.MixShell do
   The `Mix.Shell` of the runner VM (`BeamRunner.Install` sets it).
 
   - What Mix and Hex print becomes entries of the run: on the line of the
-    `Mix.install` call while it installs (`with_line/2`), from any process,
+    `Mix.install` call while it installs (`with_line/3`), from any process,
     so a download Hex runs in a task keeps the line; without a line
     otherwise. Errors get level `error`. Both go to the run, not to the
-    VM's stdout and stderr.
+    VM's stdout and stderr. The first of them is a headline, "Installing
+    jason, req": a line shows its first entry, and Mix's first line is often
+    a path. An install from the cache prints nothing, headline included.
   - Questions are answered here, not on stdin, which is the protocol
     channel: `yes?` says yes (install Hex, install rebar3) and shows the
     question with its answer; `prompt` gets an empty answer.
@@ -17,15 +19,18 @@ defmodule BeamRunner.MixShell do
   alias BeamRunner.Probe
 
   @line_key {__MODULE__, :line}
+  @headline_key {__MODULE__, :headline}
 
-  @doc "Runs `call` with Mix's output going to `line`."
-  def with_line(line, call) do
+  @doc "Runs `call` with Mix's output going to `line`, `headline` first."
+  def with_line(line, headline, call) do
     :persistent_term.put(@line_key, line)
+    :persistent_term.put(@headline_key, headline)
 
     try do
       call.()
     after
       :persistent_term.erase(@line_key)
+      :persistent_term.erase(@headline_key)
     end
   end
 
@@ -69,6 +74,18 @@ defmodule BeamRunner.MixShell do
     end)
   end
 
-  defp write(device, text),
-    do: Probe.io(:persistent_term.get(@line_key, nil), device, &IO.puts(&1, text))
+  defp write(device, text) do
+    line = :persistent_term.get(@line_key, nil)
+
+    case :persistent_term.get(@headline_key, nil) do
+      nil ->
+        :ok
+
+      headline ->
+        :persistent_term.erase(@headline_key)
+        Probe.io(line, :stdio, &IO.puts(&1, headline))
+    end
+
+    Probe.io(line, device, &IO.puts(&1, text))
+  end
 end

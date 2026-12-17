@@ -55,7 +55,9 @@ defmodule BeamRunner.MixInstallContractTest do
     run = run(session, install_greeter() <> "\nGreeter.hello(\"you\")")
 
     assert {:ok, %{"status" => "completed"}} = run.result
-    assert "Generated greeter app" in texts(run, 1)
+    # The line shows its first entry: what is being installed, not Mix's first line.
+    assert [~s(Installing greeter) | mix_lines] = texts(run, 1)
+    assert "Generated greeter app" in mix_lines
     assert value(run, 2) == ["hello, you"]
     # The call itself is setup, like `import`: its output is the entry, not `:ok`.
     refute Enum.any?(run.entries, &(&1["source"] == "auto-log" and &1["line"] == 1))
@@ -194,6 +196,66 @@ defmodule BeamRunner.MixInstallContractTest do
       assert value(run, 2) == ["hi after :ok"]
       # The killed run's lock was let go: the fresh VM did not wait for it to go stale.
       assert System.monotonic_time(:millisecond) - started < 8_000
+    end
+  end
+
+  describe "errors" do
+    test "should fail on the line of the call with Mix's message and no stack of Mix", %{
+      tmp_dir: dir
+    } do
+      run =
+        run(
+          session(dir),
+          "IO.puts(\"before\")\nMix.install([{:nope, path: \"/no/such/folder\"}])"
+        )
+
+      assert {:ok, %{"status" => "failed"}} = run.result
+
+      assert [
+               %{
+                 "name" => "Mix.Error",
+                 "line" => 2,
+                 "message" => "Can't continue due to errors on dependencies",
+                 "stack" => stack
+               }
+             ] = run.errors
+
+      # One frame, the call: "(mix 1.20.5) tab.exs:2: Mix.install/1", none of Mix's own files.
+      assert [frame] = String.split(stack, "\n", trim: true)
+      assert frame =~ "tab.exs:2: Mix.install/1"
+      # What Mix printed before it raised says which dependency.
+      assert Enum.any?(texts(run, 2), &(&1 =~ "the dependency is not available"))
+    end
+
+    test "should say where a proxy goes when hex.pm cannot be reached", %{tmp_dir: dir} do
+      unreachable = "http://127.0.0.1:1"
+
+      proxies =
+        for name <- ~w(HTTP_PROXY HTTPS_PROXY http_proxy https_proxy), do: {name, unreachable}
+
+      run = run(session(dir, proxies), "Mix.install([{:jason, \"~> 1.4\"}])")
+
+      assert [%{"line" => 1, "message" => message}] = run.errors
+      assert message =~ "econnrefused"
+      assert message =~ "HTTPS_PROXY in the tab's environment variables"
+    end
+
+    test "should reinstall with force: true", %{tmp_dir: dir} do
+      assert {:ok, %{"status" => "completed"}} = run(session(dir), install_greeter()).result
+
+      forced =
+        run(session(dir), "Mix.install([{:greeter, path: #{inspect(@greeter)}}], force: true)")
+
+      assert "Generated greeter app" in texts(forced, 1)
+    end
+
+    @tag :network
+    test "should say a package does not exist without the proxy hint", %{tmp_dir: dir} do
+      run = run(session(dir), "Mix.install([{:no_such_package_for_iskorka_tests, \"~> 1.0\"}])")
+
+      assert [%{"line" => 1, "message" => message}] = run.errors
+      assert message =~ "No package with name no_such_package_for_iskorka_tests"
+      refute message =~ "HTTPS_PROXY"
     end
   end
 

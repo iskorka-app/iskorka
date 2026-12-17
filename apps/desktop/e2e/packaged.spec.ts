@@ -239,6 +239,19 @@ test('should run a Gleam draft on the BEAM with the libraries built from its res
   }
 });
 
+// Hex and the package come from hex.pm into the profile; the runner VM finds
+// git, make and Elixir on the toolchain's PATH, not the Finder's.
+test('should install a Hex package with Mix.install into the profile, the bundle as it was', async () => {
+  test.skip(!elixirInstalled(), 'Elixir is not installed here');
+  test.setTimeout(BUILD_TIMEOUT_MS + 120_000);
+  const startedAt = Date.now();
+  const { window, errors, userDataDirectory } = await launchPackaged('Mix.install([{:jason, "~> 1.4"}])\nJason.encode!(%{a: 1})', 'beam');
+  await expect(outputLine(window, 2)).toHaveText(`"{\\"a\\":1}"`, { timeout: BUILD_TIMEOUT_MS + 90_000 });
+  expect(errors).toEqual([]);
+  expect(existsSync(path.join(userDataDirectory, 'elixir-packages', 'mix-home', 'archives'))).toBe(true);
+  expect(await changedSince(startedAt)).toEqual([]);
+});
+
 // Electron's own error dialog would be the packaged app's: main's errors go
 // to the log in the profile and to a line in the window instead.
 test('should show an error of main as a line in the window and log it, with no dialog', async () => {
