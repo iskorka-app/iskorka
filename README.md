@@ -10,7 +10,7 @@ A scratchpad for JavaScript, TypeScript, Elixir and Gleam. Write a line and its 
 - **Loops you can stop.** Code runs apart from the window you type in; an endless loop never freezes the app.
 - **Environments.** Node, a browser page under the output, or both at once. A tab can run in a project folder.
 - **npm without Node.** Packages install inside the app with their types. Private registries work through `.npmrc`.
-- **Elixir and Gleam.** Elixir runs on your own Erlang/OTP, one VM per tab. Gleam runs compiled to JavaScript or on the BEAM; the compiler is built into the app.
+- **Elixir and Gleam.** Elixir runs on your own Erlang/OTP, one VM per tab, with Hex packages through `Mix.install` ([guide](docs/guide/elixir.md)). Gleam runs compiled to JavaScript or on the BEAM; the compiler is built into the app.
 - **The everyday parts.** Snippets as files in a folder you choose, file tabs, Prettier, your own shortcuts, 16 themes.
 
 Iskorka (is-KOR-ka) is Russian for "a little spark".
