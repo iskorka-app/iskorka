@@ -26,6 +26,11 @@
   ],
   "all/1": [
     {
+      "module": "gleam/string",
+      "variant": "All",
+      "labels": []
+    },
+    {
       "module": "gleam/string_tree",
       "variant": "All",
       "labels": []

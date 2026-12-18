@@ -3,7 +3,7 @@
 -export([identity/1]).
 
 -file("src/gleam/function.gleam", 3).
--spec identity(CRU) -> CRU.
+-spec identity(CRS) -> CRS.
 -doc(~" Takes a single argument and always returns its input value.
 ").
 identity(X) ->

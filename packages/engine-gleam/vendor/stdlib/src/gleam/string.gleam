@@ -221,8 +221,8 @@ pub fn slice(
 fn grapheme_slice(string: String, index: Int, length: Int) -> String
 
 @external(erlang, "binary", "part")
-@external(javascript, "../gleam_stdlib.mjs", "string_byte_slice")
-fn unsafe_byte_slice(string: String, index: Int, length: Int) -> String
+@external(javascript, "../gleam_stdlib.mjs", "string_unit_slice")
+fn unsafe_code_unit_slice(string: String, index: Int, length: Int) -> String
 
 /// Drops contents of the first `String` that occur before the second `String`.
 /// If the `from` string does not contain the `before` string, `from` is
@@ -253,8 +253,12 @@ pub fn drop_start(from string: String, up_to num_graphemes: Int) -> String {
     True -> string
     False -> {
       let prefix = grapheme_slice(string, 0, num_graphemes)
-      let prefix_size = byte_size(prefix)
-      unsafe_byte_slice(string, prefix_size, byte_size(string) - prefix_size)
+      let prefix_size = code_unit_size(prefix)
+      unsafe_code_unit_slice(
+        string,
+        prefix_size,
+        code_unit_size(string) - prefix_size,
+      )
     }
   }
 }
@@ -331,14 +335,10 @@ pub fn ends_with(string: String, suffix: String) -> Bool
 ///   == ["home", "gleam", "desktop", ""]
 /// ```
 ///
-pub fn split(x: String, on substring: String) -> List(String) {
+pub fn split(string: String, on substring: String) -> List(String) {
   case substring {
-    "" -> to_graphemes(x)
-    _ ->
-      x
-      |> string_tree.from_string
-      |> string_tree.split(on: substring)
-      |> list.map(with: string_tree.to_string)
+    "" -> to_graphemes(string)
+    _ -> do_split(string, substring, All)
   }
 }
 
@@ -365,14 +365,26 @@ pub fn split_once(
   string: String,
   on substring: String,
 ) -> Result(#(String, String), Nil) {
-  case erl_split(string, substring) {
+  case erl_split_once(string, substring) {
     [first, rest] -> Ok(#(first, rest))
     _ -> Error(Nil)
   }
 }
 
 @external(erlang, "string", "split")
-fn erl_split(a: String, b: String) -> List(String)
+fn erl_split_once(string: String, substring: String) -> List(String)
+
+type SplitDirection {
+  All
+}
+
+@external(erlang, "string", "split")
+@external(javascript, "../gleam_stdlib.mjs", "split")
+fn do_split(
+  string: String,
+  substring: String,
+  direction: SplitDirection,
+) -> List(String)
 
 /// Creates a new `String` by joining two `String`s together.
 ///
@@ -863,20 +875,52 @@ pub fn inspect(term: anything) -> String {
 @external(javascript, "../gleam_stdlib.mjs", "inspect")
 fn do_inspect(term: anything) -> StringTree
 
-/// Returns the number of bytes in a `String`.
-///
-/// This function runs in constant time on Erlang and in linear time on
-/// JavaScript.
-///
-/// ## Examples
-///
-/// ```gleam
-/// assert string.byte_size("🏳️‍⚧️🏳️‍🌈👩🏾‍❤️‍👨🏻") == 58
-/// ```
-///
+@deprecated("To get the size of a string in a constant-time way use `code_unit_size`.
+To get the UTF8 size use `bit_array.from_string` and `bit_array.byte_size`")
 @external(erlang, "erlang", "byte_size")
 @external(javascript, "../gleam_stdlib.mjs", "byte_size")
 pub fn byte_size(string: String) -> Int
+
+/// Returns the number of code units in a string.
+///
+/// This function alawys runs in constant time, so it can be useful for quickly
+/// checking the size of a string before processing it.
+///
+/// ```gleam
+/// assert string.code_unit_size("Hello!") == 6
+/// ```
+///
+/// ## Target specific behaviour
+///
+/// Erlang uses UTF8 and JavaScript uses UTF16, so the same string can have a
+/// different number of code units on each target. For example, in UTF8 the
+/// character 字 is 3 code units, while in UTF16 it is 1 code unit.
+///
+/// All ASCII characters (U+0000 to U+007F) are 1 code unit in both UTF8 and
+/// UTF16.
+///
+/// ```gleam
+/// // On Erlang
+/// assert string.code_unit_size("👩🏾") == 8
+/// ```
+///
+/// ```gleam
+/// // On JavaScript
+/// assert string.code_unit_size("👩🏾") == 4
+/// ```
+///
+/// ## String memory usage
+///
+/// A UTF8 code unit is 1 byte and a UTF16 code unit is 2 bytes, but that
+/// doesn't mean that this function can tell you how much memory is being used
+/// by a string! The amount may differ as Erlang and JavaScript runtimes may
+/// chose to use a different representation in some scenarios. For example, a
+/// string may be a slice of a large string where both share the same memory,
+/// or an all-ASCII JavaScript string may internally be represented as UTF8.
+///
+@external(erlang, "erlang", "byte_size")
+@external(javascript, "../gleam_stdlib.mjs", "length")
+pub fn code_unit_size(string: String) -> Int
 
 /// Removes the given prefix from the start of a `String`, if present.
 ///

@@ -3,7 +3,7 @@
 -export([new/0, size/1, is_empty/1, insert/2, contains/2, delete/2, to_list/1, from_list/1, fold/3, filter/2, map/2, drop/2, take/2, union/2, intersection/2, difference/2, is_subset/2, is_disjoint/2, symmetric_difference/2, each/2]).
 -export_type([set/1]).
 
--opaque set(ELZ) :: {set, gleam@dict:dict(ELZ, list(nil))}.
+-opaque set(ELX) :: {set, gleam@dict:dict(ELX, list(nil))}.
 
 -file("src/gleam/set.gleam", 32).
 -spec new() -> set(any()).
@@ -49,7 +49,7 @@ is_empty(Set) ->
     Set =:= new().
 
 -file("src/gleam/set.gleam", 84).
--spec insert(set(EMH), EMH) -> set(EMH).
+-spec insert(set(EMF), EMF) -> set(EMF).
 -doc(~" Inserts a member into the set.
 
  This function runs in logarithmic time.
@@ -68,7 +68,7 @@ insert(Set, Member) ->
     {set, gleam@dict:insert(erlang:element(2, Set), Member, [])}.
 
 -file("src/gleam/set.gleam", 108).
--spec contains(set(EMK), EMK) -> boolean().
+-spec contains(set(EMI), EMI) -> boolean().
 -doc(~" Checks whether a set contains a given member.
 
  This function runs in logarithmic time.
@@ -95,7 +95,7 @@ contains(Set, Member) ->
     gleam@result:is_ok(_pipe@1).
 
 -file("src/gleam/set.gleam", 130).
--spec delete(set(EMM), EMM) -> set(EMM).
+-spec delete(set(EMK), EMK) -> set(EMK).
 -doc(~" Removes a member from a set. If the set does not contain the member then
  the set is returned unchanged.
 
@@ -116,7 +116,7 @@ delete(Set, Member) ->
     {set, gleam@dict:delete(erlang:element(2, Set), Member)}.
 
 -file("src/gleam/set.gleam", 147).
--spec to_list(set(EMP)) -> list(EMP).
+-spec to_list(set(EMN)) -> list(EMN).
 -doc(~" Converts the set into a list of the contained members.
 
  The list has no specific ordering, any unintentional ordering may change in
@@ -134,7 +134,7 @@ to_list(Set) ->
     maps:keys(erlang:element(2, Set)).
 
 -file("src/gleam/set.gleam", 168).
--spec from_list(list(EMS)) -> set(EMS).
+-spec from_list(list(EMQ)) -> set(EMQ).
 -doc(~" Creates a new set of the members in a given list.
 
  This function runs in loglinear time.
@@ -159,7 +159,7 @@ from_list(Members) ->
     {set, Dict}.
 
 -file("src/gleam/set.gleam", 191).
--spec fold(set(EMV), EMX, fun((EMX, EMV) -> EMX)) -> EMX.
+-spec fold(set(EMT), EMV, fun((EMV, EMT) -> EMV)) -> EMV.
 -doc(~" Combines all entries into a single value by calling a given function on each
  one.
 
@@ -181,7 +181,7 @@ fold(Set, Initial, Reducer) ->
     end).
 
 -file("src/gleam/set.gleam", 215).
--spec filter(set(EMY), fun((EMY) -> boolean())) -> set(EMY).
+-spec filter(set(EMW), fun((EMW) -> boolean())) -> set(EMW).
 -doc(~" Creates a new set from an existing set, minus any members that a given
  function returns `False` for.
 
@@ -204,7 +204,7 @@ filter(Set, Predicate) ->
     end)}.
 
 -file("src/gleam/set.gleam", 234).
--spec map(set(ENB), fun((ENB) -> END)) -> set(END).
+-spec map(set(EMZ), fun((EMZ) -> ENB)) -> set(ENB).
 -doc(~" Creates a new set from a given set with the result of applying the given
  function to each member.
 
@@ -223,7 +223,7 @@ map(Set, Fun) ->
     end).
 
 -file("src/gleam/set.gleam", 252).
--spec drop(set(ENF), list(ENF)) -> set(ENF).
+-spec drop(set(END), list(END)) -> set(END).
 -doc(~" Creates a new set from a given set with all the same entries except any
  entry found on the given list.
 
@@ -240,7 +240,7 @@ drop(Set, Disallowed) ->
     gleam@list:fold(Disallowed, Set, fun delete/2).
 
 -file("src/gleam/set.gleam", 273).
--spec take(set(ENJ), list(ENJ)) -> set(ENJ).
+-spec take(set(ENH), list(ENH)) -> set(ENH).
 -doc(~" Creates a new set from a given set, only including any members which are in
  a given list.
 
@@ -259,7 +259,7 @@ take(Set, Desired) ->
     {set, gleam@dict:take(erlang:element(2, Set), Desired)}.
 
 -file("src/gleam/set.gleam", 296).
--spec order(set(ENR), set(ENR)) -> {set(ENR), set(ENR)}.
+-spec order(set(ENP), set(ENP)) -> {set(ENP), set(ENP)}.
 order(First, Second) ->
     case maps:size(erlang:element(2, First)) > maps:size(erlang:element(2, Second)) of
         true ->
@@ -270,7 +270,7 @@ order(First, Second) ->
     end.
 
 -file("src/gleam/set.gleam", 291).
--spec union(set(ENN), set(ENN)) -> set(ENN).
+-spec union(set(ENL), set(ENL)) -> set(ENL).
 -doc(~" Creates a new set that contains all members of both given sets.
 
  This function runs in loglinear time.
@@ -287,7 +287,7 @@ union(First, Second) ->
     fold(Smaller, Larger, fun insert/2).
 
 -file("src/gleam/set.gleam", 318).
--spec intersection(set(ENW), set(ENW)) -> set(ENW).
+-spec intersection(set(ENU), set(ENU)) -> set(ENU).
 -doc(~" Creates a new set that contains members that are present in both given sets.
 
  This function runs in loglinear time.
@@ -305,7 +305,7 @@ intersection(First, Second) ->
     take(Larger, to_list(Smaller)).
 
 -file("src/gleam/set.gleam", 337).
--spec difference(set(EOA), set(EOA)) -> set(EOA).
+-spec difference(set(ENY), set(ENY)) -> set(ENY).
 -doc(~" Creates a new set that contains members that are present in the first set
  but not the second.
 
@@ -321,7 +321,7 @@ difference(First, Second) ->
     drop(First, to_list(Second)).
 
 -file("src/gleam/set.gleam", 356).
--spec is_subset(set(EOE), set(EOE)) -> boolean().
+-spec is_subset(set(EOC), set(EOC)) -> boolean().
 -doc(~" Determines if a set is fully contained by another.
 
  ## Examples
@@ -338,7 +338,7 @@ is_subset(First, Second) ->
     intersection(First, Second) =:= First.
 
 -file("src/gleam/set.gleam", 372).
--spec is_disjoint(set(EOH), set(EOH)) -> boolean().
+-spec is_disjoint(set(EOF), set(EOF)) -> boolean().
 -doc(~" Determines if two sets contain no common members
 
  ## Examples
@@ -355,7 +355,7 @@ is_disjoint(First, Second) ->
     intersection(First, Second) =:= new().
 
 -file("src/gleam/set.gleam", 390).
--spec symmetric_difference(set(EOK), set(EOK)) -> set(EOK).
+-spec symmetric_difference(set(EOI), set(EOI)) -> set(EOI).
 -doc(~" Creates a new set that contains members that are present in either set, but
  not both.
 
@@ -374,7 +374,7 @@ symmetric_difference(First, Second) ->
     difference(union(First, Second), intersection(First, Second)).
 
 -file("src/gleam/set.gleam", 419).
--spec each(set(EOO), fun((EOO) -> any())) -> nil.
+-spec each(set(EOM), fun((EOM) -> any())) -> nil.
 -doc(~" Calls a function for each member in a set, discarding the return
  value.
 

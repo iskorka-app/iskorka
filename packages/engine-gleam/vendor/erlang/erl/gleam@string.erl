@@ -1,7 +1,7 @@
 -module(gleam@string).
 -compile([no_auto_import, nowarn_ignored, nowarn_unused_vars, nowarn_unused_function, nowarn_nomatch, inline]).
--export([is_empty/1, length/1, reverse/1, replace/3, lowercase/1, uppercase/1, compare/2, slice/3, crop/2, byte_size/1, drop_start/2, drop_end/2, contains/2, starts_with/2, ends_with/2, pop_grapheme/1, to_graphemes/1, split/2, split_once/2, append/2, concat/1, repeat/2, join/2, pad_start/3, pad_end/3, trim_end/1, trim_start/1, trim/1, to_utf_codepoints/1, from_utf_codepoints/1, utf_codepoint/1, utf_codepoint_to_int/1, to_option/1, first/1, last/1, capitalise/1, inspect/1, remove_prefix/2, remove_suffix/2]).
--export_type([direction/0]).
+-export([is_empty/1, length/1, reverse/1, replace/3, lowercase/1, uppercase/1, compare/2, slice/3, crop/2, code_unit_size/1, drop_start/2, drop_end/2, contains/2, starts_with/2, ends_with/2, pop_grapheme/1, to_graphemes/1, split/2, split_once/2, append/2, concat/1, repeat/2, join/2, pad_start/3, pad_end/3, trim_end/1, trim_start/1, trim/1, to_utf_codepoints/1, from_utf_codepoints/1, utf_codepoint/1, utf_codepoint_to_int/1, to_option/1, first/1, last/1, capitalise/1, inspect/1, byte_size/1, remove_prefix/2, remove_suffix/2]).
+-export_type([split_direction/0, direction/0]).
 -moduledoc(~" Strings are Gleam's text type, written in code using double quotes,
  `\"like this\"`.
 
@@ -20,6 +20,8 @@
     `\\r` - Carriage return
     `\\t` - Tab
     `\\u{xxxxxx}` - Unicode codepoint, where each `x` is a digit 0-9.").
+
+-type split_direction() :: all.
 
 -type direction() :: leading | trailing.
 
@@ -239,20 +241,46 @@ slice(String, Idx, Len) ->
 crop(String, Substring) ->
     gleam_stdlib:crop_string(String, Substring).
 
--file("src/gleam/string.gleam", 879).
--spec byte_size(binary()) -> integer().
--doc(~" Returns the number of bytes in a `String`.
+-file("src/gleam/string.gleam", 923).
+-spec code_unit_size(binary()) -> integer().
+-doc(~" Returns the number of code units in a string.
 
- This function runs in constant time on Erlang and in linear time on
- JavaScript.
-
- ## Examples
+ This function alawys runs in constant time, so it can be useful for quickly
+ checking the size of a string before processing it.
 
  ```gleam
- assert string.byte_size(\"🏳️‍⚧️🏳️‍🌈👩🏾‍❤️‍👨🏻\") == 58
+ assert string.code_unit_size(\"Hello!\") == 6
  ```
+
+ ## Target specific behaviour
+
+ Erlang uses UTF8 and JavaScript uses UTF16, so the same string can have a
+ different number of code units on each target. For example, in UTF8 the
+ character 字 is 3 code units, while in UTF16 it is 1 code unit.
+
+ All ASCII characters (U+0000 to U+007F) are 1 code unit in both UTF8 and
+ UTF16.
+
+ ```gleam
+ // On Erlang
+ assert string.code_unit_size(\"👩🏾\") == 8
+ ```
+
+ ```gleam
+ // On JavaScript
+ assert string.code_unit_size(\"👩🏾\") == 4
+ ```
+
+ ## String memory usage
+
+ A UTF8 code unit is 1 byte and a UTF16 code unit is 2 bytes, but that
+ doesn't mean that this function can tell you how much memory is being used
+ by a string! The amount may differ as Erlang and JavaScript runtimes may
+ chose to use a different representation in some scenarios. For example, a
+ string may be a slice of a large string where both share the same memory,
+ or an all-ASCII JavaScript string may internally be represented as UTF8.
 ").
-byte_size(String) ->
+code_unit_size(String) ->
     erlang:byte_size(String).
 
 -file("src/gleam/string.gleam", 251).
@@ -278,7 +306,7 @@ drop_start(String, Num_graphemes) ->
             binary:part(String, Prefix_size, erlang:byte_size(String) - Prefix_size)
     end.
 
--file("src/gleam/string.gleam", 274).
+-file("src/gleam/string.gleam", 278).
 -spec drop_end(binary(), integer()) -> binary().
 -doc(~" Drops *n* graphemes from the end of a `String`.
 
@@ -301,7 +329,7 @@ drop_end(String, Num_graphemes) ->
             slice(String, 0, string:length(String) - Num_graphemes)
     end.
 
--file("src/gleam/string.gleam", 299).
+-file("src/gleam/string.gleam", 303).
 -spec contains(binary(), binary()) -> boolean().
 -doc(~" Checks if the first `String` contains the second.
 
@@ -322,7 +350,7 @@ drop_end(String, Num_graphemes) ->
 contains(Haystack, Needle) ->
     gleam_stdlib:contains_string(Haystack, Needle).
 
--file("src/gleam/string.gleam", 311).
+-file("src/gleam/string.gleam", 315).
 -spec starts_with(binary(), binary()) -> boolean().
 -doc(~" Checks whether the first `String` starts with the second one.
 
@@ -335,7 +363,7 @@ contains(Haystack, Needle) ->
 starts_with(String, Prefix) ->
     gleam_stdlib:string_starts_with(String, Prefix).
 
--file("src/gleam/string.gleam", 323).
+-file("src/gleam/string.gleam", 327).
 -spec ends_with(binary(), binary()) -> boolean().
 -doc(~" Checks whether the first `String` ends with the second one.
 
@@ -348,7 +376,7 @@ starts_with(String, Prefix) ->
 ends_with(String, Suffix) ->
     gleam_stdlib:string_ends_with(String, Suffix).
 
--file("src/gleam/string.gleam", 618).
+-file("src/gleam/string.gleam", 630).
 -spec pop_grapheme(binary()) -> {ok, {binary(), binary()}} | {error, nil}.
 -doc(~" Splits a non-empty `String` into its first element (head) and rest (tail).
  This lets you pattern match on `String`s exactly as you would with lists.
@@ -371,7 +399,7 @@ ends_with(String, Suffix) ->
 pop_grapheme(String) ->
     gleam_stdlib:string_pop_grapheme(String).
 
--file("src/gleam/string.gleam", 637).
+-file("src/gleam/string.gleam", 649).
 -spec to_graphemes_loop(binary(), list(binary())) -> list(binary()).
 to_graphemes_loop(String, Acc) ->
     case gleam_stdlib:string_pop_grapheme(String) of
@@ -382,7 +410,7 @@ to_graphemes_loop(String, Acc) ->
             Acc
     end.
 
--file("src/gleam/string.gleam", 631).
+-file("src/gleam/string.gleam", 643).
 -spec to_graphemes(binary()) -> list(binary()).
 -doc(~" Converts a `String` to a list of
  [graphemes](https://en.wikipedia.org/wiki/Grapheme).
@@ -399,7 +427,7 @@ to_graphemes(String) ->
     _pipe@1 = to_graphemes_loop(_pipe, []),
     lists:reverse(_pipe@1).
 
--file("src/gleam/string.gleam", 334).
+-file("src/gleam/string.gleam", 338).
 -spec split(binary(), binary()) -> list(binary()).
 -doc(~" Creates a list of `String`s by splitting a given string on a given substring.
 
@@ -410,16 +438,13 @@ to_graphemes(String) ->
    == [\"home\", \"gleam\", \"desktop\", \"\"]
  ```
 ").
-split(X, Substring) ->
+split(String, Substring) ->
     case Substring of
         ~"" ->
-            to_graphemes(X);
+            to_graphemes(String);
 
         _ ->
-            _pipe = X,
-            _pipe@1 = gleam_stdlib:identity(_pipe),
-            _pipe@2 = gleam@string_tree:split(_pipe@1, Substring),
-            gleam@list:map(_pipe@2, fun unicode:characters_to_binary/1)
+            string:split(String, Substring, all)
     end.
 
 -file("src/gleam/string.gleam", 364).
@@ -451,7 +476,7 @@ split_once(String, Substring) ->
             {error, nil}
     end.
 
--file("src/gleam/string.gleam", 394).
+-file("src/gleam/string.gleam", 406).
 -spec append(binary(), binary()) -> binary().
 -doc(~" Creates a new `String` by joining two `String`s together.
 
@@ -473,7 +498,7 @@ split_once(String, Substring) ->
 append(First, Second) ->
     <<First/binary, Second/binary>>.
 
--file("src/gleam/string.gleam", 413).
+-file("src/gleam/string.gleam", 425).
 -spec concat_loop(list(binary()), binary()) -> binary().
 concat_loop(Strings, Accumulator) ->
     case Strings of
@@ -484,7 +509,7 @@ concat_loop(Strings, Accumulator) ->
             Accumulator
     end.
 
--file("src/gleam/string.gleam", 409).
+-file("src/gleam/string.gleam", 421).
 -spec concat(list(binary())) -> binary().
 -doc(~" Creates a new `String` by joining many `String`s together.
 
@@ -499,7 +524,7 @@ concat_loop(Strings, Accumulator) ->
 concat(Strings) ->
     erlang:list_to_binary(Strings).
 
--file("src/gleam/string.gleam", 437).
+-file("src/gleam/string.gleam", 449).
 -spec repeat_loop(integer(), binary(), binary()) -> binary().
 repeat_loop(Times, Doubling_acc, Acc) ->
     Acc@1 = case Times rem 2 of
@@ -518,7 +543,7 @@ repeat_loop(Times, Doubling_acc, Acc) ->
             repeat_loop(Times@1, <<Doubling_acc/binary, Doubling_acc/binary>>, Acc@1)
     end.
 
--file("src/gleam/string.gleam", 430).
+-file("src/gleam/string.gleam", 442).
 -spec repeat(binary(), integer()) -> binary().
 -doc(~" Creates a new `String` by repeating a `String` a given number of times.
 
@@ -539,7 +564,7 @@ repeat(String, Times) ->
             repeat_loop(Times, String, ~"")
     end.
 
--file("src/gleam/string.gleam", 467).
+-file("src/gleam/string.gleam", 479).
 -spec join_loop(list(binary()), binary(), binary()) -> binary().
 join_loop(Strings, Separator, Accumulator) ->
     case Strings of
@@ -550,7 +575,7 @@ join_loop(Strings, Separator, Accumulator) ->
             join_loop(Strings@1, Separator, <<<<Accumulator/binary, Separator/binary>>/binary, String/binary>>)
     end.
 
--file("src/gleam/string.gleam", 460).
+-file("src/gleam/string.gleam", 472).
 -spec join(list(binary()), binary()) -> binary().
 -doc(~" Joins many `String`s together with a given separator.
 
@@ -572,7 +597,7 @@ join(Strings, Separator) ->
             join_loop(Rest, Separator, First)
     end.
 
--file("src/gleam/string.gleam", 539).
+-file("src/gleam/string.gleam", 551).
 -spec padding(integer(), binary()) -> binary().
 padding(Size, Pad_string) ->
     Pad_string_length = string:length(Pad_string),
@@ -592,7 +617,7 @@ padding(Size, Pad_string) ->
     end,
     <<(repeat(Pad_string, Num_pads))/binary, (slice(Pad_string, 0, Extra))/binary>>.
 
--file("src/gleam/string.gleam", 495).
+-file("src/gleam/string.gleam", 507).
 -spec pad_start(binary(), integer(), binary()) -> binary().
 -doc(~" Pads the start of a `String` until it has a given length.
 
@@ -621,7 +646,7 @@ pad_start(String, Desired_length, Pad_string) ->
             <<(padding(To_pad_length, Pad_string))/binary, String/binary>>
     end.
 
--file("src/gleam/string.gleam", 525).
+-file("src/gleam/string.gleam", 537).
 -spec pad_end(binary(), integer(), binary()) -> binary().
 -doc(~" Pads the end of a `String` until it has a given length.
 
@@ -650,7 +675,7 @@ pad_end(String, Desired_length, Pad_string) ->
             <<String/binary, (padding(To_pad_length, Pad_string))/binary>>
     end.
 
--file("src/gleam/string.gleam", 594).
+-file("src/gleam/string.gleam", 606).
 -spec trim_end(binary()) -> binary().
 -doc(~" Removes whitespace at the end of a `String`.
 
@@ -663,7 +688,7 @@ pad_end(String, Desired_length, Pad_string) ->
 trim_end(String) ->
     string:trim(String, trailing).
 
--file("src/gleam/string.gleam", 581).
+-file("src/gleam/string.gleam", 593).
 -spec trim_start(binary()) -> binary().
 -doc(~" Removes whitespace at the start of a `String`.
 
@@ -676,7 +701,7 @@ trim_end(String) ->
 trim_start(String) ->
     string:trim(String, leading).
 
--file("src/gleam/string.gleam", 560).
+-file("src/gleam/string.gleam", 572).
 -spec trim(binary()) -> binary().
 -doc(~" Removes whitespace on both sides of a `String`.
 
@@ -696,7 +721,7 @@ trim(String) ->
     _pipe@1 = trim_start(_pipe),
     trim_end(_pipe@1).
 
--file("src/gleam/string.gleam", 683).
+-file("src/gleam/string.gleam", 695).
 -spec to_utf_codepoints_loop(bitstring(), list(integer())) -> list(integer()).
 to_utf_codepoints_loop(Bit_array, Acc) ->
     case Bit_array of
@@ -707,12 +732,12 @@ to_utf_codepoints_loop(Bit_array, Acc) ->
             lists:reverse(Acc)
     end.
 
--file("src/gleam/string.gleam", 678).
+-file("src/gleam/string.gleam", 690).
 -spec do_to_utf_codepoints(binary()) -> list(integer()).
 do_to_utf_codepoints(String) ->
     to_utf_codepoints_loop(<<String/binary>>, []).
 
--file("src/gleam/string.gleam", 673).
+-file("src/gleam/string.gleam", 685).
 -spec to_utf_codepoints(binary()) -> list(integer()).
 -doc(~" Converts a `String` to a `List` of `UtfCodepoint`.
 
@@ -742,7 +767,7 @@ do_to_utf_codepoints(String) ->
 to_utf_codepoints(String) ->
     do_to_utf_codepoints(String).
 
--file("src/gleam/string.gleam", 722).
+-file("src/gleam/string.gleam", 734).
 -spec from_utf_codepoints(list(integer())) -> binary().
 -doc(~" Converts a `List` of `UtfCodepoint`s to a `String`.
 
@@ -762,7 +787,7 @@ to_utf_codepoints(String) ->
 from_utf_codepoints(Utf_codepoints) ->
     gleam_stdlib:utf_codepoint_list_to_string(Utf_codepoints).
 
--file("src/gleam/string.gleam", 728).
+-file("src/gleam/string.gleam", 740).
 -spec utf_codepoint(integer()) -> {ok, integer()} | {error, nil}.
 -doc(~" Converts an integer to a `UtfCodepoint`.
 
@@ -783,7 +808,7 @@ utf_codepoint(Value) ->
             {ok, gleam_stdlib:identity(I@3)}
     end.
 
--file("src/gleam/string.gleam", 748).
+-file("src/gleam/string.gleam", 760).
 -spec utf_codepoint_to_int(integer()) -> integer().
 -doc(~" Converts a `UtfCodepoint` to its ordinal code point value.
 
@@ -797,7 +822,7 @@ utf_codepoint(Value) ->
 utf_codepoint_to_int(Cp) ->
     gleam_stdlib:identity(Cp).
 
--file("src/gleam/string.gleam", 763).
+-file("src/gleam/string.gleam", 775).
 -spec to_option(binary()) -> gleam@option:option(binary()).
 -doc(~" Converts a `String` into `Option(String)` where an empty `String` becomes
  `None`.
@@ -821,7 +846,7 @@ to_option(String) ->
             {some, String}
     end.
 
--file("src/gleam/string.gleam", 784).
+-file("src/gleam/string.gleam", 796).
 -spec first(binary()) -> {ok, binary()} | {error, nil}.
 -doc(~" Returns the first grapheme cluster in a given `String` and wraps it in a
  `Result(String, Nil)`. If the `String` is empty, it returns `Error(Nil)`.
@@ -846,7 +871,7 @@ first(String) ->
             {error, E}
     end.
 
--file("src/gleam/string.gleam", 808).
+-file("src/gleam/string.gleam", 820).
 -spec last(binary()) -> {ok, binary()} | {error, nil}.
 -doc(~" Returns the last grapheme cluster in a given `String` and wraps it in a
  `Result(String, Nil)`. If the `String` is empty, it returns `Error(Nil)`.
@@ -877,7 +902,7 @@ last(String) ->
             {error, E}
     end.
 
--file("src/gleam/string.gleam", 825).
+-file("src/gleam/string.gleam", 837).
 -spec capitalise(binary()) -> binary().
 -doc(~" Creates a new `String` with the first grapheme in the input `String`
  converted to uppercase and the remaining graphemes to lowercase.
@@ -897,7 +922,7 @@ capitalise(String) ->
             ~""
     end.
 
--file("src/gleam/string.gleam", 856).
+-file("src/gleam/string.gleam", 868).
 -spec inspect(any()) -> binary().
 -doc(~" Returns a `String` representation of a term in Gleam syntax.
 
@@ -928,7 +953,12 @@ inspect(Term) ->
     _pipe@1 = gleam_stdlib:inspect(_pipe),
     unicode:characters_to_binary(_pipe@1).
 
--file("src/gleam/string.gleam", 898).
+-file("src/gleam/string.gleam", 882).
+-spec byte_size(binary()) -> integer().
+byte_size(String) ->
+    erlang:byte_size(String).
+
+-file("src/gleam/string.gleam", 942).
 -spec remove_prefix(binary(), binary()) -> binary().
 -doc(~" Removes the given prefix from the start of a `String`, if present.
 
@@ -948,7 +978,7 @@ inspect(Term) ->
 remove_prefix(String, Prefix) ->
     gleam_stdlib:string_remove_prefix(String, Prefix).
 
--file("src/gleam/string.gleam", 917).
+-file("src/gleam/string.gleam", 961).
 -spec remove_suffix(binary(), binary()) -> binary().
 -doc(~" Removes the given suffix from the end of a `String`, if present.
 

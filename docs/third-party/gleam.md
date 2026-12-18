@@ -10,7 +10,7 @@ The official `gleam` executable, which installs Hex packages for Gleam tabs, is 
 | native `gleam` executable (`gleam-bin/`) | 1.18.1 | gleam-lang/gleam release, the archive of each platform | Apache-2.0 | `gleam-LICENCE` |
 | Rust crates inside the wasm and the native gleam | see below | — | various | `gleam-licences.html` (from the v1.18.1 release) |
 | JS prelude (`prelude.mjs`) | 1.18.1 | `compiler-core/templates` | Apache-2.0 | `gleam-LICENCE` |
-| gleam_stdlib: sources, compiler cache, JS | 1.2.0 | Hex | Apache-2.0 | `gleam_stdlib-LICENCE` |
+| gleam_stdlib: sources, compiler cache, JS | 1.3.2 | Hex | Apache-2.0 | `gleam_stdlib-LICENCE` |
 | glance (our fork, `packages/engine-gleam/glance-fork/`) | 7.0.0 | Hex | Apache-2.0 | `glance-LICENCE` |
 | glexer | 2.5.0 | Hex | MIT, © 2023 Danielle Maywood | `glexer-LICENSE` |
 | splitter | 1.3.0 | Hex | Apache-2.0 (in `gleam.toml`; the package has no license file) | `splitter-LICENCE` — the standard Apache-2.0 text |

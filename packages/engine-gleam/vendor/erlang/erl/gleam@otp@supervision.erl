@@ -7,10 +7,10 @@
 
 -type child_type() :: {worker, integer()} | supervisor.
 
--type child_specification(DUB) :: {child_specification, fun(() -> {ok, gleam@otp@actor:started(DUB)} | {error, gleam@otp@actor:start_error()}), restart(), boolean(), child_type()}.
+-type child_specification(DTZ) :: {child_specification, fun(() -> {ok, gleam@otp@actor:started(DTZ)} | {error, gleam@otp@actor:start_error()}), restart(), boolean(), child_type()}.
 
 -file("src/gleam/otp/supervision.gleam", 61).
--spec worker(fun(() -> {ok, gleam@otp@actor:started(DUC)} | {error, gleam@otp@actor:start_error()})) -> child_specification(DUC).
+-spec worker(fun(() -> {ok, gleam@otp@actor:started(DUA)} | {error, gleam@otp@actor:start_error()})) -> child_specification(DUA).
 -doc(~" A regular child process.
 
  You should use this unless your process is also a supervisor.
@@ -22,7 +22,7 @@ worker(Start) ->
     {child_specification, Start, permanent, false, {worker, 5000}}.
 
 -file("src/gleam/otp/supervision.gleam", 76).
--spec supervisor(fun(() -> {ok, gleam@otp@actor:started(DUH)} | {error, gleam@otp@actor:start_error()})) -> child_specification(DUH).
+-spec supervisor(fun(() -> {ok, gleam@otp@actor:started(DUF)} | {error, gleam@otp@actor:start_error()})) -> child_specification(DUF).
 -doc(~" A special child that is a supervisor itself.
 
  Supervisor children have an unlimited shutdown time, there is no timeout.
@@ -31,7 +31,7 @@ supervisor(Start) ->
     {child_specification, Start, permanent, false, supervisor}.
 
 -file("src/gleam/otp/supervision.gleam", 96).
--spec significant(child_specification(DUM), boolean()) -> child_specification(DUM).
+-spec significant(child_specification(DUK), boolean()) -> child_specification(DUK).
 -doc(~" This defines if a child is considered significant for automatic
  self-shutdown of the supervisor.
 
@@ -45,7 +45,7 @@ significant(Child, Significant) ->
     {child_specification, erlang:element(2, Child), erlang:element(3, Child), Significant, erlang:element(5, Child)}.
 
 -file("src/gleam/otp/supervision.gleam", 110).
--spec timeout(child_specification(DUP), integer()) -> child_specification(DUP).
+-spec timeout(child_specification(DUN), integer()) -> child_specification(DUN).
 -doc(~" This defines the amount of milliseconds a child has to shut down before
  being brutal killed by the supervisor.
 
@@ -63,7 +63,7 @@ timeout(Child, Ms) ->
     end.
 
 -file("src/gleam/otp/supervision.gleam", 124).
--spec restart(child_specification(DUS), restart()) -> child_specification(DUS).
+-spec restart(child_specification(DUQ), restart()) -> child_specification(DUQ).
 -doc(~" When the child is to be restarted. See the `Restart` documentation for
  more.
 
@@ -72,7 +72,7 @@ restart(Child, Restart) ->
     {child_specification, erlang:element(2, Child), Restart, erlang:element(4, Child), erlang:element(5, Child)}.
 
 -file("src/gleam/otp/supervision.gleam", 133).
--spec map_data(child_specification(DUV), fun((DUV) -> DUX)) -> child_specification(DUX).
+-spec map_data(child_specification(DUT), fun((DUT) -> DUV)) -> child_specification(DUV).
 -doc(~" Transform the data of the started child process.
 ").
 map_data(Child, Transform) ->

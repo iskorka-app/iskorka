@@ -1,6 +1,6 @@
 # Gleam tabs
 
-A Gleam tab compiles your code with the Gleam compiler the app carries (1.18.1, with gleam_stdlib 1.2.0) and runs it, on JavaScript or on the BEAM. On JavaScript nothing needs installing; the BEAM needs Elixir, as Elixir tabs do. Values show next to their lines in Gleam's own notation. Hex packages such as `gleam_json` or `lustre` install from the Packages panel.
+A Gleam tab compiles your code with the Gleam compiler the app carries (1.18.1, with gleam_stdlib 1.3.2) and runs it, on JavaScript or on the BEAM. On JavaScript nothing needs installing; the BEAM needs Elixir, as Elixir tabs do. Values show next to their lines in Gleam's own notation. Hex packages such as `gleam_json` or `lustre` install from the Packages panel.
 
 ## Starting
 
@@ -81,7 +81,7 @@ Open the Packages panel (the box in the activity bar) with a Gleam tab active: i
 - **Every Gleam tab** can import what is installed, on both targets, from its next run. Installing runs the open Gleam tab again.
 - **While it works** the panel names the step: downloading, compiling for JavaScript, compiling for Erlang. Quitting stops it and leaves the packages as they were; a build that quitting cut short is done again on the next launch.
 - **The app installs with the official `gleam` it carries**, the same version as its compiler: it picks the versions, downloads them from Hex and compiles them. If it fails, the panel shows its message and nothing changes.
-- **gleam_stdlib stays at 1.2.0**, the version the app's compiler comes with, and gleam_erlang and gleam_otp at theirs: `gleam` picks package versions that work with them, and shows its message when none does.
+- **gleam_stdlib stays at 1.3.2**, the version the app's compiler comes with, and gleam_erlang and gleam_otp at theirs: `gleam` picks package versions that work with them, and shows its message when none does. When an app update brings newer ones, the installed packages move to them at the next launch; offline they stay as they were and the panel says why.
 - **A module you have not installed** is an "Unknown module" error, and the tab guesses the package to install: `gleam/json` from gleam_json, `lustre/element` from lustre.
 - **On the BEAM** the packages are compiled for the Erlang of your Elixir, the first time a Gleam tab runs there after an install or after Elixir changed. Packages with Erlang code built by rebar3 (mist, for one) build with the rebar3 that Mix installs for `Mix.install`, kept in the app's own Mix folder; the first such install downloads it from builds.hex.pm.
 - **On JavaScript**, a package that brings gleam_erlang along (lustre does) lets `import gleam/erlang/process` compile; calling it is then the "Unsupported target" error.

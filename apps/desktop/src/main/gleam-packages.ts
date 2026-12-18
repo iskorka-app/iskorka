@@ -12,7 +12,8 @@ import { commandFor, runCommand } from './beam/toolchain.ts';
 // cache it writes. A change that fails puts gleam.toml and manifest.toml back
 // as they were and answers with gleam's own text. On quit `stop()` kills the
 // gleam at work and puts the files back; a build it cut short is done again
-// by `recover()` on the next launch.
+// by `recover()` on the next launch, which also moves the packages the app
+// vendors to the versions of this app's compiler after an update.
 
 /** The store's folder under the profile. */
 export const GLEAM_PACKAGES_DIRECTORY = 'gleam-packages';
@@ -85,6 +86,8 @@ const MANIFEST_PACKAGE = /^\s*\{\s*name\s*=\s*"([^"]+)",\s*version\s*=\s*"([^"]+
 const DEPENDENCY = /^\s*([a-z][a-z0-9_]*)\s*=\s*(.+?)\s*$/;
 
 const readIfThere = (file: string): string | null => (existsSync(file) ? readFileSync(file, 'utf8') : null);
+/** A requirement of exactly one version, as the app pins the packages it vendors. */
+const EXACT_VERSION = /^\d+\.\d+\.\d+$/;
 
 /** gleam.toml with each of `entries` as a dependency, in place of the line it had. */
 function withDependencies(toml: string, entries: ReadonlyArray<readonly [string, string]>): string {
@@ -122,6 +125,8 @@ export class GleamPackageStore {
   readonly #abort = new AbortController();
   /** The two files as they were before the change at work, which `stop()` puts back. */
   #restore: (() => void) | null = null;
+  /** Why `recover()` left the store as it was, until a change succeeds. */
+  #problem: string | null = null;
 
   constructor(options: GleamPackageStoreOptions) {
     this.#options = options;
@@ -136,7 +141,7 @@ export class GleamPackageStore {
   }
 
   list(): Promise<GleamPackagesResult> {
-    return this.#enqueue(async () => ({ ok: true, installed: this.#installed() }));
+    return this.#enqueue(async () => ({ ok: true, installed: this.#installed(), ...(this.#problem === null ? {} : { problem: { code: 'EGLEAM', message: this.#problem } }) }));
   }
 
   install(specs: readonly string[]): Promise<GleamPackagesResult> {
@@ -169,18 +174,37 @@ export class GleamPackageStore {
   }
 
   /**
-   * Builds for JavaScript again when the last build did not finish (the app
-   * quit during it): Gleam tabs would not find the modules of a package
-   * half compiled. `rebuilt` says whether the packages changed for the compiler.
+   * For a launch: moves the packages the app vendors to its versions, which
+   * an app update may have changed, and builds again when the last build did
+   * not finish (the app quit during it), since Gleam tabs would not find the
+   * modules of a package half compiled. A failure leaves the store as it was
+   * and is the `problem` of the list. `rebuilt` says whether the packages
+   * changed for the compiler.
    */
   recover(): Promise<{ rebuilt: boolean; failure?: string }> {
     return this.#queued(async () => {
+      const toml = readIfThere(path.join(this.#options.root, 'gleam.toml'));
       const manifest = readIfThere(path.join(this.#options.root, 'manifest.toml'));
-      if (manifest === null || this.#abort.signal.aborted || readIfThere(this.#javascriptStamp()) === this.#stampOf(null, manifest)) return { rebuilt: false };
-      const failure = await this.#buildJavascript({ ...process.env, ...(await this.#options.environment()) }, REBUILD);
-      this.#options.onProgress?.(null);
-      return failure === undefined ? { rebuilt: true } : { rebuilt: false, failure };
+      if (toml === null || manifest === null || this.#abort.signal.aborted) return { rebuilt: false };
+      const pins = this.#stalePins(toml);
+      if (pins.length === 0 && readIfThere(this.#javascriptStamp()) === this.#stampOf(null, manifest)) return { rebuilt: false };
+      const result = await this.#enqueued(() => this.#change({ dependencies: [] }, REBUILD));
+      if (result.ok) return { rebuilt: true };
+      const moving = pins.map(([name, version]) => `${name} ${version.replaceAll('"', '')}`).join(', ');
+      this.#problem = pins.length > 0 ? `Could not move the packages to ${moving}, which the app comes with; they stay as they were.\n\n${result.error.message}` : `Could not finish building the packages, which the app quit during.\n\n${result.error.message}`;
+      return { rebuilt: false, failure: result.error.message };
     });
+  }
+
+  /** Pins of gleam.toml at another version than the app vendors, with the vendored one; a package from a folder is left alone. */
+  #stalePins(toml: string): Array<[string, string]> {
+    const written = dependencies(toml);
+    return Object.entries(this.#options.pinned)
+      .filter(([name, version]) => {
+        const requirement = written.get(name);
+        return requirement !== undefined && EXACT_VERSION.test(requirement) && requirement !== version;
+      })
+      .map(([name, version]) => [name, `"${version}"`]);
   }
 
   /**
@@ -245,8 +269,12 @@ export class GleamPackageStore {
   }
 
   #enqueue(task: () => Promise<GleamPackagesResult>): Promise<GleamPackagesResult> {
-    // A store that cannot be written (a full disk, no permission) answers as gleam would: with the reason.
-    return this.#queued(() => task().catch((error: unknown) => ({ ok: false, error: { code: 'EGLEAM', message: error instanceof Error ? error.message : String(error) } })));
+    return this.#queued(() => this.#enqueued(task));
+  }
+
+  /** `task`, already in the queue. A store that cannot be written (a full disk, no permission) answers as gleam would: with the reason. */
+  #enqueued(task: () => Promise<GleamPackagesResult>): Promise<GleamPackagesResult> {
+    return task().catch((error: unknown) => ({ ok: false, error: { code: 'EGLEAM', message: error instanceof Error ? error.message : String(error) } }));
   }
 
   /** Runs `task` after every change before it: each reads and writes the same files. */
@@ -274,6 +302,7 @@ export class GleamPackageStore {
         this.#restore();
         return { ok: false, error: { code: 'EGLEAM', message: failure } };
       }
+      this.#problem = null;
       return { ok: true, installed: this.#installed() };
     } finally {
       this.#restore = null;
@@ -281,14 +310,23 @@ export class GleamPackageStore {
     }
   }
 
-  /** The steps of a change; gleam's text of the one that failed. */
+  /** The steps of a change, the vendored packages moved to the app's versions first; gleam's text of the one that failed. */
   async #changeAndBuild(change: { gleam: string[] } | { dependencies: Array<[string, string]> }, toml: string, doing: Doing): Promise<string | undefined> {
     const env = { ...process.env, ...(await this.#options.environment()) };
+    const pins = this.#stalePins(toml);
+    const written = [...pins, ...('dependencies' in change ? change.dependencies : [])];
+    if (written.length > 0) writeFileSync(path.join(this.#options.root, 'gleam.toml'), withDependencies(toml, written));
+    // manifest.toml still locks the old versions: only an update moves them.
+    if (pins.length > 0) {
+      this.#options.onProgress?.({ ...doing, step: 'resolve' });
+      const failure = await this.#gleam(['update', ...pins.map(([name]) => name)], env);
+      if (failure !== undefined) return failure;
+    }
     if ('gleam' in change) {
       this.#options.onProgress?.({ ...doing, step: 'resolve' });
       const failure = await this.#gleam(change.gleam, env);
       if (failure !== undefined) return failure;
-    } else writeFileSync(path.join(this.#options.root, 'gleam.toml'), withDependencies(toml, change.dependencies));
+    }
     const failure = await this.#buildJavascript(env, doing);
     if (failure !== undefined) return failure;
     const toolchain = await this.#options.erlang?.();

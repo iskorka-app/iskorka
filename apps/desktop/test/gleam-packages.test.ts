@@ -7,6 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { vendorPaths, vendoredPackageVersions } from '@iskorka/engine-gleam/vendor';
+
 import { writeStdlibPackage } from '../../../packages/engine-gleam/test/helpers/stdlib-package.ts';
 import { GleamPackageStore } from '../src/main/gleam-packages.ts';
 import { gleamProgressText } from '../src/shared/gleam-packages.ts';
@@ -19,7 +21,10 @@ import type { GleamPackagesProgress } from '../src/shared/gleam-packages.ts';
 const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url));
 const FIXTURES = path.join(REPOSITORY, 'packages', 'engine-gleam', 'test', 'fixtures', 'packages');
 const GLEAM = path.join(REPOSITORY, 'packages', 'engine-gleam', 'native', `${process.platform}-${process.arch}`, process.platform === 'win32' ? 'gleam.exe' : 'gleam');
-const PINNED = { gleam_stdlib: '1.2.0', gleam_erlang: '1.3.0', gleam_otp: '1.3.0' };
+/** The packages the app vendors, at their versions: what the app pins. */
+const PINNED = vendoredPackageVersions(JSON.parse(readFileSync(vendorPaths.manifest, 'utf8')));
+/** A store before the app vendored gleam_stdlib 1.3: what an update finds in a profile. */
+const OLD_STORE = 'name = "iskorka_packages"\nversion = "1.0.0"\n\n[dependencies]\ngleam_stdlib = "1.2.0"\ngleam_erlang = "1.3.0"\ngleam_otp = "1.3.0"\ngleam_json = ">= 3.1.0 and < 4.0.0"\n';
 /** A proxy nobody listens on: gleam fails at once instead of reaching hex.pm. */
 const DEAD_PROXY = { HTTPS_PROXY: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', http_proxy: 'http://127.0.0.1:9', NO_PROXY: '', no_proxy: '' };
 const GLEAM_TIMEOUT_MS = 120_000;
@@ -110,7 +115,7 @@ describe('Gleam package store', () => {
     await store.install(['gleam_json']);
 
     const toml = readFileSync(path.join(root, 'gleam.toml'), 'utf8');
-    expect(toml).toContain('gleam_stdlib = "1.2.0"\ngleam_erlang = "1.3.0"\ngleam_otp = "1.3.0"\n');
+    expect(toml).toContain(`gleam_stdlib = "${PINNED.gleam_stdlib}"\ngleam_erlang = "${PINNED.gleam_erlang}"\ngleam_otp = "${PINNED.gleam_otp}"\n`);
     expect(existsSync(path.join(root, 'src'))).toBe(true);
   }, GLEAM_TIMEOUT_MS);
 
@@ -198,6 +203,39 @@ describe('Gleam package store', () => {
     expect(await local.recover()).toEqual({ rebuilt: false });
   }, GLEAM_TIMEOUT_MS);
 
+  // An app update that vendors a newer stdlib: the store must build against the one the compiler has.
+  it('should keep the store as it was, and say so, when moving it to the vendored versions fails', async () => {
+    const root = path.join(work, 'old-offline', 'store');
+    mkdirSync(path.join(root, 'src'), { recursive: true });
+    writeFileSync(path.join(root, 'gleam.toml'), OLD_STORE);
+    writeFileSync(
+      path.join(root, 'manifest.toml'),
+      [
+        'packages = [',
+        '  { name = "gleam_erlang", version = "1.3.0", build_tools = ["gleam"], requirements = ["gleam_stdlib"], otp_app = "gleam_erlang", source = "hex", outer_checksum = "1124AD3AA21143E5AF0FC5CF3D9529F6DB8CA03E43A55711B60B6B7B3874375C" },',
+        '  { name = "gleam_json", version = "3.1.0", build_tools = ["gleam"], requirements = ["gleam_stdlib"], otp_app = "gleam_json", source = "hex", outer_checksum = "00" },',
+        '  { name = "gleam_otp", version = "1.3.0", build_tools = ["gleam"], requirements = ["gleam_erlang", "gleam_stdlib"], otp_app = "gleam_otp", source = "hex", outer_checksum = "DE4CA6850842F0266EE95317A25DD6A0A0F20CDFAB7C0ADC2E63251D7C3C72EC" },',
+        '  { name = "gleam_stdlib", version = "1.2.0", build_tools = ["gleam"], requirements = [], otp_app = "gleam_stdlib", source = "hex", outer_checksum = "93D27B978967D61211E06BB1F1062BCF36B6E546F67A575EFA928605F467AF65" },',
+        ']',
+        '',
+        '[requirements]',
+        'gleam_erlang = { version = "1.3.0" }',
+        'gleam_json = { version = ">= 3.1.0 and < 4.0.0" }',
+        'gleam_otp = { version = "1.3.0" }',
+        'gleam_stdlib = { version = "1.2.0" }',
+        '',
+      ].join('\n'),
+    );
+    const store = new GleamPackageStore({ root, gleam: GLEAM, pinned: PINNED, environment: async () => DEAD_PROXY });
+
+    const recovered = await store.recover();
+
+    expect(recovered.rebuilt).toBe(false);
+    expect(readFileSync(path.join(root, 'gleam.toml'), 'utf8')).toBe(OLD_STORE);
+    const listed = await store.list();
+    expect(listed.ok && listed.problem?.message).toMatch(new RegExp(`^Could not move the packages to gleam_stdlib ${PINNED.gleam_stdlib.replaceAll('.', '\\.')}[^]*Could not reach Hex`));
+  }, GLEAM_TIMEOUT_MS);
+
   it('should name the step in the panel', () => {
     expect(gleamProgressText({ action: 'install', target: 'lustre', step: 'resolve' })).toBe('Installing lustre…');
     expect(gleamProgressText({ action: 'install', target: 'lustre', step: 'javascript' })).toBe('Installing lustre: compiling for JavaScript…');
@@ -205,6 +243,20 @@ describe('Gleam package store', () => {
     expect(gleamProgressText({ action: 'install', target: 'mist', step: 'rebar3' })).toBe('Installing mist: getting rebar3…');
     expect(gleamProgressText({ action: 'rebuild', target: null, step: 'javascript' })).toBe('Rebuilding the packages: compiling for JavaScript…');
   });
+
+  it('network: should move a store to the versions the app vendors on recovery', async () => {
+    const root = path.join(work, 'old-hex', 'store');
+    mkdirSync(path.join(root, 'src'), { recursive: true });
+    writeFileSync(path.join(root, 'gleam.toml'), OLD_STORE);
+    execFileSync(GLEAM, ['build', '--target', 'javascript'], { cwd: root, stdio: 'pipe' });
+    const store = new GleamPackageStore({ root, gleam: GLEAM, pinned: PINNED, environment: async () => ({}) });
+
+    expect(await store.recover()).toEqual({ rebuilt: true });
+
+    expect(readFileSync(path.join(root, 'gleam.toml'), 'utf8')).toContain(`gleam_stdlib = "${PINNED.gleam_stdlib}"\n`);
+    expect(readFileSync(path.join(root, 'manifest.toml'), 'utf8')).toContain(`name = "gleam_stdlib", version = "${PINNED.gleam_stdlib}"`);
+    expect(await store.list()).toMatchObject({ ok: true, installed: [{ name: 'gleam_json' }] });
+  }, GLEAM_TIMEOUT_MS);
 
   // The one test that reaches hex.pm.
   it('network: should install a Hex package with gleam add, keeping the pinned stdlib', async () => {
@@ -214,7 +266,7 @@ describe('Gleam package store', () => {
     const result = await store.install(['gleam_json']);
 
     expect(result.ok ? result.installed.map(({ name }) => name) : result.error.message).toEqual(['gleam_json']);
-    expect(readFileSync(path.join(root, 'manifest.toml'), 'utf8')).toMatch(/name = "gleam_stdlib", version = "1\.2\.0"/);
+    expect(readFileSync(path.join(root, 'manifest.toml'), 'utf8')).toContain(`name = "gleam_stdlib", version = "${PINNED.gleam_stdlib}"`);
     expect(existsSync(path.join(store.javascriptBuild, 'gleam_json', 'gleam', 'json.mjs'))).toBe(true);
   }, GLEAM_TIMEOUT_MS);
 });

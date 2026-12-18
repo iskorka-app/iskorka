@@ -4,7 +4,7 @@
  * Script: Vendor the Gleam compiler, its prelude, the stdlib with a build cache, and glance.
  *
  * Created: 2026-11-25
- * Last updated: 2026-12-18 (pins the native gleam of every platform the app ships it for)
+ * Last updated: 2026-12-18 (gleam_stdlib 1.3.2; pins the native gleam of every platform the app ships it for)
  * Status: active
  * Owner/author: Claude (agent) for Iskorka
  *
@@ -47,7 +47,7 @@
  *     the native gleam for this host, gleam-licences.html
  *   - raw.githubusercontent.com gleam-lang/gleam v1.18.1: LICENCE,
  *     compiler-core/templates/prelude.mjs
- *   - repo.hex.pm: gleam_stdlib-1.2.0.tar, glance-7.0.0.tar,
+ *   - repo.hex.pm: gleam_stdlib-1.3.2.tar, glance-7.0.0.tar,
  *     glexer-2.5.0.tar, splitter-1.3.0.tar, gleam_erlang-1.3.0.tar,
  *     gleam_otp-1.3.0.tar
  *   - packages/engine-gleam/glance-fork/glance.patch (in the repository)
@@ -123,7 +123,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SCRIPT_NAME = 'vendor-gleam.mjs';
 const GLEAM_VERSION = '1.18.1';
-const STDLIB_VERSION = '1.2.0';
+const STDLIB_VERSION = '1.3.2';
 const RELEASE = `https://github.com/gleam-lang/gleam/releases/download/v${GLEAM_VERSION}`;
 const RAW = `https://raw.githubusercontent.com/gleam-lang/gleam/v${GLEAM_VERSION}`;
 
@@ -132,7 +132,7 @@ const DOWNLOADS = {
   licences: { url: `${RELEASE}/gleam-licences.html`, sha256: 'cedd253d30e029f8540d0d83371b70b067a71ae823feeda9251b275b5cc6110b' },
   licence: { url: `${RAW}/LICENCE`, sha256: 'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4' },
   prelude: { url: `${RAW}/compiler-core/templates/prelude.mjs`, sha256: '90bdfff5f22caa4e0df1f831e0f754eb31d1425230a4f3725e5a5be846aef9ee' },
-  stdlib: { url: `https://repo.hex.pm/tarballs/gleam_stdlib-${STDLIB_VERSION}.tar`, sha256: '93d27b978967d61211e06bb1f1062bcf36b6e546f67a575efa928605f467af65' },
+  stdlib: { url: `https://repo.hex.pm/tarballs/gleam_stdlib-${STDLIB_VERSION}.tar`, sha256: '04442c1ccacfab10349d5cc4fca0ce6bef23234731499be2e24fddfd0f9dfaf3' },
   glance: { url: 'https://repo.hex.pm/tarballs/glance-7.0.0.tar', sha256: 'ea52986965408d43003a1760e41457493eb96098de193e6ad8646930ec190cb9' },
   glexer: { url: 'https://repo.hex.pm/tarballs/glexer-2.5.0.tar', sha256: 'd423cf63b8d4f9654ef53d0af4904b249eb0679bd41c63440170ac508c9cc65e' },
   splitter: { url: 'https://repo.hex.pm/tarballs/splitter-1.3.0.tar', sha256: '8f1485306e0d59168a39e12ed8844f9f616ec59c3c63afcfdae04dbd68690cbc' },

@@ -35,7 +35,9 @@ export function useGleamPackages(shown: boolean): GleamPackages {
     void window.iskorka.listGleamPackages().then((result) => {
       if (!current) return;
       if (result.ok) setInstalled(result.installed);
-      else setError(result.error);
+      // A store left as it was at launch says why, as a failed change would.
+      const problem = result.ok ? (result.problem ?? null) : result.error;
+      if (problem) setError(problem);
     });
     return () => {
       current = false;

@@ -3,7 +3,7 @@
 -export([first/1, second/1, swap/1, map_first/2, map_second/2, new/2]).
 
 -file("src/gleam/pair.gleam", 9).
--spec first({ELK, any()}) -> ELK.
+-spec first({ELI, any()}) -> ELI.
 -doc(~" Returns the first element in a pair.
 
  ## Examples
@@ -17,7 +17,7 @@ first(Pair) ->
     A.
 
 -file("src/gleam/pair.gleam", 22).
--spec second({any(), ELN}) -> ELN.
+-spec second({any(), ELL}) -> ELL.
 -doc(~" Returns the second element in a pair.
 
  ## Examples
@@ -31,7 +31,7 @@ second(Pair) ->
     A.
 
 -file("src/gleam/pair.gleam", 35).
--spec swap({ELO, ELP}) -> {ELP, ELO}.
+-spec swap({ELM, ELN}) -> {ELN, ELM}.
 -doc(~" Returns a new pair with the elements swapped.
 
  ## Examples
@@ -45,7 +45,7 @@ swap(Pair) ->
     {B, A}.
 
 -file("src/gleam/pair.gleam", 49).
--spec map_first({ELQ, ELR}, fun((ELQ) -> ELS)) -> {ELS, ELR}.
+-spec map_first({ELO, ELP}, fun((ELO) -> ELQ)) -> {ELQ, ELP}.
 -doc(~" Returns a new pair with the first element having had `with` applied to
  it.
 
@@ -60,7 +60,7 @@ map_first(Pair, Fun) ->
     {Fun(A), B}.
 
 -file("src/gleam/pair.gleam", 63).
--spec map_second({ELT, ELU}, fun((ELU) -> ELV)) -> {ELT, ELV}.
+-spec map_second({ELR, ELS}, fun((ELS) -> ELT)) -> {ELR, ELT}.
 -doc(~" Returns a new pair with the second element having had `with` applied to
  it.
 
@@ -75,7 +75,7 @@ map_second(Pair, Fun) ->
     {A, Fun(B)}.
 
 -file("src/gleam/pair.gleam", 77).
--spec new(ELW, ELX) -> {ELW, ELX}.
+-spec new(ELU, ELV) -> {ELU, ELV}.
 -doc(~" Returns a new pair with the given elements. This can also be done using the dedicated
  syntax instead: `new(1, 2) == #(1, 2)`.
 

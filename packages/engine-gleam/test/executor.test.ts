@@ -81,6 +81,12 @@ describe('Gleam executor (JavaScript target)', () => {
     ]);
   });
 
+  // string.code_unit_size is new in gleam_stdlib 1.3.0.
+  it('should run on the stdlib the app vendors, 1.3', async () => {
+    const outcome = await run('import gleam/string\nstring.code_unit_size("é")').outcome;
+    expect(outcome.error).toBeUndefined();
+    expect(entries(outcome)).toEqual([[2, 'number: 1']]);
+  });
   it("should put io.println's output on the line of the statement that printed, without its Nil", async () => {
     const outcome = await run('import gleam/io\nimport gleam/list\nio.println("hi")\nlist.each([1, 2], fn(n) { io.println("n") })\n3').outcome;
     expect(entries(outcome)).toEqual([

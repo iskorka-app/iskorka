@@ -674,7 +674,7 @@ join_segments(Segments) ->
     gleam@string:join([~"" | Segments], ~"/").
 
 -file("src/gleam/uri.gleam", 784).
--spec drop_last(list(EUC)) -> list(EUC).
+-spec drop_last(list(EUA)) -> list(EUA).
 drop_last(Elements) ->
     gleam@list:take(Elements, erlang:length(Elements) - 1).
 

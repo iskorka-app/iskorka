@@ -34,11 +34,11 @@
 
 -type erlang_start_flags() :: any().
 
--type erlang_start_flag(EIA) :: {strategy, strategy()} | {intensity, integer()} | {period, integer()} | {auto_shutdown, auto_shutdown()} | {gleam_phantom, EIA}.
+-type erlang_start_flag(EHY) :: {strategy, strategy()} | {intensity, integer()} | {period, integer()} | {auto_shutdown, auto_shutdown()} | {gleam_phantom, EHY}.
 
 -type erlang_child_spec() :: any().
 
--type erlang_child_spec_property(EIB) :: {id, integer()} | {start, {gleam@erlang@atom:atom_(), gleam@erlang@atom:atom_(), list(fun(() -> {ok, gleam@otp@actor:started(EIB)} | {error, gleam@otp@actor:start_error()}))}} | {restart, gleam@otp@supervision:restart()} | {significant, boolean()} | {type, gleam@erlang@atom:atom_()} | {shutdown, timeout_()}.
+-type erlang_child_spec_property(EHZ) :: {id, integer()} | {start, {gleam@erlang@atom:atom_(), gleam@erlang@atom:atom_(), list(fun(() -> {ok, gleam@otp@actor:started(EHZ)} | {error, gleam@otp@actor:start_error()}))}} | {restart, gleam@otp@supervision:restart()} | {significant, boolean()} | {type, gleam@erlang@atom:atom_()} | {shutdown, timeout_()}.
 
 -type timeout_() :: any().
 

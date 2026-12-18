@@ -96,30 +96,30 @@
  }
  ```").
 
--opaque supervisor(DWP, DWQ) :: {supervisor, supervisor_handle()} | {gleam_phantom, DWP, DWQ}.
+-opaque supervisor(DWN, DWO) :: {supervisor, supervisor_handle()} | {gleam_phantom, DWN, DWO}.
 
 -type supervisor_handle() :: any().
 
--type message(DWR, DWS) :: any() | {gleam_phantom, DWR, DWS}.
+-type message(DWP, DWQ) :: any() | {gleam_phantom, DWP, DWQ}.
 
--opaque builder(DWT, DWU) :: {builder, gleam@otp@supervision:child_type(), fun((DWT) -> {ok, gleam@otp@actor:started(DWU)} | {error, gleam@otp@actor:start_error()}), gleam@otp@supervision:restart(), integer(), integer(), gleam@option:option(gleam@erlang@process:name(message(DWT, DWU)))}.
+-opaque builder(DWR, DWS) :: {builder, gleam@otp@supervision:child_type(), fun((DWR) -> {ok, gleam@otp@actor:started(DWS)} | {error, gleam@otp@actor:start_error()}), gleam@otp@supervision:restart(), integer(), integer(), gleam@option:option(gleam@erlang@process:name(message(DWR, DWS)))}.
 
 -type erlang_start_flags() :: any().
 
--type erlang_supervisor_name(DWV, DWW) :: {local, gleam@erlang@process:name(message(DWV, DWW))}.
+-type erlang_supervisor_name(DWT, DWU) :: {local, gleam@erlang@process:name(message(DWT, DWU))}.
 
 -type strategy() :: simple_one_for_one.
 
--type erlang_start_flag(DWX) :: {strategy, strategy()} | {intensity, integer()} | {period, integer()} | {gleam_phantom, DWX}.
+-type erlang_start_flag(DWV) :: {strategy, strategy()} | {intensity, integer()} | {period, integer()} | {gleam_phantom, DWV}.
 
 -type erlang_child_spec() :: any().
 
--type erlang_child_spec_property(DWY, DWZ) :: {id, integer()} | {start, {gleam@erlang@atom:atom_(), gleam@erlang@atom:atom_(), list(fun((DWY) -> {ok, gleam@otp@actor:started(DWZ)} | {error, gleam@otp@actor:start_error()}))}} | {restart, gleam@otp@supervision:restart()} | {type, gleam@erlang@atom:atom_()} | {shutdown, timeout_()}.
+-type erlang_child_spec_property(DWW, DWX) :: {id, integer()} | {start, {gleam@erlang@atom:atom_(), gleam@erlang@atom:atom_(), list(fun((DWW) -> {ok, gleam@otp@actor:started(DWX)} | {error, gleam@otp@actor:start_error()}))}} | {restart, gleam@otp@supervision:restart()} | {type, gleam@erlang@atom:atom_()} | {shutdown, timeout_()}.
 
 -type timeout_() :: any().
 
 -file("src/gleam/otp/factory_supervisor.gleam", 151).
--spec get_by_name(gleam@erlang@process:name(message(DXF, DXG))) -> supervisor(DXF, DXG).
+-spec get_by_name(gleam@erlang@process:name(message(DXD, DXE))) -> supervisor(DXD, DXE).
 -doc(~" Get a reference to a supervisor using its registered name.
 
  If no supervisor has been started using this name then functions
@@ -136,7 +136,7 @@ get_by_name(Name) ->
     {supervisor, gleam_otp_external:identity(Name)}.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 178).
--spec worker_child(fun((DXM) -> {ok, gleam@otp@actor:started(DXN)} | {error, gleam@otp@actor:start_error()})) -> builder(DXM, DXN).
+-spec worker_child(fun((DXK) -> {ok, gleam@otp@actor:started(DXL)} | {error, gleam@otp@actor:start_error()})) -> builder(DXK, DXL).
 -doc(~" Configure a supervisor with a child-starting template function.
 
  You should use this unless the child processes are also supervisors.
@@ -148,7 +148,7 @@ worker_child(Template) ->
     {builder, {worker, 5000}, Template, transient, 2, 5, none}.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 199).
--spec supervisor_child(fun((DXR) -> {ok, gleam@otp@actor:started(DXS)} | {error, gleam@otp@actor:start_error()})) -> builder(DXR, DXS).
+-spec supervisor_child(fun((DXP) -> {ok, gleam@otp@actor:started(DXQ)} | {error, gleam@otp@actor:start_error()})) -> builder(DXP, DXQ).
 -doc(~" Configure a supervisor with a template that will start children that are
  also supervisors.
 
@@ -161,7 +161,7 @@ supervisor_child(Template) ->
     {builder, supervisor, Template, transient, 2, 5, none}.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 220).
--spec named(builder(DXW, DXX), gleam@erlang@process:name(message(DXW, DXX))) -> builder(DXW, DXX).
+-spec named(builder(DXU, DXV), gleam@erlang@process:name(message(DXU, DXV))) -> builder(DXU, DXV).
 -doc(~" Provide a name for the supervisor to be registered with when started,
  enabling it be more easily contacted by other processes. This is useful for
  enabling processes that can take over from an older one that has exited due
@@ -174,7 +174,7 @@ named(Builder, Name) ->
     {builder, erlang:element(2, Builder), erlang:element(3, Builder), erlang:element(4, Builder), erlang:element(5, Builder), erlang:element(6, Builder), {some, Name}}.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 238).
--spec restart_tolerance(builder(DYF, DYG), integer(), integer()) -> builder(DYF, DYG).
+-spec restart_tolerance(builder(DYD, DYE), integer(), integer()) -> builder(DYD, DYE).
 -doc(~" To prevent a supervisor from getting into an infinite loop of child
  process terminations and restarts, a maximum restart tolerance is
  defined using two integer values specified with keys intensity and
@@ -190,7 +190,7 @@ restart_tolerance(Builder, Intensity, Period) ->
     {builder, erlang:element(2, Builder), erlang:element(3, Builder), erlang:element(4, Builder), Intensity, Period, erlang:element(7, Builder)}.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 253).
--spec timeout(builder(DYL, DYM), integer()) -> builder(DYL, DYM).
+-spec timeout(builder(DYJ, DYK), integer()) -> builder(DYJ, DYK).
 -doc(~" Configure the amount of milliseconds a child has to shut down before
  being brutal killed by the supervisor.
 
@@ -208,7 +208,7 @@ timeout(Builder, Ms) ->
     end.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 270).
--spec restart_strategy(builder(DYR, DYS), gleam@otp@supervision:restart()) -> builder(DYR, DYS).
+-spec restart_strategy(builder(DYP, DYQ), gleam@otp@supervision:restart()) -> builder(DYP, DYQ).
 -doc(~" Configure the strategy for restarting children when they exit. See the
  documentation for the `supervision.Restart` for details.
 
@@ -225,7 +225,7 @@ restart_strategy(Builder, Restart_strategy) ->
     end.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 289).
--spec start(builder(DYX, DYY)) -> {ok, gleam@otp@actor:started(supervisor(DYX, DYY))} | {error, gleam@otp@actor:start_error()}.
+-spec start(builder(DYV, DYW)) -> {ok, gleam@otp@actor:started(supervisor(DYV, DYW))} | {error, gleam@otp@actor:start_error()}.
 -doc(~" Start a new supervisor process with the configuration and child template
  specified within the builder.
 
@@ -266,7 +266,7 @@ start(Builder) ->
     end.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 405).
--spec supervised(builder(DZW, DZX)) -> gleam@otp@supervision:child_specification(supervisor(DZW, DZX)).
+-spec supervised(builder(DZU, DZV)) -> gleam@otp@supervision:child_specification(supervisor(DZU, DZV)).
 -doc(~" Create a `ChildSpecification` that adds this supervisor as the child of
  another, making it fault tolerant and part of the application's supervision
  tree. You should prefer this to starting unsupervised supervisors with the
@@ -282,7 +282,7 @@ supervised(Builder) ->
     end).
 
 -file("src/gleam/otp/factory_supervisor.gleam", 414).
--spec start_child(supervisor(EAD, EAE), EAD) -> {ok, gleam@otp@actor:started(EAE)} | {error, gleam@otp@actor:start_error()}.
+-spec start_child(supervisor(EAB, EAC), EAB) -> {ok, gleam@otp@actor:started(EAC)} | {error, gleam@otp@actor:start_error()}.
 -doc(~" Start a new child using the supervisor's child template and the given
  argument. The start result of the child is returned.
 ").
@@ -317,7 +317,7 @@ init(Start_data) ->
     {ok, Start_data}.
 
 -file("src/gleam/otp/factory_supervisor.gleam", 455).
--spec start_child_callback(fun((EAW) -> {ok, gleam@otp@actor:started(EAX)} | {error, gleam@otp@actor:start_error()}), EAW) -> gleam@otp@internal@result2:result2(gleam@erlang@process:pid_(), EAX, gleam@otp@actor:start_error()).
+-spec start_child_callback(fun((EAU) -> {ok, gleam@otp@actor:started(EAV)} | {error, gleam@otp@actor:start_error()}), EAU) -> gleam@otp@internal@result2:result2(gleam@erlang@process:pid_(), EAV, gleam@otp@actor:start_error()).
 -doc(false).
 start_child_callback(Start, Argument) ->
     case Start(Argument) of

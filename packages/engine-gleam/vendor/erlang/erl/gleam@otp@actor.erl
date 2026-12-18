@@ -143,24 +143,24 @@
  }
  ```").
 
--type message(DAW) :: {message, DAW} | {system, gleam@otp@system:system_message()} | {unexpected, gleam@dynamic:dynamic_()}.
+-type message(DAU) :: {message, DAU} | {system, gleam@otp@system:system_message()} | {unexpected, gleam@dynamic:dynamic_()}.
 
--opaque next(DAX, DAY) :: {continue, DAX, gleam@option:option(gleam@erlang@process:selector(DAY))} | {stop, gleam@erlang@process:exit_reason()}.
+-opaque next(DAV, DAW) :: {continue, DAV, gleam@option:option(gleam@erlang@process:selector(DAW))} | {stop, gleam@erlang@process:exit_reason()}.
 
--type self(DAZ, DBA) :: {self, gleam@otp@system:mode(), gleam@erlang@process:pid_(), DAZ, gleam@erlang@process:selector(message(DBA)), gleam@otp@system:debug_state(), fun((DAZ, DBA) -> next(DAZ, DBA))}.
+-type self(DAX, DAY) :: {self, gleam@otp@system:mode(), gleam@erlang@process:pid_(), DAX, gleam@erlang@process:selector(message(DAY)), gleam@otp@system:debug_state(), fun((DAX, DAY) -> next(DAX, DAY))}.
 
--type started(DBB) :: {started, gleam@erlang@process:pid_(), DBB}.
+-type started(DAZ) :: {started, gleam@erlang@process:pid_(), DAZ}.
 
--opaque initialised(DBC, DBD, DBE) :: {initialised, DBC, gleam@option:option(gleam@erlang@process:selector(DBD)), DBE}.
+-opaque initialised(DBA, DBB, DBC) :: {initialised, DBA, gleam@option:option(gleam@erlang@process:selector(DBB)), DBC}.
 
--opaque builder(DBF, DBG, DBH) :: {builder, fun((gleam@erlang@process:subject(DBG)) -> {ok, initialised(DBF, DBG, DBH)} | {error, binary()}), integer(), fun((DBF, DBG) -> next(DBF, DBG)), gleam@option:option(gleam@erlang@process:name(DBG))}.
+-opaque builder(DBD, DBE, DBF) :: {builder, fun((gleam@erlang@process:subject(DBE)) -> {ok, initialised(DBD, DBE, DBF)} | {error, binary()}), integer(), fun((DBD, DBE) -> next(DBD, DBE)), gleam@option:option(gleam@erlang@process:name(DBE))}.
 
 -type start_error() :: init_timeout | {init_failed, binary()} | {init_exited, gleam@erlang@process:exit_reason()}.
 
--type start_init_message(DBI) :: {ack, {ok, DBI} | {error, binary()}} | {mon, gleam@erlang@process:down()}.
+-type start_init_message(DBG) :: {ack, {ok, DBG} | {error, binary()}} | {mon, gleam@erlang@process:down()}.
 
 -file("src/gleam/otp/actor.gleam", 185).
--spec continue(DBN) -> next(DBN, any()).
+-spec continue(DBL) -> next(DBL, any()).
 -doc(~" Indicate the actor should continue, processing any waiting or future messages.
 ").
 continue(State) ->
@@ -186,7 +186,7 @@ stop_abnormal(Reason) ->
     {stop, {abnormal, gleam_stdlib:identity(Reason)}}.
 
 -file("src/gleam/otp/actor.gleam", 210).
--spec with_selector(next(DBZ, DCA), gleam@erlang@process:selector(DCA)) -> next(DBZ, DCA).
+-spec with_selector(next(DBX, DBY), gleam@erlang@process:selector(DBY)) -> next(DBX, DBY).
 -doc(~" Provide a selector to change the messages that the actor is handling
  going forward. This replaces any selector that was previously given
  in the actor's `init` callback, or in any previous `Next` value.
@@ -201,7 +201,7 @@ with_selector(Value, Selector) ->
     end.
 
 -file("src/gleam/otp/actor.gleam", 268).
--spec initialised(DCG) -> initialised(DCG, any(), nil).
+-spec initialised(DCE) -> initialised(DCE, any(), nil).
 -doc(~" Takes the post-initialisation state of the actor. This state will be passed
  to the `on_message` callback each time a message is received.
 ").
@@ -209,7 +209,7 @@ initialised(State) ->
     {initialised, State, none, nil}.
 
 -file("src/gleam/otp/actor.gleam", 277).
--spec selecting(initialised(DCL, any(), DCN), gleam@erlang@process:selector(DCR)) -> initialised(DCL, DCR, DCN).
+-spec selecting(initialised(DCJ, any(), DCL), gleam@erlang@process:selector(DCP)) -> initialised(DCJ, DCP, DCL).
 -doc(~" Add a selector for the actor to receive messages with.
 
  If a message is received by the actor but not selected for with the
@@ -219,7 +219,7 @@ selecting(Initialised, Selector) ->
     {initialised, erlang:element(2, Initialised), {some, Selector}, erlang:element(4, Initialised)}.
 
 -file("src/gleam/otp/actor.gleam", 287).
--spec returning(initialised(DCW, DCX, any()), DDC) -> initialised(DCW, DCX, DDC).
+-spec returning(initialised(DCU, DCV, any()), DDA) -> initialised(DCU, DCV, DDA).
 -doc(~" Add the data to return to the parent process. This might be a subject that
  the actor will receive messages over.
 ").
@@ -227,7 +227,7 @@ returning(Initialised, Return) ->
     {initialised, erlang:element(2, Initialised), erlang:element(3, Initialised), Return}.
 
 -file("src/gleam/otp/actor.gleam", 329).
--spec new(DDG) -> builder(DDG, DDH, gleam@erlang@process:subject(DDH)).
+-spec new(DDE) -> builder(DDE, DDF, gleam@erlang@process:subject(DDF)).
 -doc(~" Create a builder for an actor without a custom initialiser. The actor
  returns a subject to the parent that can be used to send messages to the
  actor.
@@ -249,7 +249,7 @@ new(State) ->
     end, none}.
 
 -file("src/gleam/otp/actor.gleam", 358).
--spec new_with_initialiser(integer(), fun((gleam@erlang@process:subject(DDM)) -> {ok, initialised(DDO, DDM, DDP)} | {error, binary()})) -> builder(DDO, DDM, DDP).
+-spec new_with_initialiser(integer(), fun((gleam@erlang@process:subject(DDK)) -> {ok, initialised(DDM, DDK, DDN)} | {error, binary()})) -> builder(DDM, DDK, DDN).
 -doc(~" Create a builder for an actor with a custom initialiser that runs before
  the start function returns to the parent, and before the actor starts
  handling messages.
@@ -273,7 +273,7 @@ new_with_initialiser(Timeout, Initialise) ->
     end, none}.
 
 -file("src/gleam/otp/actor.gleam", 376).
--spec on_message(builder(DDY, DDZ, DEA), fun((DDY, DDZ) -> next(DDY, DDZ))) -> builder(DDY, DDZ, DEA).
+-spec on_message(builder(DDW, DDX, DDY), fun((DDW, DDX) -> next(DDW, DDX))) -> builder(DDW, DDX, DDY).
 -doc(~" Set the message handler for the actor. This callback function will be
  called each time the actor receives a message.
 
@@ -283,7 +283,7 @@ on_message(Builder, Handler) ->
     {builder, erlang:element(2, Builder), erlang:element(3, Builder), Handler, erlang:element(5, Builder)}.
 
 -file("src/gleam/otp/actor.gleam", 395).
--spec named(builder(DEJ, DEK, DEL), gleam@erlang@process:name(DEK)) -> builder(DEJ, DEK, DEL).
+-spec named(builder(DEH, DEI, DEJ), gleam@erlang@process:name(DEI)) -> builder(DEH, DEI, DEJ).
 -doc(~" Provide a name for the actor to be registered with when started, enabling
  it to receive messages via a named subject. This is useful for making
  processes that can take over from an older one that has exited due to a
@@ -315,13 +315,13 @@ exit_process(Reason) ->
     Reason.
 
 -file("src/gleam/otp/actor.gleam", 443).
--spec select_system_messages(gleam@erlang@process:selector(message(DEY))) -> gleam@erlang@process:selector(message(DEY)).
+-spec select_system_messages(gleam@erlang@process:selector(message(DEW))) -> gleam@erlang@process:selector(message(DEW)).
 select_system_messages(Selector) ->
     _pipe = Selector,
     gleam@erlang@process:select_record(_pipe, erlang:binary_to_atom(~"system"), 2, fun gleam_otp_external:convert_system_message/1).
 
 -file("src/gleam/otp/actor.gleam", 412).
--spec receive_message(self(any(), DEU)) -> message(DEU).
+-spec receive_message(self(any(), DES)) -> message(DES).
 receive_message(Self) ->
     Selector = case erlang:element(2, Self) of
         suspended ->
@@ -401,7 +401,7 @@ try_register_self(Name) ->
     end.
 
 -file("src/gleam/otp/actor.gleam", 522).
--spec initialise_actor(builder(any(), any(), DFR), gleam@erlang@process:pid_(), gleam@erlang@process:subject({ok, DFR} | {error, binary()})) -> gleam@erlang@process:exit_reason().
+-spec initialise_actor(builder(any(), any(), DFP), gleam@erlang@process:pid_(), gleam@erlang@process:subject({ok, DFP} | {error, binary()})) -> gleam@erlang@process:exit_reason().
 initialise_actor(Builder, Parent, Ack) ->
     Result = begin
         gleam@result:'try'(case erlang:element(5, Builder) of
@@ -441,7 +441,7 @@ initialise_actor(Builder, Parent, Ack) ->
     end.
 
 -file("src/gleam/otp/actor.gleam", 592).
--spec start(builder(any(), any(), DGE)) -> {ok, started(DGE)} | {error, start_error()}.
+-spec start(builder(any(), any(), DGC)) -> {ok, started(DGC)} | {error, start_error()}.
 -doc(~" Starts an actor from a given `Builder`. On failure, `start` returns a `StartError`").
 start(Builder) ->
     Timeout = erlang:element(3, Builder),
@@ -485,7 +485,7 @@ start(Builder) ->
     end.
 
 -file("src/gleam/otp/actor.gleam", 642).
--spec send(gleam@erlang@process:subject(DGL), DGL) -> nil.
+-spec send(gleam@erlang@process:subject(DGJ), DGJ) -> nil.
 -doc(~" Send a message over a given channel.
 
  This is a re-export of `process.send`, for the sake of convenience.
@@ -494,7 +494,7 @@ send(Subject, Msg) ->
     gleam@erlang@process:send(Subject, Msg).
 
 -file("src/gleam/otp/actor.gleam", 654).
--spec call(gleam@erlang@process:subject(DGN), integer(), fun((gleam@erlang@process:subject(DGP)) -> DGN)) -> DGP.
+-spec call(gleam@erlang@process:subject(DGL), integer(), fun((gleam@erlang@process:subject(DGN)) -> DGL)) -> DGN.
 -doc(~" Send a synchronous message and wait for a response from the receiving
  process.
 

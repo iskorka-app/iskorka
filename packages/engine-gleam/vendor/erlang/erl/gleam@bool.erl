@@ -208,7 +208,7 @@ to_string(Bool) ->
     end.
 
 -file("src/gleam/bool.gleam", 250).
--spec guard(boolean(), BTU, fun(() -> BTU)) -> BTU.
+-spec guard(boolean(), BTS, fun(() -> BTS)) -> BTS.
 -doc(~" Run a callback function if the given bool is `False`, otherwise return a
  default value.
 
@@ -273,7 +273,7 @@ guard(Requirement, Consequence, Alternative) ->
     end.
 
 -file("src/gleam/bool.gleam", 291).
--spec lazy_guard(boolean(), fun(() -> BTV), fun(() -> BTV)) -> BTV.
+-spec lazy_guard(boolean(), fun(() -> BTT), fun(() -> BTT)) -> BTT.
 -doc(~" Runs a callback function if the given bool is `True`, otherwise runs an
  alternative callback function.
 

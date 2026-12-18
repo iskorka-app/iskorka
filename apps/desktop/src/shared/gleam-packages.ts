@@ -43,7 +43,8 @@ export interface GleamPackageError {
   message: string;
 }
 
-export type GleamPackagesResult = { ok: true; installed: GleamPackage[] } | { ok: false; error: GleamPackageError };
+/** `problem`: the store could not be brought up to date at launch, and stays as it was. */
+export type GleamPackagesResult = { ok: true; installed: GleamPackage[]; problem?: GleamPackageError } | { ok: false; error: GleamPackageError };
 export type GleamSearchResult = { ok: true; results: FoundGleamPackage[] } | { ok: false; error: GleamPackageError };
 /** A package's versions on Hex, newest first. */
 export type GleamVersionsResult = { ok: true; versions: string[] } | { ok: false; error: GleamPackageError };

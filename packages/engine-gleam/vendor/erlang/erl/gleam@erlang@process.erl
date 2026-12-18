@@ -5,13 +5,13 @@
 
 -type pid_() :: any().
 
--opaque subject(CIS) :: {subject, pid_(), gleam@dynamic:dynamic_()} | {named_subject, name(CIS)}.
+-opaque subject(CIQ) :: {subject, pid_(), gleam@dynamic:dynamic_()} | {named_subject, name(CIQ)}.
 
--type name(CIT) :: any() | {gleam_phantom, CIT}.
+-type name(CIR) :: any() | {gleam_phantom, CIR}.
 
 -type do_not_leak() :: any().
 
--type selector(CIU) :: any() | {gleam_phantom, CIU}.
+-type selector(CIS) :: any() | {gleam_phantom, CIS}.
 
 -type exit_message() :: {exit_message, pid_(), exit_reason()}.
 
@@ -108,7 +108,7 @@ new_name(Prefix) ->
     gleam_erlang_ffi:new_name(Prefix).
 
 -file("src/gleam/erlang/process.gleam", 143).
--spec named_subject(name(CJB)) -> subject(CJB).
+-spec named_subject(name(CIZ)) -> subject(CIZ).
 -doc(~" Create a subject for a name, which can be used to send and receive messages.
 
  All subjects created for the same name behave identically and can be used
@@ -118,7 +118,7 @@ named_subject(Name) ->
     {named_subject, Name}.
 
 -file("src/gleam/erlang/process.gleam", 149).
--spec subject_name(subject(CJE)) -> {ok, name(CJE)} | {error, nil}.
+-spec subject_name(subject(CJC)) -> {ok, name(CJC)} | {error, nil}.
 -doc(~" Get the name of a subject, returning an error if it doesn't have one.
 ").
 subject_name(Subject) ->
@@ -162,7 +162,7 @@ subject_owner(Subject) ->
     end.
 
 -file("src/gleam/erlang/process.gleam", 214).
--spec send(subject(CJQ), CJQ) -> nil.
+-spec send(subject(CJO), CJO) -> nil.
 -doc(~" Send a message to a process using a `Subject`. The message must be of the
  type that the `Subject` accepts.
 
@@ -226,7 +226,7 @@ send(Subject, Message) ->
     nil.
 
 -file("src/gleam/erlang/process.gleam", 247).
--spec 'receive'(subject(CJS), integer()) -> {ok, CJS} | {error, nil}.
+-spec 'receive'(subject(CJQ), integer()) -> {ok, CJQ} | {error, nil}.
 -doc(~" Receive a message that has been sent to current process using the `Subject`.
 
  If there is not an existing message for the `Subject` in the process'
@@ -270,7 +270,7 @@ send(Subject, Message) ->
     end.
 
 -file("src/gleam/erlang/process.gleam", 272).
--spec receive_forever(subject(CKA)) -> CKA.
+-spec receive_forever(subject(CJY)) -> CJY.
 -doc(~" Receive a message that has been sent to current process using the `Subject`.
 
  Same as `receive` but waits forever and returns the message as is.").
@@ -286,7 +286,7 @@ new_selector() ->
     gleam_erlang_ffi:new_selector().
 
 -file("src/gleam/erlang/process.gleam", 321).
--spec selector_receive(selector(CKE), integer()) -> {ok, CKE} | {error, nil}.
+-spec selector_receive(selector(CKC), integer()) -> {ok, CKC} | {error, nil}.
 -doc(~" Receive a message that has been sent to current process using any of the
  `Subject`s that have been added to the `Selector` with the `select*`
  functions.
@@ -308,7 +308,7 @@ selector_receive(From, Within) ->
     gleam_erlang_ffi:select(From, Within).
 
 -file("src/gleam/erlang/process.gleam", 330).
--spec selector_receive_forever(selector(CKI)) -> CKI.
+-spec selector_receive_forever(selector(CKG)) -> CKG.
 -doc(~" Similar to the `select` function but will wait forever for a message to
  arrive rather than timing out after a specified amount of time.
 ").
@@ -316,7 +316,7 @@ selector_receive_forever(From) ->
     gleam_erlang_ffi:select(From).
 
 -file("src/gleam/erlang/process.gleam", 339).
--spec map_selector(selector(CKK), fun((CKK) -> CKM)) -> selector(CKM).
+-spec map_selector(selector(CKI), fun((CKI) -> CKK)) -> selector(CKK).
 -doc(~" Add a transformation function to a selector. When a message is received
  using this selector the transformation function is applied to the message.
 
@@ -327,7 +327,7 @@ map_selector(A, B) ->
     gleam_erlang_ffi:map_selector(A, B).
 
 -file("src/gleam/erlang/process.gleam", 348).
--spec merge_selector(selector(CKO), selector(CKO)) -> selector(CKO).
+-spec merge_selector(selector(CKM), selector(CKM)) -> selector(CKM).
 -doc(~" Merge one selector into another, producing a selector that contains the
  message handlers of both.
 
@@ -338,7 +338,7 @@ merge_selector(A, B) ->
     gleam_erlang_ffi:merge_selector(A, B).
 
 -file("src/gleam/erlang/process.gleam", 364).
--spec select_trapped_exits(selector(CKS), fun((exit_message()) -> CKS)) -> selector(CKS).
+-spec select_trapped_exits(selector(CKQ), fun((exit_message()) -> CKQ)) -> selector(CKQ).
 -doc(~" Add a handler for trapped exit messages. In order for these messages to be
  sent to the process when a linked process exits the process must call the
  `trap_exit` beforehand.
@@ -364,7 +364,7 @@ flush_messages() ->
     gleam_erlang_ffi:flush_messages().
 
 -file("src/gleam/erlang/process.gleam", 411).
--spec select_map(selector(CKZ), subject(CLB), fun((CLB) -> CKZ)) -> selector(CKZ).
+-spec select_map(selector(CKX), subject(CKZ), fun((CKZ) -> CKX)) -> selector(CKX).
 -doc(~" Add a new `Subject` to the `Selector` so that its messages can be selected
  from the receiver process inbox.
 
@@ -389,7 +389,7 @@ select_map(Selector, Subject, Transform) ->
     end.
 
 -file("src/gleam/erlang/process.gleam", 393).
--spec select(selector(CKV), subject(CKV)) -> selector(CKV).
+-spec select(selector(CKT), subject(CKT)) -> selector(CKT).
 -doc(~" Add a new `Subject` to the `Selector` so that its messages can be selected
  from the receiver process inbox.
 
@@ -403,7 +403,7 @@ select(Selector, Subject) ->
     end).
 
 -file("src/gleam/erlang/process.gleam", 426).
--spec deselect(selector(CLE), subject(any())) -> selector(CLE).
+-spec deselect(selector(CLC), subject(any())) -> selector(CLC).
 -doc(~" Remove a new `Subject` from the `Selector` so that its messages will not be
  selected from the receiver process inbox.
 ").
@@ -417,7 +417,7 @@ deselect(Selector, Subject) ->
     end.
 
 -file("src/gleam/erlang/process.gleam", 447).
--spec select_record(selector(CLJ), any(), integer(), fun((gleam@dynamic:dynamic_()) -> CLJ)) -> selector(CLJ).
+-spec select_record(selector(CLH), any(), integer(), fun((gleam@dynamic:dynamic_()) -> CLH)) -> selector(CLH).
 -doc(~" Add a handler to a selector for tuple messages with a given tag in the
  first position followed by a given number of fields.
 
@@ -433,7 +433,7 @@ select_record(Selector, Tag, Arity, Transform) ->
     gleam_erlang_ffi:insert_selector_handler(Selector, {Tag, Arity + 1}, Transform).
 
 -file("src/gleam/erlang/process.gleam", 467).
--spec select_other(selector(CLN), fun((gleam@dynamic:dynamic_()) -> CLN)) -> selector(CLN).
+-spec select_other(selector(CLL), fun((gleam@dynamic:dynamic_()) -> CLL)) -> selector(CLL).
 -doc(~" Add a catch-all handler to a selector that will be used when no other
  handler in a selector is suitable for a given message.
 
@@ -490,7 +490,7 @@ monitor(Pid) ->
     erlang:monitor(process, Pid).
 
 -file("src/gleam/erlang/process.gleam", 550).
--spec select_specific_monitor(selector(CLZ), monitor(), fun((down()) -> CLZ)) -> selector(CLZ).
+-spec select_specific_monitor(selector(CLX), monitor(), fun((down()) -> CLX)) -> selector(CLX).
 -doc(~" Select for a message sent for a given monitor.
 
  Each monitor handler added to a selector has a select performance cost,
@@ -504,7 +504,7 @@ select_specific_monitor(Selector, Monitor, Mapping) ->
     gleam_erlang_ffi:insert_selector_handler(Selector, Monitor, Mapping).
 
 -file("src/gleam/erlang/process.gleam", 564).
--spec select_monitors(selector(CMC), fun((down()) -> CMC)) -> selector(CMC).
+-spec select_monitors(selector(CMA), fun((down()) -> CMA)) -> selector(CMA).
 -doc(~" Select for any messages sent for any monitors set up by the select process.
 
  If you want to select for a specific message then use 
@@ -529,7 +529,7 @@ demonitor_process(Monitor) ->
     nil.
 
 -file("src/gleam/erlang/process.gleam", 598).
--spec deselect_specific_monitor(selector(CMF), monitor()) -> selector(CMF).
+-spec deselect_specific_monitor(selector(CMD), monitor()) -> selector(CMD).
 -doc(~" Remove a `Monitor` from a `Selector` prevoiusly added by
  [`select_specific_monitor`](#select_specific_monitor). If
  the `Monitor` is not in the `Selector` it will be returned
@@ -539,7 +539,7 @@ deselect_specific_monitor(Selector, Monitor) ->
     gleam_erlang_ffi:remove_selector_handler(Selector, Monitor).
 
 -file("src/gleam/erlang/process.gleam", 605).
--spec perform_call(subject(CMI), fun((subject(CMK)) -> CMI), fun((selector(CMK)) -> {ok, CMK} | {error, nil})) -> CMK.
+-spec perform_call(subject(CMG), fun((subject(CMI)) -> CMG), fun((selector(CMI)) -> {ok, CMI} | {error, nil})) -> CMI.
 perform_call(Subject, Make_request, Run_selector) ->
     Reply_subject = new_subject(),
     case subject_owner(Subject) of
@@ -599,7 +599,7 @@ perform_call(Subject, Make_request, Run_selector) ->
     end.
 
 -file("src/gleam/erlang/process.gleam", 695).
--spec call(subject(CMP), integer(), fun((subject(CMR)) -> CMP)) -> CMR.
+-spec call(subject(CMN), integer(), fun((subject(CMP)) -> CMN)) -> CMP.
 -doc(~" Send a message to a process and wait a given number of milliseconds for a
  reply.
 
@@ -662,7 +662,7 @@ call(Subject, Timeout, Make_request) ->
     end).
 
 -file("src/gleam/erlang/process.gleam", 712).
--spec call_forever(subject(CMT), fun((subject(CMV)) -> CMT)) -> CMV.
+-spec call_forever(subject(CMR), fun((subject(CMT)) -> CMR)) -> CMT.
 -doc(~" Send a message to a process and wait for a reply.
 
  # Panics
@@ -700,7 +700,7 @@ unlink(Pid) ->
     nil.
 
 -file("src/gleam/erlang/process.gleam", 751).
--spec send_after(subject(CNB), integer(), CNB) -> timer().
+-spec send_after(subject(CMZ), integer(), CMZ) -> timer().
 -doc(~" Send a message over a channel after a specified number of milliseconds.
 ").
 send_after(Subject, Delay, Message) ->

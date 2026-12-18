@@ -166,7 +166,7 @@ describe('a JavaScript tab with gleam_erlang among the packages', () => {
   beforeAll(async () => {
     const root = path.join(work, 'with-gleam-erlang');
     cpSync(vendorPaths.stdlibSources, path.join(root, 'gleam_stdlib', 'src'), { recursive: true });
-    writeFileSync(path.join(root, 'gleam_stdlib', 'gleam.toml'), 'name = "gleam_stdlib"\nversion = "1.2.0"\n');
+    writeFileSync(path.join(root, 'gleam_stdlib', 'gleam.toml'), 'name = "gleam_stdlib"\nversion = "1.3.2"\n');
     cpSync(path.join(vendorPaths.erlangSources, 'gleam', 'erlang'), path.join(root, 'gleam_erlang', 'src', 'gleam', 'erlang'), { recursive: true });
     cpSync(path.join(vendorPaths.erlangSources, 'gleam_erlang_ffi.erl'), path.join(root, 'gleam_erlang', 'src', 'gleam_erlang_ffi.erl'));
     writeFileSync(path.join(root, 'gleam_erlang', 'gleam.toml'), 'name = "gleam_erlang"\nversion = "1.3.0"\n\n[dependencies]\ngleam_stdlib = { path = "../gleam_stdlib" }\n');

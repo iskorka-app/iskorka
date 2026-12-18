@@ -29,9 +29,9 @@ let executor: RunExecutor;
 
 beforeAll(async () => {
   cpSync(path.join(FIXTURES, 'points'), path.join(work, 'points'), { recursive: true });
-  // The stdlib the app vendors, as the package gleam_stdlib 1.2.0.
+  // The stdlib the app vendors, as the package gleam_stdlib 1.3.2.
   cpSync(vendorPaths.stdlibSources, path.join(work, 'gleam_stdlib', 'src'), { recursive: true });
-  writeFileSync(path.join(work, 'gleam_stdlib', 'gleam.toml'), 'name = "gleam_stdlib"\nversion = "1.2.0"\n');
+  writeFileSync(path.join(work, 'gleam_stdlib', 'gleam.toml'), 'name = "gleam_stdlib"\nversion = "1.3.2"\n');
   const store = path.join(work, 'store');
   mkdirSync(path.join(store, 'src'), { recursive: true });
   writeFileSync(path.join(store, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\npoints = { path = "../points" }\ngleam_stdlib = { path = "../gleam_stdlib" }\n');

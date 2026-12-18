@@ -280,7 +280,7 @@
 
 -type decode_error() :: {decode_error, binary(), binary(), list(binary())}.
 
--opaque decoder(BVS) :: {decoder, fun((gleam@dynamic:dynamic_()) -> {BVS, list(decode_error())})}.
+-opaque decoder(BVQ) :: {decoder, fun((gleam@dynamic:dynamic_()) -> {BVQ, list(decode_error())})}.
 
 -type lookup() :: {found, gleam@dynamic:dynamic_()} | missing | invalid_index | invalid_key.
 
@@ -293,7 +293,7 @@ prefix_errors(Key, Errors) ->
     end).
 
 -file("src/gleam/dynamic/decode.gleam", 831).
--spec list(decoder(BYA)) -> decoder(list(BYA)).
+-spec list(decoder(BXY)) -> decoder(list(BXY)).
 -doc(~" A decoder that decodes lists where all elements are decoded with a given
  decoder.
 
@@ -315,7 +315,7 @@ list(Inner) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 476).
--spec continue_with_errors(fun((BWR) -> decoder(BWS)), gleam@dynamic:dynamic_(), BWR, list(decode_error())) -> {BWS, list(decode_error())}.
+-spec continue_with_errors(fun((BWP) -> decoder(BWQ)), gleam@dynamic:dynamic_(), BWP, list(decode_error())) -> {BWQ, list(decode_error())}.
 continue_with_errors(Next, Data, Field, Earlier) ->
     case (erlang:element(2, Next(Field)))(Data) of
         {Value, []} ->
@@ -343,7 +343,7 @@ missing_field_error(Key) ->
     [{decode_error, ~"Field", ~"Nothing", [gleam_stdlib:key_to_string(Key)]}].
 
 -file("src/gleam/dynamic/decode.gleam", 434).
--spec at(list(any()), decoder(BWH)) -> decoder(BWH).
+-spec at(list(any()), decoder(BWF)) -> decoder(BWF).
 -doc(~" A decoder that decodes a value that is nested within other values. For
  example, decoding a value that is within some deeply nested JSON objects.
 
@@ -403,7 +403,7 @@ at(Path, Inner) ->
     {decoder, gleam@list:fold_right(Path, Decode_inner, Step)}.
 
 -file("src/gleam/dynamic/decode.gleam", 351).
--spec subfield(list(any()), decoder(BVV), fun((BVV) -> decoder(BVX))) -> decoder(BVX).
+-spec subfield(list(any()), decoder(BVT), fun((BVT) -> decoder(BVV))) -> decoder(BVV).
 -doc(~" The same as [`field`](#field), except taking a path to the value rather
  than a field name.
 
@@ -448,7 +448,7 @@ subfield(Field_path, Field_decoder, Next) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 395).
--spec run(gleam@dynamic:dynamic_(), decoder(BWA)) -> {ok, BWA} | {error, list(decode_error())}.
+-spec run(gleam@dynamic:dynamic_(), decoder(BVY)) -> {ok, BVY} | {error, list(decode_error())}.
 -doc(~" Run a decoder on a `Dynamic` value, decoding the value if it is of the
  desired type, or returning errors.
 
@@ -475,7 +475,7 @@ run(Data, Decoder) ->
     end.
 
 -file("src/gleam/dynamic/decode.gleam", 509).
--spec success(BWW) -> decoder(BWW).
+-spec success(BWU) -> decoder(BWU).
 -doc(~" Finalise a decoder having successfully extracted a value.
 
  ## Examples
@@ -503,7 +503,7 @@ success(Data) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 555).
--spec field(any(), decoder(BXA), fun((BXA) -> decoder(BXC))) -> decoder(BXC).
+-spec field(any(), decoder(BWY), fun((BWY) -> decoder(BXA))) -> decoder(BXA).
 -doc(~" Run a decoder on a field of a `Dynamic` value, decoding the value if it is
  of the desired type, or returning errors. An error is returned if there is
  no field for the specified key.
@@ -567,7 +567,7 @@ field(Field_name, Field_decoder, Next) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 659).
--spec optional_step(gleam@dynamic:dynamic_(), any(), BXR, fun((gleam@dynamic:dynamic_()) -> {BXR, list(decode_error())})) -> {BXR, list(decode_error())}.
+-spec optional_step(gleam@dynamic:dynamic_(), any(), BXP, fun((gleam@dynamic:dynamic_()) -> {BXP, list(decode_error())})) -> {BXP, list(decode_error())}.
 optional_step(Data, Key, Default, Inner) ->
     case gleam_stdlib:lookup_field(Data, Key) of
         {found, Child} ->
@@ -590,7 +590,7 @@ optional_step(Data, Key, Default, Inner) ->
     end.
 
 -file("src/gleam/dynamic/decode.gleam", 610).
--spec optional_field(any(), BXG, decoder(BXG), fun((BXG) -> decoder(BXI))) -> decoder(BXI).
+-spec optional_field(any(), BXE, decoder(BXE), fun((BXE) -> decoder(BXG))) -> decoder(BXG).
 -doc(~" Run a decoder on a field of a `Dynamic` value, decoding the value if it is
  of the desired type, or returning errors. The given default value is
  returned if there is no field for the specified key.
@@ -630,7 +630,7 @@ optional_field(Key, Default, Field_decoder, Next) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 646).
--spec optionally_at(list(any()), BXN, decoder(BXN)) -> decoder(BXN).
+-spec optionally_at(list(any()), BXL, decoder(BXL)) -> decoder(BXL).
 -doc(~" A decoder that decodes a value that is nested within other values. For
  example, decoding a value that is within some deeply nested JSON objects.
 
@@ -720,7 +720,7 @@ decode_float(Data) ->
     end.
 
 -file("src/gleam/dynamic/decode.gleam", 862).
--spec dict(decoder(BYK), decoder(BYM)) -> decoder(gleam@dict:dict(BYK, BYM)).
+-spec dict(decoder(BYI), decoder(BYK)) -> decoder(gleam@dict:dict(BYI, BYK)).
 -doc(~" A decoder that decodes dicts where all keys and values are decoded with
  given decoders.
 
@@ -760,7 +760,7 @@ dict(Key, Value) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 910).
--spec optional(decoder(BZB)) -> decoder(gleam@option:option(BZB)).
+-spec optional(decoder(BYZ)) -> decoder(gleam@option:option(BYZ)).
 -doc(~" A decoder that decodes nullable values of a type decoded by with a given
  decoder.
 
@@ -794,7 +794,7 @@ optional(Inner) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 933).
--spec map(decoder(BZF), fun((BZF) -> BZH)) -> decoder(BZH).
+-spec map(decoder(BZD), fun((BZD) -> BZF)) -> decoder(BZF).
 -doc(~" Apply a transformation function to any value decoded by the decoder.
 
  ## Examples
@@ -812,7 +812,7 @@ map(Decoder, Transformer) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 942).
--spec map_errors(decoder(BZJ), fun((list(decode_error())) -> list(decode_error()))) -> decoder(BZJ).
+-spec map_errors(decoder(BZH), fun((list(decode_error())) -> list(decode_error()))) -> decoder(BZH).
 -doc(~" Apply a transformation function to any errors returned by the decoder.
 ").
 map_errors(Decoder, Transformer) ->
@@ -822,7 +822,7 @@ map_errors(Decoder, Transformer) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 966).
--spec collapse_errors(decoder(BZO), binary()) -> decoder(BZO).
+-spec collapse_errors(decoder(BZM), binary()) -> decoder(BZM).
 -doc(~" Replace all errors produced by a decoder with one single error for a named
  expected type.
 
@@ -850,7 +850,7 @@ collapse_errors(Decoder, Name) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 980).
--spec then(decoder(BZR), fun((BZR) -> decoder(BZT))) -> decoder(BZT).
+-spec then(decoder(BZP), fun((BZP) -> decoder(BZR))) -> decoder(BZR).
 -doc(~" Create a new decoder based upon the value of a previous decoder.
 
  This may be useful to run one previous decoder to use in further decoding.
@@ -870,7 +870,7 @@ then(Decoder, Next) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 1023).
--spec run_decoders(gleam@dynamic:dynamic_(), {CAB, list(decode_error())}, list(decoder(CAB))) -> {CAB, list(decode_error())}.
+-spec run_decoders(gleam@dynamic:dynamic_(), {BZZ, list(decode_error())}, list(decoder(BZZ))) -> {BZZ, list(decode_error())}.
 run_decoders(Data, Failure, Decoders) ->
     case Decoders of
         [] ->
@@ -888,7 +888,7 @@ run_decoders(Data, Failure, Decoders) ->
     end.
 
 -file("src/gleam/dynamic/decode.gleam", 1010).
--spec one_of(decoder(BZW), list(decoder(BZW))) -> decoder(BZW).
+-spec one_of(decoder(BZU), list(decoder(BZU))) -> decoder(BZU).
 -doc(~" Create a new decoder from several other decoders. Each of the inner
  decoders is run in turn, and the value from the first to succeed is used.
 
@@ -920,7 +920,7 @@ one_of(First, Alternatives) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 1056).
--spec failure(CAG, binary()) -> decoder(CAG).
+-spec failure(CAE, binary()) -> decoder(CAE).
 -doc(~" Define a decoder that always fails.
 
  The first parameter is a \"placeholder\" value, which is some default value that the
@@ -942,7 +942,7 @@ failure(Placeholder, Name) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 1099).
--spec new_primitive_decoder(binary(), fun((gleam@dynamic:dynamic_()) -> {ok, CAI} | {error, CAI})) -> decoder(CAI).
+-spec new_primitive_decoder(binary(), fun((gleam@dynamic:dynamic_()) -> {ok, CAG} | {error, CAG})) -> decoder(CAG).
 -doc(~" Create a decoder for a new data type from a decoding function.
 
  This function is used for new primitive types. For example, you might
@@ -994,7 +994,7 @@ new_primitive_decoder(Name, Decoding_function) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 1134).
--spec recursive(fun(() -> decoder(CAM))) -> decoder(CAM).
+-spec recursive(fun(() -> decoder(CAK))) -> decoder(CAK).
 -doc(~" Create a decoder that can refer to itself, useful for decoding deeply
  nested data.
 
@@ -1025,7 +1025,7 @@ recursive(Inner) ->
     end}.
 
 -file("src/gleam/dynamic/decode.gleam", 1153).
--spec identity(CAQ) -> CAQ.
+-spec identity(CAO) -> CAO.
 -doc(false).
 identity(Value) ->
     Value.

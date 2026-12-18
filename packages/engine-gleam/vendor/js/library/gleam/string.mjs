@@ -18,12 +18,13 @@ import {
   uppercase,
   less_than,
   string_grapheme_slice as grapheme_slice,
-  string_byte_slice as unsafe_byte_slice,
+  string_unit_slice as unsafe_code_unit_slice,
   crop_string as crop,
-  byte_size,
+  length as code_unit_size,
   contains_string as contains,
   starts_with,
   ends_with,
+  split as do_split,
   pop_grapheme,
   graphemes as to_graphemes,
   split_once,
@@ -34,12 +35,14 @@ import {
   utf_codepoint_list_to_string as from_utf_codepoints,
   utf_codepoint_to_int,
   inspect as do_inspect,
+  byte_size,
   string_remove_prefix as remove_prefix,
   string_remove_suffix as remove_suffix,
 } from "../gleam_stdlib.mjs";
 
 export {
   byte_size,
+  code_unit_size,
   contains,
   crop,
   ends_with,
@@ -57,6 +60,9 @@ export {
   uppercase,
   utf_codepoint_to_int,
 };
+
+class All extends $CustomType {}
+const SplitDirection$All$const = new All();
 
 class Leading extends $CustomType {}
 const Direction$Leading$const = new Leading();
@@ -221,11 +227,11 @@ export function drop_start(string, num_graphemes) {
     return string;
   } else {
     let prefix = grapheme_slice(string, 0, num_graphemes);
-    let prefix_size = byte_size(prefix);
-    return unsafe_byte_slice(
+    let prefix_size = code_unit_size(prefix);
+    return unsafe_code_unit_slice(
       string,
       prefix_size,
-      byte_size(string) - prefix_size,
+      code_unit_size(string) - prefix_size,
     );
   }
 }
@@ -278,14 +284,11 @@ function to_graphemes_loop(loop$string, loop$acc) {
  *   == ["home", "gleam", "desktop", ""]
  * ```
  */
-export function split(x, substring) {
+export function split(string, substring) {
   if (substring === "") {
-    return to_graphemes(x);
+    return to_graphemes(string);
   } else {
-    let _pipe = x;
-    let _pipe$1 = $string_tree.from_string(_pipe);
-    let _pipe$2 = $string_tree.split(_pipe$1, substring);
-    return $list.map(_pipe$2, $string_tree.to_string);
+    return do_split(string, substring, SplitDirection$All$const);
   }
 }
 

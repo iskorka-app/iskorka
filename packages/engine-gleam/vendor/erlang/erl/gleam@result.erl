@@ -51,7 +51,7 @@ is_error(Result) ->
     end.
 
 -file("src/gleam/result.gleam", 60).
--spec map({ok, CSH} | {error, CSI}, fun((CSH) -> CSL)) -> {ok, CSL} | {error, CSI}.
+-spec map({ok, CSF} | {error, CSG}, fun((CSF) -> CSJ)) -> {ok, CSJ} | {error, CSG}.
 -doc(~" Updates a value held within the `Ok` of a result by calling a given function
  on it.
 
@@ -78,7 +78,7 @@ map(Result, Fun) ->
     end.
 
 -file("src/gleam/result.gleam", 83).
--spec map_error({ok, CSO} | {error, CSP}, fun((CSP) -> CSS)) -> {ok, CSO} | {error, CSS}.
+-spec map_error({ok, CSM} | {error, CSN}, fun((CSN) -> CSQ)) -> {ok, CSM} | {error, CSQ}.
 -doc(~" Updates a value held within the `Error` of a result by calling a given function
  on it.
 
@@ -105,7 +105,7 @@ map_error(Result, Fun) ->
     end.
 
 -file("src/gleam/result.gleam", 109).
--spec flatten({ok, {ok, CSV} | {error, CSW}} | {error, CSW}) -> {ok, CSV} | {error, CSW}.
+-spec flatten({ok, {ok, CST} | {error, CSU}} | {error, CSU}) -> {ok, CST} | {error, CSU}.
 -doc(~" Merges a nested `Result` into a single layer.
 
  ## Examples
@@ -132,7 +132,7 @@ flatten(Result) ->
     end.
 
 -file("src/gleam/result.gleam", 143).
--spec 'try'({ok, CTD} | {error, CTE}, fun((CTD) -> {ok, CTH} | {error, CTE})) -> {ok, CTH} | {error, CTE}.
+-spec 'try'({ok, CTB} | {error, CTC}, fun((CTB) -> {ok, CTF} | {error, CTC})) -> {ok, CTF} | {error, CTC}.
 -doc(~" \"Updates\" an `Ok` result by passing its value to a function that yields a result,
  and returning the yielded result. (This may \"replace\" the `Ok` with an `Error`.)
 
@@ -170,7 +170,7 @@ flatten(Result) ->
     end.
 
 -file("src/gleam/result.gleam", 166).
--spec unwrap({ok, CTM} | {error, any()}, CTM) -> CTM.
+-spec unwrap({ok, CTK} | {error, any()}, CTK) -> CTK.
 -doc(~" Extracts the `Ok` value from a result, returning a default value if the result
  is an `Error`.
 
@@ -194,7 +194,7 @@ unwrap(Result, Default) ->
     end.
 
 -file("src/gleam/result.gleam", 186).
--spec lazy_unwrap({ok, CTQ} | {error, any()}, fun(() -> CTQ)) -> CTQ.
+-spec lazy_unwrap({ok, CTO} | {error, any()}, fun(() -> CTO)) -> CTO.
 -doc(~" Extracts the `Ok` value from a result, evaluating the default function if the result
  is an `Error`.
 
@@ -218,7 +218,7 @@ lazy_unwrap(Result, Default) ->
     end.
 
 -file("src/gleam/result.gleam", 206).
--spec unwrap_error({ok, any()} | {error, CTV}, CTV) -> CTV.
+-spec unwrap_error({ok, any()} | {error, CTT}, CTT) -> CTT.
 -doc(~" Extracts the `Error` value from a result, returning a default value if the result
  is an `Ok`.
 
@@ -242,7 +242,7 @@ unwrap_error(Result, Default) ->
     end.
 
 -file("src/gleam/result.gleam", 233).
--spec 'or'({ok, CTY} | {error, CTZ}, {ok, CTY} | {error, CTZ}) -> {ok, CTY} | {error, CTZ}.
+-spec 'or'({ok, CTW} | {error, CTX}, {ok, CTW} | {error, CTX}) -> {ok, CTW} | {error, CTX}.
 -doc(~" Returns the first value if it is `Ok`, otherwise returns the second value.
 
  ## Examples
@@ -273,7 +273,7 @@ unwrap_error(Result, Default) ->
     end.
 
 -file("src/gleam/result.gleam", 263).
--spec lazy_or({ok, CUG} | {error, CUH}, fun(() -> {ok, CUG} | {error, CUH})) -> {ok, CUG} | {error, CUH}.
+-spec lazy_or({ok, CUE} | {error, CUF}, fun(() -> {ok, CUE} | {error, CUF})) -> {ok, CUE} | {error, CUF}.
 -doc(~" Returns the first value if it is `Ok`, otherwise evaluates the given function for a fallback value.
 
  If you need access to the initial error value, use `result.try_recover`.
@@ -307,7 +307,7 @@ lazy_or(First, Second) ->
     end.
 
 -file("src/gleam/result.gleam", 287).
--spec all(list({ok, CUO} | {error, CUP})) -> {ok, list(CUO)} | {error, CUP}.
+-spec all(list({ok, CUM} | {error, CUN})) -> {ok, list(CUM)} | {error, CUN}.
 -doc(~" Combines a list of results into a single result.
  If all elements in the list are `Ok` then returns an `Ok` holding the list of values.
  If any element is `Error` then returns the first error.
@@ -328,7 +328,7 @@ all(Results) ->
     end).
 
 -file("src/gleam/result.gleam", 307).
--spec partition_loop(list({ok, CVD} | {error, CVE}), list(CVD), list(CVE)) -> {list(CVD), list(CVE)}.
+-spec partition_loop(list({ok, CVB} | {error, CVC}), list(CVB), list(CVC)) -> {list(CVB), list(CVC)}.
 partition_loop(Results, Oks, Errors) ->
     case Results of
         [] ->
@@ -342,7 +342,7 @@ partition_loop(Results, Oks, Errors) ->
     end.
 
 -file("src/gleam/result.gleam", 303).
--spec partition(list({ok, CUW} | {error, CUX})) -> {list(CUW), list(CUX)}.
+-spec partition(list({ok, CUU} | {error, CUV})) -> {list(CUU), list(CUV)}.
 -doc(~" Given a list of results, returns a pair where the first element is a list
  of all the values inside `Ok` and the second element is a list with all the
  values inside `Error`. The values in both lists appear in reverse order with
@@ -359,7 +359,7 @@ partition(Results) ->
     partition_loop(Results, [], []).
 
 -file("src/gleam/result.gleam", 327).
--spec replace({ok, any()} | {error, CVM}, CVP) -> {ok, CVP} | {error, CVM}.
+-spec replace({ok, any()} | {error, CVK}, CVN) -> {ok, CVN} | {error, CVK}.
 -doc(~" Replace the value within a result
 
  ## Examples
@@ -382,7 +382,7 @@ replace(Result, Value) ->
     end.
 
 -file("src/gleam/result.gleam", 346).
--spec replace_error({ok, CVS} | {error, any()}, CVW) -> {ok, CVS} | {error, CVW}.
+-spec replace_error({ok, CVQ} | {error, any()}, CVU) -> {ok, CVQ} | {error, CVU}.
 -doc(~" Replace the error within a result
 
  ## Examples
@@ -405,7 +405,7 @@ replace_error(Result, Error) ->
     end.
 
 -file("src/gleam/result.gleam", 361).
--spec values(list({ok, CVZ} | {error, any()})) -> list(CVZ).
+-spec values(list({ok, CVX} | {error, any()})) -> list(CVX).
 -doc(~" Given a list of results, returns only the values inside `Ok`.
 
  ## Examples
@@ -420,7 +420,7 @@ values(Results) ->
     end).
 
 -file("src/gleam/result.gleam", 397).
--spec try_recover({ok, CWF} | {error, CWG}, fun((CWG) -> {ok, CWF} | {error, CWJ})) -> {ok, CWF} | {error, CWJ}.
+-spec try_recover({ok, CWD} | {error, CWE}, fun((CWE) -> {ok, CWD} | {error, CWH})) -> {ok, CWD} | {error, CWH}.
 -doc(~" Updates a value held within the `Error` of a result by calling a given function
  on it, where the given function also returns a result. The two results are
  then merged together into one result.
