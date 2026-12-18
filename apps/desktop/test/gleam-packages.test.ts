@@ -105,14 +105,24 @@ describe('Gleam package store', () => {
     expect(existsSync(path.join(root, 'src'))).toBe(true);
   }, GLEAM_TIMEOUT_MS);
 
+  it('should answer with the reason when the store cannot be written', async () => {
+    const blocked = path.join(work, 'blocked');
+    writeFileSync(blocked, 'a file where the store would be');
+    const store = new GleamPackageStore({ root: path.join(blocked, 'store'), gleam: GLEAM, pinned: PINNED, environment: async () => ({}) });
+
+    const result = await store.install(['gleam_json']);
+
+    expect(result.ok ? '' : result.error).toMatchObject({ code: 'EGLEAM', message: expect.stringMatching(/ENOTDIR|EEXIST|ENOENT/) });
+  });
+
   it('should not install or remove a package the app comes with', async () => {
     const store = fixtureStore('pinned');
     expect(await store.install(['gleam_stdlib@1'])).toEqual({ ok: false, error: { code: 'EINVALIDSPEC', message: 'gleam_stdlib comes with the app.' } });
     expect(await store.remove(['gleam_erlang', 'gleam_otp'])).toEqual({ ok: false, error: { code: 'EINVALIDSPEC', message: 'gleam_erlang, gleam_otp come with the app.' } });
   });
 
-  // network: the one test that reaches hex.pm.
-  it('should install a Hex package with gleam add, keeping the pinned stdlib', async () => {
+  // The one test that reaches hex.pm.
+  it('network: should install a Hex package with gleam add, keeping the pinned stdlib', async () => {
     const root = path.join(work, 'hex', 'store');
     const store = new GleamPackageStore({ root, gleam: GLEAM, pinned: PINNED, environment: async () => ({}) });
 

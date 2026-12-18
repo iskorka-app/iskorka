@@ -89,7 +89,10 @@ export class GleamPackageStore {
   }
 
   #enqueue(task: () => Promise<GleamPackagesResult>): Promise<GleamPackagesResult> {
-    const result = this.#queue.then(task, task);
+    // A store that cannot be written (a full disk, no permission) answers as gleam would: with the reason.
+    const settled = (): Promise<GleamPackagesResult> =>
+      task().catch((error: unknown) => ({ ok: false, error: { code: 'EGLEAM', message: error instanceof Error ? error.message : String(error) } }));
+    const result = this.#queue.then(settled, settled);
     this.#queue = result;
     return result;
   }
