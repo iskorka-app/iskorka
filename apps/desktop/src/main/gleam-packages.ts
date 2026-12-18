@@ -38,6 +38,14 @@ export interface ErlangToolchain {
   key: string;
 }
 
+/** A terminal's colour and style codes, which gleam's text should not carry into the panel. */
+// oxlint-disable-next-line no-control-regex -- the escape character is what is matched
+const ANSI_ESCAPE = /\u001b\[[0-9;]*m/g;
+
+/** What gleam says when a request to Hex did not get through; it names the request, not why. */
+const UNREACHABLE = /error sending\s+request for url/;
+const UNREACHABLE_HINT = 'Could not reach Hex. Check the network, or set HTTPS_PROXY in the Environment variables panel.';
+
 /** Beside the Erlang build: the toolchain and the manifest it was built with. */
 const ERLANG_STAMP = 'iskorka-toolchain.json';
 
@@ -189,11 +197,15 @@ export class GleamPackageStore {
     return { ok: true, installed: this.#installed() };
   }
 
-  /** gleam's text of what went wrong; undefined when it succeeded. */
+  /** gleam's text of what went wrong, as plain text; undefined when it succeeded. */
   async #gleam(args: string[], env: NodeJS.ProcessEnv): Promise<string | undefined> {
-    const result = await runCommand(commandFor(this.#options.gleam, args), { cwd: this.#options.root, env, timeoutMs: GLEAM_TIMEOUT_MS });
+    // FORCE_COLOR (a terminal's, Playwright's) has gleam colour its text even into a pipe.
+    const { FORCE_COLOR: _forced, ...plain } = env;
+    const result = await runCommand(commandFor(this.#options.gleam, args), { cwd: this.#options.root, env: { ...plain, NO_COLOR: '1' }, timeoutMs: GLEAM_TIMEOUT_MS });
     if (result.code === 0) return undefined;
-    return (result.stderr.trim() || result.stdout.trim() || `gleam ${args[0]} stopped (exit code ${result.code ?? 'none'})`).replace(/\r\n/g, '\n');
+    const text = result.stderr.trim() || result.stdout.trim() || `gleam ${args[0]} stopped (exit code ${result.code ?? 'none'})`;
+    const plainText = text.replace(ANSI_ESCAPE, '').replace(/\r\n/g, '\n');
+    return UNREACHABLE.test(plainText) ? `${plainText}\n\n${UNREACHABLE_HINT}` : plainText;
   }
 
   /** The project as gleam wants it: gleam.toml with the pins, and a src/ of its own, empty. */

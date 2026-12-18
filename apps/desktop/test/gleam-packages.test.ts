@@ -68,7 +68,7 @@ describe('Gleam package store', () => {
   // gleam reaches hex.pm through the app's environment variables, as the
   // user set them: a dead proxy there fails the install.
   it("should give gleam the app's environment, and gleam's text when a change fails", async () => {
-    const store = fixtureStore('failed', DEAD_PROXY);
+    const store = fixtureStore('failed', { ...DEAD_PROXY, FORCE_COLOR: '1' });
     writeFileSync(path.join(store.root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\na = { path = "../a" }\nb = { path = "../b" }\n');
     expect((await store.remove(['b'])).ok).toBe(true);
     const files = ['gleam.toml', 'manifest.toml'].map((file) => path.join(store.root, file));
@@ -78,6 +78,10 @@ describe('Gleam package store', () => {
 
     expect(result.ok).toBe(false);
     expect(result.ok ? '' : result.error.message).toMatch(/Dependency resolution failed[\s\S]*gleam_json/);
+    // gleam colours its text with FORCE_COLOR set (a terminal, Playwright), even into a pipe: the panel shows plain text.
+    expect(result.ok ? '' : result.error.message).not.toContain('\u001b[');
+    // gleam names only the request that failed: the panel says what to check.
+    expect(result.ok ? '' : result.error.message).toMatch(/\n\nCould not reach Hex\. Check the network, or set HTTPS_PROXY in the Environment variables panel\.$/);
     expect(files.map((file) => readFileSync(file, 'utf8'))).toEqual(before);
   }, GLEAM_TIMEOUT_MS);
 
