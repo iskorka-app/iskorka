@@ -112,6 +112,21 @@ test("should carry a native gleam that runs, of the vendored compiler's version"
   expect(execFileSync(gleam, ['--version'], { encoding: 'utf8' }).trim()).toBe(`gleam ${version}`);
 });
 
+// The one test where an install from hex.pm reaches a value in a tab: the
+// gleam the app carries adds the package to the profile's store, builds it,
+// and the tab runs again with it.
+test('should install a Gleam package from Hex with the gleam it carries and run it in a tab', async () => {
+  const { window: page, errors } = await launchPackaged('import gleam/json\njson.to_string(json.object([#("a", json.int(1))]))', 'gleam-js');
+  await expect(outputLine(page, 1).getByTestId('line-error')).toContainText('likely gleam_json', { timeout: 30_000 });
+
+  const installed = await page.evaluate(() => window.iskorka.installGleamPackages(['gleam_json']));
+
+  expect(installed).toMatchObject({ ok: true, installed: [{ name: 'gleam_json' }] });
+  // A String as Gleam writes it: quoted, its quotes escaped.
+  await expect(outputLine(page, 2)).toHaveText('"{\\"a\\":1}"', { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
 // Ad hoc, but the whole bundle: a downloaded copy is then "not verified" for
 // Gatekeeper and opens from System Settings, instead of being "damaged".
 test('should be signed ad hoc as a whole bundle', () => {
