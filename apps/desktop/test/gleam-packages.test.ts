@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { writeStdlibPackage } from '../../../packages/engine-gleam/test/helpers/stdlib-package.ts';
 import { GleamPackageStore } from '../src/main/gleam-packages.ts';
+import { gleamProgressText } from '../src/shared/gleam-packages.ts';
+import type { GleamPackagesProgress } from '../src/shared/gleam-packages.ts';
 
 // The package store of Gleam tabs, with the native gleam the app ships.
 // Fixtures are path dependencies, so only the test marked as such needs
@@ -144,6 +148,64 @@ describe('Gleam package store', () => {
     expect(await store.remove(['gleam_erlang', 'gleam_otp'])).toEqual({ ok: false, error: { code: 'EINVALIDSPEC', message: 'gleam_erlang, gleam_otp come with the app.' } });
   });
 
+  it('should report the step a change is at, and null once it is over', async () => {
+    const steps: Array<GleamPackagesProgress | null> = [];
+    const store = new GleamPackageStore({ root: path.join(work, 'steps', 'store'), gleam: GLEAM, pinned: PINNED, environment: async () => DEAD_PROXY, onProgress: (progress) => steps.push(progress) });
+
+    await store.install(['gleam_json']);
+
+    expect(steps).toEqual([{ action: 'install', target: 'gleam_json', step: 'resolve' }, null]);
+  }, GLEAM_TIMEOUT_MS);
+
+  // On quit: a gleam left running would go on writing the store after the app is gone.
+  it('should stop a change in progress, putting both files back, and refuse the next one', async () => {
+    const silent = net.createServer(() => undefined);
+    await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
+    const proxy = `http://127.0.0.1:${(silent.address() as AddressInfo).port}`;
+    const store = fixtureStore('stop', { ...DEAD_PROXY, HTTPS_PROXY: proxy, https_proxy: proxy });
+    writeFileSync(path.join(store.root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\na = { path = "../a" }\n');
+    expect((await store.list()).ok).toBe(true);
+    const before = readFileSync(path.join(store.root, 'gleam.toml'), 'utf8');
+    const started = Date.now();
+
+    const installing = store.install(['gleam_json']);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    store.stop();
+
+    expect((await installing).ok).toBe(false);
+    expect(Date.now() - started).toBeLessThan(20_000);
+    expect(readFileSync(path.join(store.root, 'gleam.toml'), 'utf8')).toBe(before);
+    expect(await store.remove(['a'])).toMatchObject({ ok: false });
+    silent.close();
+  }, GLEAM_TIMEOUT_MS);
+
+  // A build stopped by quitting leaves the packages half compiled: Gleam tabs would not find their modules.
+  it('should build again on recovery when the last build did not finish, and only then', async () => {
+    const folder = path.join(work, 'recover');
+    cpSync(FIXTURES, folder, { recursive: true });
+    const root = path.join(folder, 'store');
+    mkdirSync(path.join(root, 'src'));
+    writeFileSync(path.join(root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\n');
+    const local = new GleamPackageStore({ root, gleam: GLEAM, pinned: PINNED, environment: async () => DEAD_PROXY, localPackages: { a: path.join(folder, 'a') } });
+    expect((await local.install(['a'])).ok).toBe(true);
+    expect(await local.recover()).toEqual({ rebuilt: false });
+    rmSync(path.join(local.javascriptBuild, 'a'), { recursive: true });
+    rmSync(path.join(local.javascriptBuild, 'iskorka-build.json'));
+
+    expect(await local.recover()).toEqual({ rebuilt: true });
+
+    expect(existsSync(path.join(local.javascriptBuild, 'a', '_gleam_artefacts'))).toBe(true);
+    expect(await local.recover()).toEqual({ rebuilt: false });
+  }, GLEAM_TIMEOUT_MS);
+
+  it('should name the step in the panel', () => {
+    expect(gleamProgressText({ action: 'install', target: 'lustre', step: 'resolve' })).toBe('Installing lustre…');
+    expect(gleamProgressText({ action: 'install', target: 'lustre', step: 'javascript' })).toBe('Installing lustre: compiling for JavaScript…');
+    expect(gleamProgressText({ action: 'remove', target: 'lustre', step: 'erlang' })).toBe('Removing lustre: compiling for Erlang…');
+    expect(gleamProgressText({ action: 'install', target: 'mist', step: 'rebar3' })).toBe('Installing mist: getting rebar3…');
+    expect(gleamProgressText({ action: 'rebuild', target: null, step: 'javascript' })).toBe('Rebuilding the packages: compiling for JavaScript…');
+  });
+
   // The one test that reaches hex.pm.
   it('network: should install a Hex package with gleam add, keeping the pinned stdlib', async () => {
     const root = path.join(work, 'hex', 'store');
@@ -162,7 +224,7 @@ const erlcOnPath = (process.env.PATH ?? '').split(path.delimiter).some((folder) 
 
 describe.skipIf(!erlcOnPath)('Gleam package store on the BEAM', () => {
   /** A store whose folders give points and the vendored stdlib, built for Erlang with this machine's erlc as the toolchain `key`. */
-  function erlangStore(name: string, key: { current: string }): GleamPackageStore {
+  function erlangStore(name: string, key: { current: string }, onProgress?: (progress: GleamPackagesProgress | null) => void): GleamPackageStore {
     const folder = path.join(work, name);
     cpSync(path.join(FIXTURES, 'points'), path.join(folder, 'points'), { recursive: true });
     writeStdlibPackage(path.join(folder, 'gleam_stdlib'));
@@ -176,6 +238,7 @@ describe.skipIf(!erlcOnPath)('Gleam package store on the BEAM', () => {
       environment: async () => DEAD_PROXY,
       localPackages: { points: path.join(folder, 'points') },
       erlang: async () => ({ env: { PATH: process.env.PATH ?? '' }, key: key.current }),
+      ...(onProgress ? { onProgress } : {}),
     });
   }
 
@@ -185,6 +248,15 @@ describe.skipIf(!erlcOnPath)('Gleam package store on the BEAM', () => {
     expect((await store.install(['points'])).ok).toBe(true);
 
     expect(existsSync(path.join(store.root, 'build', 'dev', 'erlang', 'points', 'ebin', 'points.beam'))).toBe(true);
+  }, GLEAM_TIMEOUT_MS);
+
+  it('should report compiling for JavaScript, then for Erlang', async () => {
+    const steps: Array<GleamPackagesProgress | null> = [];
+    const store = erlangStore('erlang-steps', { current: 'otp' }, (progress) => steps.push(progress));
+
+    expect((await store.install(['points'])).ok).toBe(true);
+
+    expect(steps).toEqual([{ action: 'install', target: 'points', step: 'javascript' }, { action: 'install', target: 'points', step: 'erlang' }, null]);
   }, GLEAM_TIMEOUT_MS);
 
   it('should build for Erlang again only when the toolchain or the packages changed', async () => {

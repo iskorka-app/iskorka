@@ -112,6 +112,19 @@ test('should run a package of the store in a Gleam tab, and run the tab again on
   expect(errors).toEqual([]);
 });
 
+// Quitting during a build leaves a package half compiled; the next launch builds it again.
+test('should build the packages again on launch when the last build did not finish', async () => {
+  const seeded = seedProfile('import points\nimport gleam/option\noption.unwrap(points.maybe_double(21), 0)', { environment: 'gleam-js' });
+  root = seeded.root;
+  seedStore(seeded.profile, true);
+  rmSync(path.join(seeded.profile, 'gleam-packages', 'build', 'dev', 'javascript', 'points'), { recursive: true });
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window: page, errors } = launched;
+
+  await expect(outputLine(page, 3)).toHaveText('42', { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
 // Installed without Elixir: a Gleam tab on the BEAM has the packages built for its runner's Erlang before it starts.
 test("should run a package on the BEAM, built for the runner's Erlang when the tab starts", async () => {
   test.skip(!elixirInstalled(), 'Elixir is not installed here');

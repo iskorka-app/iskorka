@@ -79,6 +79,7 @@ A `panic`, `todo`, `let assert` or `assert` fails on its own line, with Gleam's 
 Open the Packages panel (the box in the activity bar) with a Gleam tab active: it searches Hex for Gleam packages. **Install** adds the newest version; the arrow beside a package lists its versions, and a click on one installs that version or a newer compatible one.
 
 - **Every Gleam tab** can import what is installed, on both targets, from its next run. Installing runs the open Gleam tab again.
+- **While it works** the panel names the step: downloading, compiling for JavaScript, compiling for Erlang. Quitting stops it and leaves the packages as they were; a build that quitting cut short is done again on the next launch.
 - **The app installs with the official `gleam` it carries**, the same version as its compiler: it picks the versions, downloads them from Hex and compiles them. If it fails, the panel shows its message and nothing changes.
 - **gleam_stdlib stays at 1.2.0**, the version the app's compiler comes with, and gleam_erlang and gleam_otp at theirs: `gleam` picks package versions that work with them, and shows its message when none does.
 - **A module you have not installed** is an "Unknown module" error, and the tab guesses the package to install: `gleam/json` from gleam_json, `lustre/element` from lustre.

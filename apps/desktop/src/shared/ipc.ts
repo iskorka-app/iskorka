@@ -8,7 +8,7 @@ import type { BeamStatus } from './beam.ts';
 import type { PrettierConfig } from './formatting.ts';
 import type { Snippet, SnippetFields, SnippetsExportResult, SnippetsImportResult, SnippetsResult } from './snippets.ts';
 import type { InstalledPackage, PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from './packages.ts';
-import type { GleamPackage, GleamPackagesResult, GleamSearchResult, GleamVersionsResult } from './gleam-packages.ts';
+import type { GleamPackage, GleamPackagesProgress, GleamPackagesResult, GleamSearchResult, GleamVersionsResult } from './gleam-packages.ts';
 import type { Settings } from './settings.ts';
 import type { UpdateNotice } from './updates.ts';
 import type { MainErrorNotice } from './main-errors.ts';
@@ -207,6 +207,8 @@ export interface IskorkaApi {
   gleamPackageVersions: (name: string) => Promise<GleamVersionsResult>;
   /** Fires after a Gleam package change, in any window, once the compiler has the new set. */
   onGleamPackagesChange: (listener: (installed: GleamPackage[]) => void) => () => void;
+  /** The step the Gleam package store is at, in any window's change or a rebuild; null once it is done. */
+  onGleamPackagesProgress: (listener: (progress: GleamPackagesProgress | null) => void) => () => void;
   /** Typings of the package a draft imports, from the package store or a node_modules above its working folder. */
   packageTypes: (draftId: string, workingDirectory: string | null, specifier: string) => Promise<PackageTypes>;
   /** Fires after any install or removal, in any window. */

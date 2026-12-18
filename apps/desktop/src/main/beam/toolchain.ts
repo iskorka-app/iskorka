@@ -75,12 +75,13 @@ export interface RunResult {
   stderr: string;
 }
 
-export function runCommand(command: Command, options: { cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs: number }): Promise<RunResult> {
+/** Runs `command` to its end; `signal` kills it before that. */
+export function runCommand(command: Command, options: { cwd?: string; env?: NodeJS.ProcessEnv; timeoutMs: number; signal?: AbortSignal }): Promise<RunResult> {
   return new Promise((resolve) => {
     execFile(
       command.file,
       command.args,
-      { cwd: options.cwd, env: options.env, timeout: options.timeoutMs, shell: command.shell, maxBuffer: 16 * 1024 * 1024, windowsHide: true },
+      { cwd: options.cwd, env: options.env, timeout: options.timeoutMs, shell: command.shell, maxBuffer: 16 * 1024 * 1024, windowsHide: true, ...(options.signal ? { signal: options.signal } : {}) },
       (error, stdout, stderr) => {
         const code = error ? (typeof error.code === 'number' ? error.code : null) : 0;
         resolve({ code, stdout: String(stdout), stderr: String(stderr) || (error && code === null ? error.message : '') });

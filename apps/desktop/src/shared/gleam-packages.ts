@@ -12,6 +12,8 @@ export const GLEAM_PACKAGES_SEARCH_CHANNEL = 'gleam-packages:search';
 export const GLEAM_PACKAGES_VERSIONS_CHANNEL = 'gleam-packages:versions';
 /** Main → every window: the installed Gleam packages changed and the compiler has them (payload: GleamPackage[]). */
 export const GLEAM_PACKAGES_CHANGED_CHANNEL = 'gleam-packages:changed';
+/** Main → every window: the step the package store is at (payload: GleamPackagesProgress), or null once it is done. */
+export const GLEAM_PACKAGES_PROGRESS_CHANNEL = 'gleam-packages:progress';
 
 /** At most this many names in one request. */
 export const MAX_GLEAM_PACKAGES_PER_REQUEST = 20;
@@ -45,3 +47,28 @@ export type GleamPackagesResult = { ok: true; installed: GleamPackage[] } | { ok
 export type GleamSearchResult = { ok: true; results: FoundGleamPackage[] } | { ok: false; error: GleamPackageError };
 /** A package's versions on Hex, newest first. */
 export type GleamVersionsResult = { ok: true; versions: string[] } | { ok: false; error: GleamPackageError };
+
+/**
+ * What the package store is doing: the user's install or removal, or a
+ * rebuild of what is installed (after a build that did not finish, or for a
+ * Gleam tab on the BEAM). `resolve` is gleam working out and downloading the
+ * packages; `rebar3` is getting the rebar3 that Erlang packages build with.
+ */
+export interface GleamPackagesProgress {
+  action: 'install' | 'remove' | 'rebuild';
+  /** The specs or names of an install or removal. */
+  target: string | null;
+  step: 'resolve' | 'rebar3' | 'javascript' | 'erlang';
+}
+
+const STEP_TEXT: Readonly<Record<Exclude<GleamPackagesProgress['step'], 'resolve'>, string>> = {
+  rebar3: 'getting rebar3',
+  javascript: 'compiling for JavaScript',
+  erlang: 'compiling for Erlang',
+};
+
+/** The panel's line for `progress`: "Installing lustre: compiling for JavaScript…". */
+export function gleamProgressText({ action, target, step }: GleamPackagesProgress): string {
+  const doing = action === 'rebuild' ? 'Rebuilding the packages' : `${action === 'install' ? 'Installing' : 'Removing'} ${target ?? ''}`;
+  return step === 'resolve' ? `${doing}…` : `${doing}: ${STEP_TEXT[step]}…`;
+}

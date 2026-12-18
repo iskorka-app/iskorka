@@ -89,6 +89,7 @@ import {
   PACKAGES_VERSIONS_CHANNEL,
 } from '../shared/packages.ts';
 import type { PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from '../shared/packages.ts';
+import { GLEAM_PACKAGES_CHANGED_CHANNEL, GLEAM_PACKAGES_PROGRESS_CHANNEL } from '../shared/gleam-packages.ts';
 import { SETTINGS_LOAD_CHANNEL, SETTINGS_SAVE_CHANNEL } from '../shared/settings.ts';
 import type { Settings } from '../shared/settings.ts';
 import { registerAboutIpc } from './about.ts';
@@ -829,8 +830,17 @@ void app.whenReady().then(() => {
     environment: () => environment.load().then(() => environment.variables()),
     ...gleamLocalPackages(),
     erlang: readyErlangToolchain,
+    onProgress: (progress) => sendToAllWindows(GLEAM_PACKAGES_PROGRESS_CHANNEL, progress),
   });
   gleamPackageStore = gleamPackages;
+  // A build the last quit cut short is done again; Gleam tabs that ran without it run again.
+  void gleamPackages.recover().then(async ({ rebuilt, failure }) => {
+    if (failure !== undefined) console.warn(`the Gleam packages did not build again after an unfinished build:\n${failure}`);
+    if (!rebuilt) return;
+    await reloadGleamPackages();
+    const listed = await gleamPackages.list();
+    if (listed.ok) sendToAllWindows(GLEAM_PACKAGES_CHANGED_CHANNEL, listed.installed);
+  });
   // Chromium's network stack: the system's proxy settings apply.
   const hex = new HexSearch(process.env.ISKORKA_HEX_API || HEX_API, (url, init) => net.fetch(String(url), init));
   registerGleamPackagesIpc(gleamPackages, hex, reloadGleamPackages, isTrustedSender);
@@ -844,6 +854,7 @@ void app.whenReady().then(() => {
 app.on('will-quit', () => {
   killAllEngineHosts();
   packageInstaller?.stop();
+  gleamPackageStore?.stop();
 });
 
 app.on('window-all-closed', () => {

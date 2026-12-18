@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import type { FoundGleamPackage, GleamPackage, GleamPackageError } from '../../../shared/gleam-packages.ts';
+import { gleamProgressText } from '../../../shared/gleam-packages.ts';
+import type { FoundGleamPackage, GleamPackage, GleamPackageError, GleamPackagesProgress } from '../../../shared/gleam-packages.ts';
 import type { GleamPackages } from './use-gleam-packages.ts';
 import { useRegistrySearch } from './use-registry-search.ts';
 
@@ -126,12 +127,14 @@ interface GleamPackagesPanelProps {
 // app's gleam, remove. Every Gleam tab uses what is installed here from its
 // next run, on both targets.
 export function GleamPackagesPanel({ packages }: GleamPackagesPanelProps) {
-  const { installed, busy, error, install, remove } = packages;
+  const { installed, busy, progress, error, install, remove } = packages;
   const [query, setQuery] = useState('');
   const search = useRegistrySearch(query, window.iskorka.searchGleamPackages);
   const typed = query.trim();
   const installedVersions = new Map((installed ?? []).map((entry) => [entry.name, entry.version ?? entry.requirement]));
-  const disabled = busy !== null;
+  // Main's step once it is known; until then, the change this panel asked for.
+  const status: GleamPackagesProgress | null = progress ?? (busy ? { ...busy, step: 'resolve' } : null);
+  const disabled = status !== null;
 
   return (
     <div className="packages-panel">
@@ -144,9 +147,9 @@ export function GleamPackagesPanel({ packages }: GleamPackagesPanelProps) {
         data-testid="packages-search"
         onChange={(event) => setQuery(event.target.value)}
       />
-      {busy ? (
+      {status ? (
         <p className="panel-note" role="status" data-testid="packages-status">
-          {busy.action === 'install' ? `Installing ${busy.target}…` : `Removing ${busy.target}…`}
+          {gleamProgressText(status)}
         </p>
       ) : null}
       {error ? (

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { GleamPackage, GleamPackageError, GleamPackagesResult } from '../../../shared/gleam-packages.ts';
+import type { GleamPackage, GleamPackageError, GleamPackagesProgress, GleamPackagesResult } from '../../../shared/gleam-packages.ts';
 import type { PackagesBusy } from './use-packages.ts';
 
 export interface GleamPackages {
   /** Null until the first answer of main. */
   installed: GleamPackage[] | null;
   busy: PackagesBusy | null;
+  /** The step main is at: of this window's change, another window's, or a rebuild. */
+  progress: GleamPackagesProgress | null;
   error: GleamPackageError | null;
   install: (spec: string) => void;
   remove: (name: string) => void;
@@ -19,11 +21,13 @@ export interface GleamPackages {
 export function useGleamPackages(shown: boolean): GleamPackages {
   const [installed, setInstalled] = useState<GleamPackage[] | null>(null);
   const [busy, setBusy] = useState<PackagesBusy | null>(null);
+  const [progress, setProgress] = useState<GleamPackagesProgress | null>(null);
   const [error, setError] = useState<GleamPackageError | null>(null);
   const [wanted, setWanted] = useState(false);
   if (shown && !wanted) setWanted(true);
 
   useEffect(() => window.iskorka.onGleamPackagesChange(setInstalled), []);
+  useEffect(() => window.iskorka.onGleamPackagesProgress(setProgress), []);
 
   useEffect(() => {
     if (!wanted) return undefined;
@@ -49,5 +53,5 @@ export function useGleamPackages(shown: boolean): GleamPackages {
 
   const install = useCallback((spec: string) => void perform({ action: 'install', target: spec }, () => window.iskorka.installGleamPackages([spec])), [perform]);
   const remove = useCallback((name: string) => void perform({ action: 'remove', target: name }, () => window.iskorka.removeGleamPackages([name])), [perform]);
-  return { installed, busy, error, install, remove };
+  return { installed, busy, progress, error, install, remove };
 }

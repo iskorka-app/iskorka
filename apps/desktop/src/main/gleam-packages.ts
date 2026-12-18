@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import type { GleamPackage, GleamPackagesResult } from '../shared/gleam-packages.ts';
+import type { GleamPackage, GleamPackagesProgress, GleamPackagesResult } from '../shared/gleam-packages.ts';
 import { commandFor, runCommand } from './beam/toolchain.ts';
 
 // The Hex packages of Gleam tabs: a Gleam project in the profile, whose
@@ -10,7 +10,9 @@ import { commandFor, runCommand } from './beam/toolchain.ts';
 // work: `gleam add` writes the requirement as a person would get it,
 // resolves and downloads; `gleam build` compiles, and compiler-wasm reads the
 // cache it writes. A change that fails puts gleam.toml and manifest.toml back
-// as they were and answers with gleam's own text.
+// as they were and answers with gleam's own text. On quit `stop()` kills the
+// gleam at work and puts the files back; a build it cut short is done again
+// by `recover()` on the next launch.
 
 /** The store's folder under the profile. */
 export const GLEAM_PACKAGES_DIRECTORY = 'gleam-packages';
@@ -30,7 +32,12 @@ export interface GleamPackageStoreOptions {
   localPackages?: Readonly<Record<string, string>>;
   /** The Erlang toolchain of Elixir tabs, when the app has one: a change then builds for Erlang too. */
   erlang?: () => Promise<ErlangToolchain | null>;
+  /** Each step of a change or rebuild as it starts, and null once it is over. */
+  onProgress?: (progress: GleamPackagesProgress | null) => void;
 }
+
+/** An install or removal, for its steps. */
+type Doing = Pick<GleamPackagesProgress, 'action' | 'target'>;
 
 /** What gleam needs to build for Erlang: erlc (and rebar3, if any) on the PATH of `env`; `key` names the toolchain. */
 export interface ErlangToolchain {
@@ -48,6 +55,10 @@ const UNREACHABLE_HINT = 'Could not reach Hex. Check the network, or set HTTPS_P
 
 /** Beside the Erlang build: the toolchain and the manifest it was built with. */
 const ERLANG_STAMP = 'iskorka-toolchain.json';
+/** Beside the JavaScript build: the manifest of the last build that finished. */
+const JAVASCRIPT_STAMP = 'iskorka-build.json';
+const STOPPED = 'Stopped: the app is quitting.';
+const REBUILD: Doing = { action: 'rebuild', target: null };
 
 /** The JavaScript gleam builds in a store for its packages, which Gleam tabs import. */
 export const gleamJavascriptBuild = (root: string): string => path.join(root, 'build', 'dev', 'javascript');
@@ -91,6 +102,10 @@ export class GleamPackageStore {
   readonly #options: GleamPackageStoreOptions;
   /** Changes run one at a time: each reads and writes the same two files. */
   #queue: Promise<unknown> = Promise.resolve();
+  /** Kills the gleam at work on `stop()`. */
+  readonly #abort = new AbortController();
+  /** The two files as they were before the change at work, which `stop()` puts back. */
+  #restore: (() => void) | null = null;
 
   constructor(options: GleamPackageStoreOptions) {
     this.#options = options;
@@ -113,17 +128,43 @@ export class GleamPackageStore {
     if (pinned.length > 0) return Promise.resolve(this.#comesWithTheApp(pinned));
     const local = this.#options.localPackages ?? {};
     const folders = specs.map((spec) => [spec, local[spec]] as const);
+    const doing: Doing = { action: 'install', target: specs.join(', ') };
     if (folders.every(([, folder]) => folder !== undefined)) {
       // A TOML basic string reads as JSON writes it: a Windows path's backslashes escaped.
-      return this.#enqueue(() => this.#change({ dependencies: folders.map(([name, folder]) => [name, `{ path = ${JSON.stringify(folder)} }`]) }));
+      return this.#enqueue(() => this.#change({ dependencies: folders.map(([name, folder]) => [name, `{ path = ${JSON.stringify(folder)} }`]) }, doing));
     }
-    return this.#enqueue(() => this.#change({ gleam: ['add', ...specs] }));
+    return this.#enqueue(() => this.#change({ gleam: ['add', ...specs] }, doing));
   }
 
   remove(names: readonly string[]): Promise<GleamPackagesResult> {
     const pinned = names.filter((name) => name in this.#options.pinned);
     if (pinned.length > 0) return Promise.resolve(this.#comesWithTheApp(pinned));
-    return this.#enqueue(() => this.#change({ gleam: ['remove', ...names] }));
+    return this.#enqueue(() => this.#change({ gleam: ['remove', ...names] }, { action: 'remove', target: names.join(', ') }));
+  }
+
+  /**
+   * Kills the gleam at work and puts gleam.toml and manifest.toml back at
+   * once, since the app may be gone before gleam has exited; changes after
+   * it fail. For quitting the app.
+   */
+  stop(): void {
+    this.#abort.abort();
+    this.#restore?.();
+  }
+
+  /**
+   * Builds for JavaScript again when the last build did not finish (the app
+   * quit during it): Gleam tabs would not find the modules of a package
+   * half compiled. `rebuilt` says whether the packages changed for the compiler.
+   */
+  recover(): Promise<{ rebuilt: boolean; failure?: string }> {
+    return this.#queued(async () => {
+      const manifest = readIfThere(path.join(this.#options.root, 'manifest.toml'));
+      if (manifest === null || this.#abort.signal.aborted || readIfThere(this.#javascriptStamp()) === this.#stampOf(null, manifest)) return { rebuilt: false };
+      const failure = await this.#buildJavascript({ ...process.env, ...(await this.#options.environment()) }, REBUILD);
+      this.#options.onProgress?.(null);
+      return failure === undefined ? { rebuilt: true } : { rebuilt: false, failure };
+    });
   }
 
   /**
@@ -136,7 +177,8 @@ export class GleamPackageStore {
     return this.#queued(async () => {
       const manifest = readIfThere(path.join(this.#options.root, 'manifest.toml'));
       if (manifest === null || readIfThere(this.#erlangStamp()) === this.#stampOf(toolchain, manifest)) return { built: false };
-      const failure = await this.#buildErlang(toolchain, { ...process.env, ...(await this.#options.environment()) });
+      const failure = await this.#buildErlang(toolchain, { ...process.env, ...(await this.#options.environment()) }, REBUILD);
+      this.#options.onProgress?.(null);
       return failure === undefined ? { built: true } : { built: false, failure };
     });
   }
@@ -145,14 +187,33 @@ export class GleamPackageStore {
     return path.join(this.#options.root, 'build', 'dev', 'erlang', ERLANG_STAMP);
   }
 
-  #stampOf(toolchain: ErlangToolchain, manifest: string): string {
-    return JSON.stringify({ toolchain: toolchain.key, manifest: createHash('sha256').update(manifest).digest('hex') });
+  #javascriptStamp(): string {
+    return path.join(this.javascriptBuild, JAVASCRIPT_STAMP);
+  }
+
+  /** What a stamp holds: the manifest's hash, and the toolchain of an Erlang build. */
+  #stampOf(toolchain: ErlangToolchain | null, manifest: string): string {
+    const hash = createHash('sha256').update(manifest).digest('hex');
+    return JSON.stringify(toolchain ? { toolchain: toolchain.key, manifest: hash } : { manifest: hash });
+  }
+
+  #manifest(): string {
+    return readIfThere(path.join(this.#options.root, 'manifest.toml')) ?? '';
+  }
+
+  /** `gleam build --target javascript`, stamped once it finished; gleam's text of what went wrong, if it did. */
+  async #buildJavascript(env: NodeJS.ProcessEnv, doing: Doing): Promise<string | undefined> {
+    this.#options.onProgress?.({ ...doing, step: 'javascript' });
+    const failure = await this.#gleam(['build', '--target', 'javascript'], env);
+    if (failure === undefined) writeFileSync(this.#javascriptStamp(), this.#stampOf(null, this.#manifest()));
+    return failure;
   }
 
   /** `gleam build --target erlang` with the toolchain's PATH; gleam's text of what went wrong, if it did. */
-  async #buildErlang(toolchain: ErlangToolchain, env: NodeJS.ProcessEnv): Promise<string | undefined> {
+  async #buildErlang(toolchain: ErlangToolchain, env: NodeJS.ProcessEnv, doing: Doing): Promise<string | undefined> {
+    this.#options.onProgress?.({ ...doing, step: 'erlang' });
     const failure = await this.#gleam(['build', '--target', 'erlang'], { ...env, ...toolchain.env });
-    if (failure === undefined) writeFileSync(this.#erlangStamp(), this.#stampOf(toolchain, readIfThere(path.join(this.#options.root, 'manifest.toml')) ?? ''));
+    if (failure === undefined) writeFileSync(this.#erlangStamp(), this.#stampOf(toolchain, this.#manifest()));
     return failure;
   }
 
@@ -173,35 +234,51 @@ export class GleamPackageStore {
   }
 
   /** Runs `gleam <args>`, or writes dependencies into gleam.toml, then builds; puts both files back on a failure. */
-  async #change(change: { gleam: string[] } | { dependencies: Array<[string, string]> }): Promise<GleamPackagesResult> {
+  async #change(change: { gleam: string[] } | { dependencies: Array<[string, string]> }, doing: Doing): Promise<GleamPackagesResult> {
+    if (this.#abort.signal.aborted) return { ok: false, error: { code: 'EGLEAM', message: STOPPED } };
     this.#ensureProject();
     const files = ['gleam.toml', 'manifest.toml'].map((name) => path.join(this.#options.root, name));
     const before = files.map(readIfThere);
-    const env = { ...process.env, ...(await this.#options.environment()) };
-    let failure: string | undefined;
-    if ('gleam' in change) failure = await this.#gleam(change.gleam, env);
-    else writeFileSync(path.join(this.#options.root, 'gleam.toml'), withDependencies(before[0] ?? '', change.dependencies));
-    failure ??= await this.#gleam(['build', '--target', 'javascript'], env);
-    if (failure === undefined) {
-      const toolchain = await this.#options.erlang?.();
-      if (toolchain) failure = await this.#buildErlang(toolchain, env);
-    }
-    if (failure !== undefined) {
+    this.#restore = () =>
       files.forEach((file, index) => {
         const text = before[index];
         if (text === null || text === undefined) rmSync(file, { force: true });
         else writeFileSync(file, text);
       });
-      return { ok: false, error: { code: 'EGLEAM', message: failure } };
+    try {
+      const failure = await this.#changeAndBuild(change, before[0] ?? '', doing);
+      if (failure !== undefined) {
+        this.#restore();
+        return { ok: false, error: { code: 'EGLEAM', message: failure } };
+      }
+      return { ok: true, installed: this.#installed() };
+    } finally {
+      this.#restore = null;
+      this.#options.onProgress?.(null);
     }
-    return { ok: true, installed: this.#installed() };
+  }
+
+  /** The steps of a change; gleam's text of the one that failed. */
+  async #changeAndBuild(change: { gleam: string[] } | { dependencies: Array<[string, string]> }, toml: string, doing: Doing): Promise<string | undefined> {
+    const env = { ...process.env, ...(await this.#options.environment()) };
+    if ('gleam' in change) {
+      this.#options.onProgress?.({ ...doing, step: 'resolve' });
+      const failure = await this.#gleam(change.gleam, env);
+      if (failure !== undefined) return failure;
+    } else writeFileSync(path.join(this.#options.root, 'gleam.toml'), withDependencies(toml, change.dependencies));
+    const failure = await this.#buildJavascript(env, doing);
+    if (failure !== undefined) return failure;
+    const toolchain = await this.#options.erlang?.();
+    return toolchain ? this.#buildErlang(toolchain, env, doing) : undefined;
   }
 
   /** gleam's text of what went wrong, as plain text; undefined when it succeeded. */
   async #gleam(args: string[], env: NodeJS.ProcessEnv): Promise<string | undefined> {
     // FORCE_COLOR (a terminal's, Playwright's) has gleam colour its text even into a pipe.
     const { FORCE_COLOR: _forced, ...plain } = env;
-    const result = await runCommand(commandFor(this.#options.gleam, args), { cwd: this.#options.root, env: { ...plain, NO_COLOR: '1' }, timeoutMs: GLEAM_TIMEOUT_MS });
+    if (this.#abort.signal.aborted) return STOPPED;
+    const result = await runCommand(commandFor(this.#options.gleam, args), { cwd: this.#options.root, env: { ...plain, NO_COLOR: '1' }, timeoutMs: GLEAM_TIMEOUT_MS, signal: this.#abort.signal });
+    if (this.#abort.signal.aborted) return STOPPED;
     if (result.code === 0) return undefined;
     const text = result.stderr.trim() || result.stdout.trim() || `gleam ${args[0]} stopped (exit code ${result.code ?? 'none'})`;
     const plainText = text.replace(ANSI_ESCAPE, '').replace(/\r\n/g, '\n');
