@@ -103,6 +103,12 @@ async function topOf(locator: ReturnType<Page['locator']>): Promise<number> {
   return box.y;
 }
 
+/** Like topOf, but NaN while the row is not drawn yet, so a poll tries again instead of failing. */
+async function drawnTopOf(locator: ReturnType<Page['locator']>): Promise<number> {
+  const box = await locator.boundingBox();
+  return box ? box.y : Number.NaN;
+}
+
 async function heightOf(locator: ReturnType<Page['locator']>): Promise<number> {
   const box = await locator.boundingBox();
   if (!box) throw new Error('not on screen');
@@ -140,7 +146,7 @@ test('should open a gap in the code when a long value has no free lines under it
   await expect(outputLine(window, 3)).toHaveText('3');
   const row = await rowHeight(window);
   for (const [line, text] of [[1, "'a'"], [2, "'b'"], [3, '1 + 2']] as const) {
-    await expect.poll(async () => Math.abs((await topOf(outputLine(window, line))) - (await topOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
+    await expect.poll(async () => Math.abs((await drawnTopOf(outputLine(window, line))) - (await drawnTopOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
   }
   // The code moved apart to make room, and the values do not overlap.
   expect((await topOf(codeRow(window, "'b'"))) - (await topOf(codeRow(window, "'a'")))).toBeGreaterThan(2 * row);
@@ -172,7 +178,7 @@ test('should not pull the code up while a run goes, only after it ends', async (
   await window.keyboard.type("const v = 'a'; v");
   await expect(outputLine(window, 1)).toHaveText('a');
   expect(await topOf(codeRow(window, 'await'))).toBeCloseTo(gapped, 0);
-  await expect.poll(() => topOf(codeRow(window, 'await')), { timeout: 10_000 }).toBeLessThan(gapped - row);
+  await expect.poll(() => drawnTopOf(codeRow(window, 'await')), { timeout: 10_000 }).toBeLessThan(gapped - row);
 });
 
 const chronologicalEntries = (window: Page) => window.getByTestId('chronological-entry');
@@ -236,7 +242,7 @@ test('should wrap a long value of an Elixir tab', async () => {
   await expect(outputLine(window, 1)).toHaveText(`"${'ab'.repeat(200)}"`);
   expect(await heightOf(outputLine(window, 1))).toBeGreaterThan(2 * (await rowHeight(window)));
   for (const [line, text] of [[1, 'String'], [2, '1 + 2']] as const) {
-    await expect.poll(async () => Math.abs((await topOf(outputLine(window, line))) - (await topOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
+    await expect.poll(async () => Math.abs((await drawnTopOf(outputLine(window, line))) - (await drawnTopOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
   }
 });
 
@@ -250,7 +256,7 @@ test('should keep the gaps with their tab when switching tabs', async () => {
   launched = await launchApp({ userDataDirectory: profile });
   const { window } = launched;
   const aligned = async (line: number, text: string) =>
-    expect.poll(async () => Math.abs((await topOf(outputLine(window, line))) - (await topOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
+    expect.poll(async () => Math.abs((await drawnTopOf(outputLine(window, line))) - (await drawnTopOf(codeRow(window, text))))).toBeLessThanOrEqual(1);
   await expect(outputLine(window, 3)).toHaveText('3');
   const row = await rowHeight(window);
   await aligned(3, '1 + 2');
@@ -259,12 +265,12 @@ test('should keep the gaps with their tab when switching tabs', async () => {
   await window.getByTestId('draft-tab').nth(1).click();
   await expect(outputLine(window, 2)).toHaveText('70');
   // Right after the switch the editor may still be drawing the other model's rows.
-  await expect.poll(async () => (await topOf(codeRow(window, '30 + 40'))) - (await topOf(codeRow(window, '10 + 20')))).toBeCloseTo(row, 0);
+  await expect.poll(async () => (await drawnTopOf(codeRow(window, '30 + 40'))) - (await drawnTopOf(codeRow(window, '10 + 20')))).toBeCloseTo(row, 0);
   await aligned(2, '30 + 40');
 
   await window.getByTestId('draft-tab').nth(0).click();
   await expect(outputLine(window, 3)).toHaveText('3');
   await aligned(2, "'b'");
   await aligned(3, '1 + 2');
-  await expect.poll(async () => (await topOf(codeRow(window, "'b'"))) - (await topOf(codeRow(window, "'a'")))).toBeGreaterThan(2 * row);
+  await expect.poll(async () => (await drawnTopOf(codeRow(window, "'b'"))) - (await drawnTopOf(codeRow(window, "'a'")))).toBeGreaterThan(2 * row);
 });
