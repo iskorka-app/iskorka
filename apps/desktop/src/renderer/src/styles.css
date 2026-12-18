@@ -1489,6 +1489,13 @@ body,
   overflow-wrap: anywhere;
 }
 
+/* gleam's own report: its lines and indentation say where the problem is. */
+.panel-error-block {
+  white-space: pre-wrap;
+  font-family: var(--code-font, monospace);
+  font-size: 11px;
+}
+
 .panel-text-button {
   flex: none;
   padding: 1px 8px;

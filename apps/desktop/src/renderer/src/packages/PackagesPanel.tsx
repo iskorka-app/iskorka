@@ -152,7 +152,7 @@ interface PackagesPanelProps {
 export function PackagesPanel({ packages }: PackagesPanelProps) {
   const { installed, busy, error, install, remove } = packages;
   const [query, setQuery] = useState('');
-  const search = useRegistrySearch(query);
+  const search = useRegistrySearch(query, window.iskorka.searchPackages);
   const typed = query.trim();
   const installedVersions = new Map((installed ?? []).map((entry) => [entry.name, entry.version]));
   // An @types package that came with a package is shown on that package's row.

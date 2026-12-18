@@ -110,6 +110,13 @@ const TARGETS: Readonly<Record<CompileTarget, { name: string; other: string }>> 
 };
 /** Packages only a BEAM tab has: gleam_erlang and gleam_otp. */
 const BEAM_ONLY_MODULE = /No module has been found with the name `gleam\/(erlang|otp)(\/[a-z_/]+)?`/;
+const UNKNOWN_MODULE = /No module has been found with the name `([a-z][a-z0-9_]*(?:\/[a-z][a-z0-9_]*)*)`/;
+
+/** The Hex package a module most likely comes from: gleam/json from gleam_json, lustre/element from lustre. */
+function likelyPackage(module: string): string {
+  const [first = module, second] = module.split('/');
+  return first === 'gleam' && second !== undefined ? `gleam_${second}` : first;
+}
 
 /** What the app adds to an item, where script mode or the target is the reason. */
 function withAppHint(item: ReportItem, wrapped: WrappedScript, source: string): ReportItem {
@@ -120,6 +127,9 @@ function withAppHint(item: ReportItem, wrapped: WrappedScript, source: string): 
   if (wrapped.target === 'javascript' && item.title === 'Unknown module' && BEAM_ONLY_MODULE.test(item.body ?? '')) {
     return { ...item, hint: `gleam_erlang and gleam_otp run on the BEAM only: switch the tab to ${other}.` };
   }
+  // Neither vendored nor installed: most likely in a Hex package.
+  const missing = item.title === 'Unknown module' ? UNKNOWN_MODULE.exec(item.body ?? '')?.[1] : undefined;
+  if (missing) return { ...item, hint: `Install its package in the Packages panel: likely ${likelyPackage(missing)}.` };
   const name = /The name `([a-z][a-zA-Z0-9_]*)` is not in scope/.exec(item.body ?? '')?.[1];
   if (item.title === 'Unknown variable' && name && boundNames(wrapped, source).has(name)) {
     return { ...item, hint: `Script lines run inside a generated main, so a function of the tab cannot see \`${name}\`: pass it as an argument.` };

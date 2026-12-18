@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 
 import type { AppInfo, MenuCommand } from '../../shared/ipc.ts';
 import { chordOf, displayChord } from '../../shared/keybindings.ts';
-import { draftTitle, environmentOf, environmentsFor, fileNameOf, folderOf, languageOf, runsInPage, suggestedFileName } from '../../shared/drafts.ts';
+import { draftTitle, environmentOf, environmentsFor, fileNameOf, folderOf, isGleamEnvironment, languageOf, runsInPage, suggestedFileName } from '../../shared/drafts.ts';
 import type { StoredDraft } from '../../shared/drafts.ts';
 import { DEFAULT_OUTPUT_SHARE, DEFAULT_SETTINGS } from '../../shared/settings.ts';
 import { snippetLanguageOf } from '../../shared/snippets.ts';
@@ -23,7 +23,9 @@ import { formatWithPrettier, prettierOptionsOf } from './editor/prettier.ts';
 import { insertSnippet, registerSnippetCompletions } from './editor/snippets.ts';
 import { applyEditorKeybindings } from './editor/keybindings.ts';
 import type { monaco } from './editor/monaco.ts';
+import { GleamPackagesPanel } from './packages/GleamPackagesPanel.tsx';
 import { PackagesPanel } from './packages/PackagesPanel.tsx';
+import { useGleamPackages } from './packages/use-gleam-packages.ts';
 import { usePackages } from './packages/use-packages.ts';
 import type { RunnerState } from './engine/use-runner.ts';
 import { ActivityBar } from './layout/ActivityBar.tsx';
@@ -93,7 +95,10 @@ export function App() {
   const [environmentListOpen, setEnvironmentListOpen] = useState(false);
   const webViewHidden = settingsOpen || environmentListOpen || previewShare !== null;
   const [panel, setPanel] = useState<SidePanelId | null>(null);
-  const packages = usePackages(panel === 'packages');
+  // A Gleam tab's packages come from Hex; every other tab's from npm.
+  const gleamTab = activeDraft ? isGleamEnvironment(environmentOf(activeDraft)) : false;
+  const packages = usePackages(panel === 'packages' && !gleamTab);
+  const gleamPackages = useGleamPackages(panel === 'packages' && gleamTab);
   const [runStatuses, setRunStatuses] = useState<Record<string, RunnerState['status']>>({});
   const reportRunStatus = useCallback(
     (draftId: string, status: RunnerState['status']) =>
@@ -456,7 +461,7 @@ export function App() {
         ) : null}
         {panel === 'packages' ? (
           <SidePanel title="Packages" testId="packages-panel" onClose={() => setPanel(null)}>
-            <PackagesPanel packages={packages} />
+            {gleamTab ? <GleamPackagesPanel packages={gleamPackages} /> : <PackagesPanel packages={packages} />}
           </SidePanel>
         ) : null}
         {panel === 'environment' ? (

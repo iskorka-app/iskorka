@@ -117,6 +117,7 @@ import {
 } from './engine-hosts.ts';
 import { GleamPackageStore } from './gleam-packages.ts';
 import { registerGleamPackagesIpc } from './gleam-packages-ipc.ts';
+import { HEX_API, HexSearch } from './hex-search.ts';
 import type { BeamLaunchAnswer } from './engine-hosts.ts';
 import { EnvironmentStore } from './environment-store.ts';
 import { electronSecrets } from './secrets.ts';
@@ -348,6 +349,17 @@ function registerPackagesIpc(installer: PackageInstaller, drafts: DraftsStore): 
     const valid = packageList(names);
     return valid ? change({ type: 'remove', names: valid }) : invalid;
   });
+}
+
+/** Gleam packages the tests take from folders, as JSON name → folder in ISKORKA_GLEAM_LOCAL_PACKAGES. */
+function gleamLocalPackages(): { localPackages?: Record<string, string> } {
+  const json = process.env.ISKORKA_GLEAM_LOCAL_PACKAGES;
+  if (!json) return {};
+  const parsed: unknown = JSON.parse(json);
+  if (typeof parsed !== 'object' || parsed === null || !Object.values(parsed).every((folder) => typeof folder === 'string')) {
+    throw new Error('ISKORKA_GLEAM_LOCAL_PACKAGES is not a JSON object of folders');
+  }
+  return { localPackages: parsed as Record<string, string> };
 }
 
 /** Reads a recent file for a tab; one that cannot be read any more leaves the list, and the user is told. */
@@ -789,8 +801,11 @@ void app.whenReady().then(() => {
     gleam: gleamExecutable(),
     pinned: vendoredPackageVersions(gleamManifest),
     environment: () => environment.load().then(() => environment.variables()),
+    ...gleamLocalPackages(),
   });
-  registerGleamPackagesIpc(gleamPackages, reloadGleamPackages, isTrustedSender);
+  // Chromium's network stack: the system's proxy settings apply.
+  const hex = new HexSearch(process.env.ISKORKA_HEX_API || HEX_API, (url, init) => net.fetch(String(url), init));
+  registerGleamPackagesIpc(gleamPackages, hex, reloadGleamPackages, isTrustedSender);
   createWindow(initialTheme(settings));
   markStarted();
   app.on('activate', () => {

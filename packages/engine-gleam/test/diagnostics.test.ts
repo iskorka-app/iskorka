@@ -83,4 +83,15 @@ describe('Gleam compiler diagnostics', () => {
     expect(error?.message).toContain('Hint: gleam_erlang and gleam_otp run on the BEAM only: switch the tab to Gleam · BEAM.');
     expect(check(source, 'erlang')).toEqual({ diagnostics: [] });
   });
+
+  // A module neither vendored nor installed is most likely in a Hex package:
+  // gleam/x in gleam_x, anything else in the package of its first part.
+  it('should point a module nothing provides to the Packages panel, with a guess at its package, on both targets', () => {
+    for (const target of ['javascript', 'erlang'] as const) {
+      expect(check('import gleam/json\njson.null()', target).error?.message).toBe(
+        'Unknown module\nNo module has been found with the name `gleam/json`.\nHint: Install its package in the Packages panel: likely gleam_json.',
+      );
+    }
+    expect(check('import lustre/element/html\nhtml.div([], [])').error?.message).toContain('Hint: Install its package in the Packages panel: likely lustre.');
+  });
 });

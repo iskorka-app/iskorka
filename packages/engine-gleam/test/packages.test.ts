@@ -156,3 +156,38 @@ describe('Gleam compiler with packages', () => {
     }
   }, 30_000);
 });
+
+// gleam_erlang comes into the store's JavaScript build with every package
+// set, pinned: a JavaScript tab then imports gleam/erlang/process without an
+// error, and the call is what fails.
+describe('a JavaScript tab with gleam_erlang among the packages', () => {
+  let erlangCompiler: GleamCompiler;
+
+  beforeAll(async () => {
+    const root = path.join(work, 'with-gleam-erlang');
+    cpSync(vendorPaths.stdlibSources, path.join(root, 'gleam_stdlib', 'src'), { recursive: true });
+    writeFileSync(path.join(root, 'gleam_stdlib', 'gleam.toml'), 'name = "gleam_stdlib"\nversion = "1.2.0"\n');
+    cpSync(path.join(vendorPaths.erlangSources, 'gleam', 'erlang'), path.join(root, 'gleam_erlang', 'src', 'gleam', 'erlang'), { recursive: true });
+    cpSync(path.join(vendorPaths.erlangSources, 'gleam_erlang_ffi.erl'), path.join(root, 'gleam_erlang', 'src', 'gleam_erlang_ffi.erl'));
+    writeFileSync(path.join(root, 'gleam_erlang', 'gleam.toml'), 'name = "gleam_erlang"\nversion = "1.3.0"\n\n[dependencies]\ngleam_stdlib = { path = "../gleam_stdlib" }\n');
+    const erlangStore = path.join(root, 'store');
+    mkdirSync(path.join(erlangStore, 'src'), { recursive: true });
+    writeFileSync(path.join(erlangStore, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\ngleam_erlang = { path = "../gleam_erlang" }\ngleam_stdlib = { path = "../gleam_stdlib" }\n');
+    execFileSync(hostGleamPath(), ['build', '--target', 'javascript'], { cwd: erlangStore, stdio: 'pipe' });
+    erlangCompiler = await loadGleamCompiler(vendorPaths, { packages: erlangStore });
+  }, 60_000);
+
+  afterAll(() => erlangCompiler.dispose());
+
+  it('should fail the call as Unsupported target, with the hint to switch the tab to the BEAM', () => {
+    const source = 'import gleam/erlang/process\nprocess.self()';
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw new Error(`no parse, stopped at ${parsed.offset}`);
+    const wrapped = wrapScript(source, parsed, { target: 'javascript' });
+
+    const { error } = compileDiagnostics(erlangCompiler.compile(wrapped.module, 'javascript'), wrapped, source);
+
+    expect(error).toMatchObject({ line: 2 });
+    expect(error?.message).toMatch(/^Unsupported target[\s\S]*Hint: This code needs an external the JavaScript target has no implementation of: switch the tab to Gleam · BEAM\.$/);
+  });
+});

@@ -25,6 +25,8 @@ export interface GleamPackageStoreOptions {
   pinned: Readonly<Record<string, string>>;
   /** The app's environment variables, which gleam gets over the app's own (HTTPS_PROXY and the like). */
   environment: () => Promise<Record<string, string>>;
+  /** Packages taken from a folder instead of Hex, by name: for tests, which cannot reach hex.pm (ISKORKA_GLEAM_LOCAL_PACKAGES). */
+  localPackages?: Readonly<Record<string, string>>;
 }
 
 /** The JavaScript gleam builds in a store for its packages, which Gleam tabs import. */
@@ -36,6 +38,20 @@ const MANIFEST_PACKAGE = /^\s*\{\s*name\s*=\s*"([^"]+)",\s*version\s*=\s*"([^"]+
 const DEPENDENCY = /^\s*([a-z][a-z0-9_]*)\s*=\s*(.+?)\s*$/;
 
 const readIfThere = (file: string): string | null => (existsSync(file) ? readFileSync(file, 'utf8') : null);
+
+/** gleam.toml with each of `entries` as a dependency, in place of the line it had. */
+function withDependencies(toml: string, entries: ReadonlyArray<readonly [string, string]>): string {
+  const names = new Set(entries.map(([name]) => name));
+  const lines: string[] = [];
+  let inSection = false;
+  for (const line of toml.split('\n')) {
+    if (/^\s*\[/.test(line)) inSection = /^\s*\[dependencies\]\s*$/.test(line);
+    else if (inSection && names.has(DEPENDENCY.exec(line)?.[1] ?? '')) continue;
+    lines.push(line);
+    if (/^\s*\[dependencies\]\s*$/.test(line)) lines.push(...entries.map(([name, requirement]) => `${name} = ${requirement}`));
+  }
+  return lines.join('\n');
+}
 
 /** The `[dependencies]` of a gleam.toml, by name, as written. */
 function dependencies(toml: string): Map<string, string> {
@@ -75,13 +91,19 @@ export class GleamPackageStore {
   install(specs: readonly string[]): Promise<GleamPackagesResult> {
     const pinned = specs.map((spec) => spec.split('@')[0] ?? spec).filter((name) => name in this.#options.pinned);
     if (pinned.length > 0) return Promise.resolve(this.#comesWithTheApp(pinned));
-    return this.#enqueue(() => this.#change(['add', ...specs]));
+    const local = this.#options.localPackages ?? {};
+    const folders = specs.map((spec) => [spec, local[spec]] as const);
+    if (folders.every(([, folder]) => folder !== undefined)) {
+      // A TOML basic string reads as JSON writes it: a Windows path's backslashes escaped.
+      return this.#enqueue(() => this.#change({ dependencies: folders.map(([name, folder]) => [name, `{ path = ${JSON.stringify(folder)} }`]) }));
+    }
+    return this.#enqueue(() => this.#change({ gleam: ['add', ...specs] }));
   }
 
   remove(names: readonly string[]): Promise<GleamPackagesResult> {
     const pinned = names.filter((name) => name in this.#options.pinned);
     if (pinned.length > 0) return Promise.resolve(this.#comesWithTheApp(pinned));
-    return this.#enqueue(() => this.#change(['remove', ...names]));
+    return this.#enqueue(() => this.#change({ gleam: ['remove', ...names] }));
   }
 
   #comesWithTheApp(names: string[]): GleamPackagesResult {
@@ -97,12 +119,16 @@ export class GleamPackageStore {
     return result;
   }
 
-  async #change(args: string[]): Promise<GleamPackagesResult> {
+  /** Runs `gleam <args>`, or writes dependencies into gleam.toml, then builds; puts both files back on a failure. */
+  async #change(change: { gleam: string[] } | { dependencies: Array<[string, string]> }): Promise<GleamPackagesResult> {
     this.#ensureProject();
     const files = ['gleam.toml', 'manifest.toml'].map((name) => path.join(this.#options.root, name));
     const before = files.map(readIfThere);
     const env = { ...process.env, ...(await this.#options.environment()) };
-    const failure = (await this.#gleam(args, env)) ?? (await this.#gleam(['build', '--target', 'javascript'], env));
+    let failure: string | undefined;
+    if ('gleam' in change) failure = await this.#gleam(change.gleam, env);
+    else writeFileSync(path.join(this.#options.root, 'gleam.toml'), withDependencies(before[0] ?? '', change.dependencies));
+    failure ??= await this.#gleam(['build', '--target', 'javascript'], env);
     if (failure !== undefined) {
       files.forEach((file, index) => {
         const text = before[index];

@@ -56,8 +56,15 @@ import {
   PACKAGES_VERSIONS_CHANNEL,
 } from '../shared/packages.ts';
 import type { InstalledPackage, PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from '../shared/packages.ts';
-import { GLEAM_PACKAGES_CHANGED_CHANNEL, GLEAM_PACKAGES_INSTALL_CHANNEL, GLEAM_PACKAGES_LIST_CHANNEL, GLEAM_PACKAGES_REMOVE_CHANNEL } from '../shared/gleam-packages.ts';
-import type { GleamPackage, GleamPackagesResult } from '../shared/gleam-packages.ts';
+import {
+  GLEAM_PACKAGES_CHANGED_CHANNEL,
+  GLEAM_PACKAGES_INSTALL_CHANNEL,
+  GLEAM_PACKAGES_LIST_CHANNEL,
+  GLEAM_PACKAGES_REMOVE_CHANNEL,
+  GLEAM_PACKAGES_SEARCH_CHANNEL,
+  GLEAM_PACKAGES_VERSIONS_CHANNEL,
+} from '../shared/gleam-packages.ts';
+import type { GleamPackage, GleamPackagesResult, GleamSearchResult, GleamVersionsResult } from '../shared/gleam-packages.ts';
 import {
   CONFIRM_UNSAVED_CHANNEL,
   DRAFT_FOLDER_MOVE_CHANNEL,
@@ -183,6 +190,8 @@ const api: IskorkaApi = {
   listGleamPackages: () => ipcRenderer.invoke(GLEAM_PACKAGES_LIST_CHANNEL) as Promise<GleamPackagesResult>,
   installGleamPackages: (specs) => ipcRenderer.invoke(GLEAM_PACKAGES_INSTALL_CHANNEL, specs) as Promise<GleamPackagesResult>,
   removeGleamPackages: (names) => ipcRenderer.invoke(GLEAM_PACKAGES_REMOVE_CHANNEL, names) as Promise<GleamPackagesResult>,
+  searchGleamPackages: (text) => ipcRenderer.invoke(GLEAM_PACKAGES_SEARCH_CHANNEL, text) as Promise<GleamSearchResult>,
+  gleamPackageVersions: (name) => ipcRenderer.invoke(GLEAM_PACKAGES_VERSIONS_CHANNEL, name) as Promise<GleamVersionsResult>,
   onGleamPackagesChange: (listener) => {
     const handler = (_event: IpcRendererEvent, installed: GleamPackage[]): void => listener(installed);
     ipcRenderer.on(GLEAM_PACKAGES_CHANGED_CHANNEL, handler);

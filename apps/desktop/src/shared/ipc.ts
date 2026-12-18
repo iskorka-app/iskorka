@@ -8,7 +8,7 @@ import type { BeamStatus } from './beam.ts';
 import type { PrettierConfig } from './formatting.ts';
 import type { Snippet, SnippetFields, SnippetsExportResult, SnippetsImportResult, SnippetsResult } from './snippets.ts';
 import type { InstalledPackage, PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from './packages.ts';
-import type { GleamPackage, GleamPackagesResult } from './gleam-packages.ts';
+import type { GleamPackage, GleamPackagesResult, GleamSearchResult, GleamVersionsResult } from './gleam-packages.ts';
 import type { Settings } from './settings.ts';
 import type { UpdateNotice } from './updates.ts';
 import type { MainErrorNotice } from './main-errors.ts';
@@ -201,6 +201,10 @@ export interface IskorkaApi {
   /** Installs `name` or `name@version` with `gleam add`; answers with the installed packages or gleam's text of what went wrong. */
   installGleamPackages: (specs: string[]) => Promise<GleamPackagesResult>;
   removeGleamPackages: (names: string[]) => Promise<GleamPackagesResult>;
+  /** Gleam packages on Hex whose name or description matches, most downloaded first. */
+  searchGleamPackages: (text: string) => Promise<GleamSearchResult>;
+  /** A package's versions on Hex, newest first. */
+  gleamPackageVersions: (name: string) => Promise<GleamVersionsResult>;
   /** Fires after a Gleam package change, in any window, once the compiler has the new set. */
   onGleamPackagesChange: (listener: (installed: GleamPackage[]) => void) => () => void;
   /** Typings of the package a draft imports, from the package store or a node_modules above its working folder. */

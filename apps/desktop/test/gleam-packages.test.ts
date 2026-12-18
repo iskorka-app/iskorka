@@ -115,6 +115,24 @@ describe('Gleam package store', () => {
     expect(result.ok ? '' : result.error).toMatchObject({ code: 'EGLEAM', message: expect.stringMatching(/ENOTDIR|EEXIST|ENOENT/) });
   });
 
+  // Tests cannot reach hex.pm: a package can come from a folder instead.
+  it('should install a package from its folder when the store is given one for that name', async () => {
+    const folder = path.join(work, 'local');
+    cpSync(FIXTURES, folder, { recursive: true });
+    const root = path.join(folder, 'store');
+    mkdirSync(path.join(root, 'src'));
+    writeFileSync(path.join(root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\n');
+    const store = new GleamPackageStore({ root, gleam: GLEAM, pinned: PINNED, environment: async () => DEAD_PROXY, localPackages: { a: path.join(folder, 'a'), b: path.join(folder, 'b') } });
+
+    const result = await store.install(['a']);
+
+    expect(result.ok ? result.installed.map(({ name, version }) => `${name} ${version}`) : result.error.message).toEqual(['a 1.0.0']);
+    expect(existsSync(path.join(store.javascriptBuild, 'a', '_gleam_artefacts'))).toBe(true);
+    expect((await store.install(['b'])).ok).toBe(true);
+    expect((await store.remove(['a'])).ok).toBe(true);
+    expect(await store.list()).toMatchObject({ ok: true, installed: [{ name: 'b', version: '1.0.0' }] });
+  }, GLEAM_TIMEOUT_MS);
+
   it('should not install or remove a package the app comes with', async () => {
     const store = fixtureStore('pinned');
     expect(await store.install(['gleam_stdlib@1'])).toEqual({ ok: false, error: { code: 'EINVALIDSPEC', message: 'gleam_stdlib comes with the app.' } });

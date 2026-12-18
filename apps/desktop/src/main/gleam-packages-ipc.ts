@@ -6,12 +6,16 @@ import {
   GLEAM_PACKAGES_INSTALL_CHANNEL,
   GLEAM_PACKAGES_LIST_CHANNEL,
   GLEAM_PACKAGES_REMOVE_CHANNEL,
+  GLEAM_PACKAGES_SEARCH_CHANNEL,
+  GLEAM_PACKAGES_VERSIONS_CHANNEL,
   GLEAM_PACKAGE_SPEC,
   MAX_GLEAM_PACKAGES_PER_REQUEST,
+  MAX_GLEAM_SEARCH_LENGTH,
 } from '../shared/gleam-packages.ts';
-import type { GleamPackagesResult } from '../shared/gleam-packages.ts';
+import type { GleamPackagesResult, GleamSearchResult, GleamVersionsResult } from '../shared/gleam-packages.ts';
 import { sendToAllWindows } from './broadcast.ts';
 import type { GleamPackageStore } from './gleam-packages.ts';
+import type { HexSearch } from './hex-search.ts';
 
 /** A non-empty list of package specs as `gleam add` takes them; else undefined. */
 function specList(value: unknown): string[] | undefined {
@@ -26,7 +30,7 @@ const INVALID: GleamPackagesResult = { ok: false, error: { code: 'EINVALIDSPEC',
  * packages again (`reload`, which settles once it has), and only then every
  * window hears of it: its Gleam tabs run again with the new set.
  */
-export function registerGleamPackagesIpc(store: GleamPackageStore, reload: () => Promise<void>, isTrustedSender: (frame: WebFrameMain | null) => boolean): void {
+export function registerGleamPackagesIpc(store: GleamPackageStore, hex: HexSearch, reload: () => Promise<void>, isTrustedSender: (frame: WebFrameMain | null) => boolean): void {
   const trusted = (frame: WebFrameMain | null, channel: string): void => {
     if (!isTrustedSender(frame)) throw new Error(`untrusted IPC sender for ${channel}`);
   };
@@ -39,6 +43,16 @@ export function registerGleamPackagesIpc(store: GleamPackageStore, reload: () =>
   ipcMain.handle(GLEAM_PACKAGES_LIST_CHANNEL, (event) => {
     trusted(event.senderFrame, GLEAM_PACKAGES_LIST_CHANNEL);
     return store.list();
+  });
+  ipcMain.handle(GLEAM_PACKAGES_SEARCH_CHANNEL, (event, text: unknown): GleamSearchResult | Promise<GleamSearchResult> => {
+    trusted(event.senderFrame, GLEAM_PACKAGES_SEARCH_CHANNEL);
+    if (typeof text !== 'string' || text.trim().length === 0 || text.length > MAX_GLEAM_SEARCH_LENGTH) return { ok: false, error: { code: 'EINVALIDSPEC', message: 'Expected search text.' } };
+    return hex.search(text.trim());
+  });
+  ipcMain.handle(GLEAM_PACKAGES_VERSIONS_CHANNEL, (event, name: unknown): GleamVersionsResult | Promise<GleamVersionsResult> => {
+    trusted(event.senderFrame, GLEAM_PACKAGES_VERSIONS_CHANNEL);
+    if (typeof name !== 'string' || !GLEAM_PACKAGE_SPEC.test(name) || name.includes('@')) return { ok: false, error: { code: 'EINVALIDSPEC', message: 'Expected a Hex package name.' } };
+    return hex.versions(name);
   });
   ipcMain.handle(GLEAM_PACKAGES_INSTALL_CHANNEL, async (event, specs: unknown) => {
     trusted(event.senderFrame, GLEAM_PACKAGES_INSTALL_CHANNEL);
