@@ -13,7 +13,9 @@
     "./prepare": "./src/prepare.ts",
     "./beam-run": "./src/beam-run.ts",
     "./record-labels": "./src/record-labels.ts",
-    "./run-worker": "./src/run-worker.ts"
+    "./run-worker": "./src/run-worker.ts",
+    "./native-gleam": "./src/native-gleam.ts",
+    "./built-packages": "./src/built-packages.ts"
   },
   "scripts": {
     "test": "vitest run",

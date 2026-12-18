@@ -4,7 +4,7 @@
  * Script: Vendor the Gleam compiler, its prelude, the stdlib with a build cache, and glance.
  *
  * Created: 2026-11-25
- * Last updated: 2026-11-25 (adds the Erlang side for Gleam on the BEAM)
+ * Last updated: 2026-12-18 (pins the native gleam of every platform the app ships it for)
  * Status: active
  * Owner/author: Claude (agent) for Iskorka
  *
@@ -70,7 +70,8 @@
  *                     gleam_erlang and gleam_otp
  *                     (the standard Apache-2.0 text: it ships none),
  *                     gleam-licences.html
- *       manifest.json versions, downloads and the sha256 of every file
+ *       manifest.json versions, downloads, the native gleam archive of each
+ *                     platform and the sha256 of every file
  *   - JSON log lines on stdout/stderr and a final summary
  *
  * Side effects:
@@ -144,12 +145,17 @@ const HEX_PACKAGES = ['stdlib', 'glance', 'glexer', 'splitter', 'gleam_erlang', 
 const BEAM_PACKAGES = ['stdlib', 'gleam_erlang', 'gleam_otp'];
 const JS_PACKAGES = ['stdlib', 'glance', 'glexer', 'splitter'];
 
-/** The native compiler that writes the cache, by `${process.platform}-${process.arch}`. */
+/**
+ * The native compiler, by `${process.platform}-${process.arch}`: this script
+ * runs the host's to write the cache, and the manifest pins all of them for
+ * scripts/fetch-gleam.mjs, which puts the one of each app build beside it.
+ */
 const NATIVE_GLEAM = {
   'darwin-arm64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-aarch64-apple-darwin.tar.gz`, sha256: '1aae21fd5c70b89e0972427934a13b33886efa7f08bf428e1baee5ebd10d1753' },
   'darwin-x64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-x86_64-apple-darwin.tar.gz`, sha256: 'bd5017621ad5b7509568d5d004a2c1d5fb8f70e7555b1abdb62f35908c0ee1b6' },
   'linux-x64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-x86_64-unknown-linux-musl.tar.gz`, sha256: '4955a38c2e8c99457458e2471472ccd5ee3c45bd7637a315ce33bccf0dd75d9e' },
   'linux-arm64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-aarch64-unknown-linux-musl.tar.gz`, sha256: 'ea08a64846677f36da7f2e9163c4393dd9a9dee814d13a8fb28fbe7dcbf32f6d' },
+  'win32-x64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-x86_64-pc-windows-msvc.zip`, sha256: '1702b597e27486be7eb5fd8d3624eeca7ae5e183009e01ae2550b8a9b2a96a44' },
 };
 
 /** The compiler-wasm files the app loads; the archive's README, package.json and .gitignore stay out. */
@@ -309,7 +315,7 @@ async function main() {
   const host = `${process.platform}-${process.arch}`;
   const native = NATIVE_GLEAM[host];
   log('info', 'script_started', { cwd: process.cwd(), dry_run: options.dryRun, host, gleam: GLEAM_VERSION, stdlib: STDLIB_VERSION, vendor_directory: VENDOR_DIRECTORY, build_root: BUILD_ROOT });
-  if (!native) throw new Error(`no native gleam pinned for ${host}; run this on macOS or Linux`);
+  if (!native || process.platform === 'win32') throw new Error(`cannot vendor on ${host}; run this on macOS or Linux`);
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'iskorka-vendor-gleam-'));
   cleanup.push(() => fs.rmSync(work, { recursive: true, force: true }));
@@ -403,6 +409,7 @@ async function main() {
     gleamStdlib: STDLIB_VERSION,
     packageName: PACKAGE_NAME,
     downloads: Object.fromEntries(Object.entries(DOWNLOADS).map(([name, { url, sha256: hash }]) => [name, { url, sha256: hash }])),
+    nativeGleam: NATIVE_GLEAM,
     glancePatch: { path: 'packages/engine-gleam/glance-fork/glance.patch', sha256: sha256(fs.readFileSync(GLANCE_PATCH)) },
     files: hashTree(staging),
   };

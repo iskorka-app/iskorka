@@ -1,0 +1,8 @@
+# The store the tests build with the native gleam: a project with no
+# modules of its own, whose dependencies are the packages a tab sees.
+name = "store"
+version = "1.0.0"
+
+[dependencies]
+a = { path = "../a" }
+b = { path = "../b" }

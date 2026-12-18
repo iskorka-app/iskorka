@@ -71,6 +71,12 @@ function placeOf(item: ReportItem, wrapped: WrappedScript): { line: number; colu
 }
 
 const UNUSED_VALUE = new Set(['Unused value', 'Unused result value']);
+/**
+ * The compiler's one package has no dependencies, so it calls every import
+ * of an installed package transitive and says to `gleam add` it: the tab has
+ * nothing to fix.
+ */
+const TRANSITIVE_IMPORT = 'Transitive dependency imported';
 
 /**
  * Whether a warning only says what script mode makes so: a variable a script
@@ -134,7 +140,7 @@ export function compileDiagnostics(result: CompileResult, wrapped: WrappedScript
   let error: SerializedError | undefined;
   for (const parsed of items) {
     const place = placeOf(parsed, wrapped);
-    if (parsed.severity === 'warning' && scriptNoise(parsed, place, wrapped, source)) continue;
+    if (parsed.severity === 'warning' && (parsed.title === TRANSITIVE_IMPORT || scriptNoise(parsed, place, wrapped, source))) continue;
     const item = withAppHint(parsed, wrapped, source);
     const message = reportText(item);
     if (place) diagnostics.push({ line: place.line, message, severity: item.severity, source: 'compiler', ...(place.column === undefined ? {} : { column: place.column }) });

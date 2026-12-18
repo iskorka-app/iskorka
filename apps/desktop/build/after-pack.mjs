@@ -1,7 +1,8 @@
 /**
- * Script: electron-builder's afterPack hook: check the dependencies, swap in an ffmpeg without proprietary codecs.
+ * Script: electron-builder's afterPack hook: check the dependencies, swap in an ffmpeg without proprietary codecs, add the native gleam.
  *
  * Created: 2026-12-09
+ * Last updated: 2026-12-18 (adds the native gleam)
  * Status: active
  *
  * Purpose:
@@ -10,6 +11,10 @@
  *   open codecs only (ffmpeg-v<version>-<platform>-<arch>.zip); the app ships
  *   that one instead. Audio and video in open formats (VP8/VP9/AV1, Opus,
  *   Vorbis, FLAC, MP3, WAV) still play in Browser tabs.
+ *   The official gleam of the build's platform goes into the resources'
+ *   gleam-bin/: Gleam tabs install Hex packages with it. It is not in git;
+ *   scripts/fetch-gleam.mjs fetches the archive pinned beside the vendored
+ *   compiler.
  *
  * When it runs:
  *   On every electron-builder build (electron-builder.yml, afterPack), after
@@ -22,7 +27,9 @@
  * Side effects:
  *   Downloads the ffmpeg zip through @electron/get, which caches it (as it
  *   caches Electron itself; ELECTRON_MIRROR and its other settings apply),
- *   and replaces one library inside the packed app.
+ *   and replaces one library inside the packed app. Downloads the gleam
+ *   archive into packages/engine-gleam/native/ unless it is there already,
+ *   and adds one executable to the packed app.
  *
  * Safety:
  *   Fails the build if the library is not where Electron keeps it, so a
@@ -33,10 +40,12 @@
 
 import { downloadArtifact } from '@electron/get';
 import extract from 'extract-zip';
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+
+import { executableName, fetchGleam } from '../../../scripts/fetch-gleam.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -74,6 +83,17 @@ function checkDependencies(context, arch) {
   }
 }
 
+// Before the app is signed, so the Mac's ad-hoc signature of the bundle covers it.
+async function addGleam(context, arch) {
+  const platform = context.electronPlatformName;
+  const executable = await fetchGleam({ platform, arch });
+  const target = path.join(resourcesFolder(context), 'gleam-bin', executableName(platform));
+  mkdirSync(path.dirname(target), { recursive: true });
+  copyFileSync(executable, target);
+  chmodSync(target, 0o755);
+  console.log(`  • native gleam  file=${path.relative(context.appOutDir, target)}`);
+}
+
 export default async function afterPack(context) {
   const arch = ARCH_NAMES[context.arch];
   if (!arch) throw new Error(`after-pack: no ffmpeg for architecture ${context.arch}`);
@@ -93,4 +113,5 @@ export default async function afterPack(context) {
   } finally {
     rmSync(unpacked, { recursive: true, force: true });
   }
+  await addGleam(context, arch);
 }

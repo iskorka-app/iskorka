@@ -36,6 +36,17 @@ describe('vendored Gleam', () => {
     expect(changed).toEqual([]);
   });
 
+  // The native gleam builds the packages whose cache compiler-wasm reads:
+  // only a gleam of the same version writes a cache it can read.
+  it("should pin a native gleam of the compiler's version for every platform the app is built for", () => {
+    const release = `https://github.com/gleam-lang/gleam/releases/download/v${manifest.gleam}/gleam-v${manifest.gleam}-`;
+    expect(Object.keys(manifest.nativeGleam).sort()).toEqual(['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64', 'win32-x64']);
+    for (const { url, sha256 } of Object.values(manifest.nativeGleam)) {
+      expect(url.startsWith(release)).toBe(true);
+      expect(sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+  });
+
   it('should compile a snippet against the stdlib from the cache, without rebuilding the stdlib', async () => {
     const gleam: GleamWasm = await import(pathToFileURL(vendorPaths.compilerModule).href);
     gleam.initSync({ module: readFileSync(vendorPaths.compilerWasm) });

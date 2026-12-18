@@ -54,6 +54,8 @@ export interface VendorManifest {
   /** The compiler project's package name, which the cache and the imports carry. */
   packageName: string;
   downloads: Record<string, { url: string; sha256: string }>;
+  /** The native gleam's release archive by `${platform}-${arch}`, which scripts/fetch-gleam.mjs fetches for each app build. */
+  nativeGleam: Record<string, { url: string; sha256: string }>;
   /** Every vendored file but the manifest, by its path under vendor/ with forward slashes, to its sha256. */
   files: Record<string, string>;
 }

@@ -142,7 +142,9 @@ describe('what ships beside the npm packages', () => {
     assert.equal(notices.find((notice) => notice.name === 'gleam_stdlib')?.version, manifest.gleamStdlib);
     assert.equal(notices.find((notice) => notice.name === 'glexer')?.license, 'MIT');
     // MPL-2.0 lets the compiler ship as long as it says where the crates' sources are.
-    assert.match(notices.find((notice) => notice.file === 'gleam-crates')?.note ?? '', /MPL-2\.0: im, sized-chunks, bitmaps, pubgrub — sources on crates\.io/);
+    assert.match(notices.find((notice) => notice.file === 'gleam-crates')?.note ?? '', /MPL-2\.0: im, sized-chunks, bitmaps, pubgrub, [^;]* — sources on crates\.io/);
+    // The native gleam ships under the compiler's licence.
+    assert.match(notices.find((notice) => notice.name === 'gleam')?.note ?? '', /native gleam executable \(gleam-bin\/\)/);
   });
 
   it('should fail on a Gleam licence file the docs do not list', () => {

@@ -4,6 +4,8 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { gleamExecutableName } from '@iskorka/engine-gleam/native-gleam';
+
 import beamHostPath from '../engine/beam-host.ts?modulePath';
 import engineHostPath from '../engine/engine-host.ts?modulePath';
 import gleamBeamHostPath from '../engine/gleam-beam-host.ts?modulePath';
@@ -44,6 +46,16 @@ const browserDepsDirectory = (): string => path.join(app.getPath('userData'), BR
  */
 export const gleamVendorRoot = (): string =>
   app.isPackaged ? path.join(process.resourcesPath, 'gleam') : path.resolve(mainDirectory, '..', '..', '..', '..', 'packages', 'engine-gleam', 'vendor');
+
+/**
+ * The official gleam of the vendored compiler's version, which builds Hex
+ * packages: the packaged app's resources, or what scripts/fetch-gleam.mjs
+ * put in the package's native/ for this machine.
+ */
+export const gleamExecutable = (): string =>
+  app.isPackaged
+    ? path.join(process.resourcesPath, 'gleam-bin', gleamExecutableName())
+    : path.resolve(mainDirectory, '..', '..', '..', '..', 'packages', 'engine-gleam', 'native', `${process.platform}-${process.arch}`, gleamExecutableName());
 
 /** The app's one Gleam compiler, while a Gleam tab has a host; it goes with the last one. */
 let gleamCompiler: { process: UtilityProcess; clients: number } | undefined;

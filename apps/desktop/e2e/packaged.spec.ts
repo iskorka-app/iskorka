@@ -105,6 +105,13 @@ test('should carry the vendored Gleam compiler and stdlib byte for byte', () => 
   expect(changed).toEqual([]);
 });
 
+// The native gleam that builds Hex packages, of the version whose cache the vendored compiler reads.
+test("should carry a native gleam that runs, of the vendored compiler's version", () => {
+  const { gleam: version }: { gleam: string } = JSON.parse(readFileSync(path.join(RESOURCES, 'gleam', 'manifest.json'), 'utf8'));
+  const gleam = path.join(RESOURCES, 'gleam-bin', process.platform === 'win32' ? 'gleam.exe' : 'gleam');
+  expect(execFileSync(gleam, ['--version'], { encoding: 'utf8' }).trim()).toBe(`gleam ${version}`);
+});
+
 // Ad hoc, but the whole bundle: a downloaded copy is then "not verified" for
 // Gatekeeper and opens from System Settings, instead of being "damaged".
 test('should be signed ad hoc as a whole bundle', () => {

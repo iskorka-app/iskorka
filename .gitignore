@@ -10,3 +10,5 @@ perf-results/
 dist/
 __pycache__/
 *.pyc
+# The native gleam of each platform: scripts/fetch-gleam.mjs puts it there.
+packages/engine-gleam/native/

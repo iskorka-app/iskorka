@@ -45,6 +45,28 @@
       "sha256": "de4ca6850842f0266ee95317a25dd6a0a0f20cdfab7c0adc2e63251d7c3c72ec"
     }
   },
+  "nativeGleam": {
+    "darwin-arm64": {
+      "url": "https://github.com/gleam-lang/gleam/releases/download/v1.18.1/gleam-v1.18.1-aarch64-apple-darwin.tar.gz",
+      "sha256": "1aae21fd5c70b89e0972427934a13b33886efa7f08bf428e1baee5ebd10d1753"
+    },
+    "darwin-x64": {
+      "url": "https://github.com/gleam-lang/gleam/releases/download/v1.18.1/gleam-v1.18.1-x86_64-apple-darwin.tar.gz",
+      "sha256": "bd5017621ad5b7509568d5d004a2c1d5fb8f70e7555b1abdb62f35908c0ee1b6"
+    },
+    "linux-x64": {
+      "url": "https://github.com/gleam-lang/gleam/releases/download/v1.18.1/gleam-v1.18.1-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "4955a38c2e8c99457458e2471472ccd5ee3c45bd7637a315ce33bccf0dd75d9e"
+    },
+    "linux-arm64": {
+      "url": "https://github.com/gleam-lang/gleam/releases/download/v1.18.1/gleam-v1.18.1-aarch64-unknown-linux-musl.tar.gz",
+      "sha256": "ea08a64846677f36da7f2e9163c4393dd9a9dee814d13a8fb28fbe7dcbf32f6d"
+    },
+    "win32-x64": {
+      "url": "https://github.com/gleam-lang/gleam/releases/download/v1.18.1/gleam-v1.18.1-x86_64-pc-windows-msvc.zip",
+      "sha256": "1702b597e27486be7eb5fd8d3624eeca7ae5e183009e01ae2550b8a9b2a96a44"
+    }
+  },
   "glancePatch": {
     "path": "packages/engine-gleam/glance-fork/glance.patch",
     "sha256": "099d2582bd8e9273e939405be08c6d777cd4ccbd133f9b610b32064bcc5d14da"
