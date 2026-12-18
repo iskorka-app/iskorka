@@ -17,6 +17,12 @@ export function checkBuiltMainParses(): void {
   for (const file of files) execFileSync(process.execPath, ['--check', file], { stdio: 'pipe' });
 }
 
+/** The host's native gleam, which installs Gleam tabs' packages in an unpackaged app: fetched once, then found in place. */
+function fetchGleam(): void {
+  execFileSync(process.execPath, [fileURLToPath(new URL('../../../scripts/fetch-gleam.mjs', import.meta.url))], { stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
 export default function globalSetup(): void {
   checkBuiltMainParses();
+  fetchGleam();
 }

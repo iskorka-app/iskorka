@@ -133,6 +133,9 @@ importers:
         specifier: workspace:*
         version: link:../engine-protocol
     devDependencies:
+      '@iskorka/perf-kit':
+        specifier: workspace:*
+        version: link:../perf-kit
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2

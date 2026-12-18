@@ -8,6 +8,8 @@ export interface GleamRunPlan {
   code: string;
   /** The vendored JavaScript of the stdlib: the module is served as if it lay there, so `./gleam/list.mjs` resolves. */
   libraryDirectory: string;
+  /** The JavaScript the native gleam built for the installed packages (build/dev/javascript), when any are. */
+  packagesDirectory?: string;
   /** Probes on top-level statements: once one starts, output belongs to its output probe (a console probe on its line). */
   statements: Array<{ probeId: number; outputProbeId: number; line: number }>;
   /** Probes whose value is shown; markers only say a statement started. */

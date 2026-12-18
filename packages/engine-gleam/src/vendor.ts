@@ -59,3 +59,17 @@ export interface VendorManifest {
   /** Every vendored file but the manifest, by its path under vendor/ with forward slashes, to its sha256. */
   files: Record<string, string>;
 }
+
+/** The vendored packages a package store pins, so packages build against the sources the vendored cache is of. */
+const PINNED_PACKAGES: Readonly<Record<string, string>> = { gleam_stdlib: 'stdlib', gleam_erlang: 'gleam_erlang', gleam_otp: 'gleam_otp' };
+
+/** Each vendored package's version, read from the Hex tarball the manifest pins (`…/tarballs/gleam_otp-1.3.0.tar`). */
+export function vendoredPackageVersions(manifest: VendorManifest): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(PINNED_PACKAGES).map(([name, download]) => {
+      const version = new RegExp(`/${name}-([^/]+)\\.tar$`).exec(manifest.downloads[download]?.url ?? '')?.[1];
+      if (!version) throw new Error(`the vendor manifest pins no tarball of ${name}`);
+      return [name, version];
+    }),
+  );
+}

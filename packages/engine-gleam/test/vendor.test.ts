@@ -4,7 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { VENDOR_DIRECTORY, vendorPaths } from '../src/vendor.ts';
+import { VENDOR_DIRECTORY, vendorPaths, vendoredPackageVersions } from '../src/vendor.ts';
 import type { VendorManifest } from '../src/vendor.ts';
 
 type GleamWasm = typeof import('../vendor/compiler/gleam_wasm.js');
@@ -45,6 +45,10 @@ describe('vendored Gleam', () => {
       expect(url.startsWith(release)).toBe(true);
       expect(sha256).toMatch(/^[0-9a-f]{64}$/);
     }
+  });
+
+  it('should name the version of each package it vendors, which a package store pins', () => {
+    expect(vendoredPackageVersions(manifest)).toEqual({ gleam_stdlib: manifest.gleamStdlib, gleam_erlang: '1.3.0', gleam_otp: '1.3.0' });
   });
 
   it('should compile a snippet against the stdlib from the cache, without rebuilding the stdlib', async () => {

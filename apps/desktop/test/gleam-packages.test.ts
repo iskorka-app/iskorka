@@ -1,0 +1,125 @@
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { GleamPackageStore } from '../src/main/gleam-packages.ts';
+
+// The package store of Gleam tabs, with the native gleam the app ships.
+// Fixtures are path dependencies, so only the test marked as such needs
+// hex.pm.
+
+const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url));
+const FIXTURES = path.join(REPOSITORY, 'packages', 'engine-gleam', 'test', 'fixtures', 'packages');
+const GLEAM = path.join(REPOSITORY, 'packages', 'engine-gleam', 'native', `${process.platform}-${process.arch}`, process.platform === 'win32' ? 'gleam.exe' : 'gleam');
+const PINNED = { gleam_stdlib: '1.2.0', gleam_erlang: '1.3.0', gleam_otp: '1.3.0' };
+/** A proxy nobody listens on: gleam fails at once instead of reaching hex.pm. */
+const DEAD_PROXY = { HTTPS_PROXY: 'http://127.0.0.1:9', https_proxy: 'http://127.0.0.1:9', HTTP_PROXY: 'http://127.0.0.1:9', http_proxy: 'http://127.0.0.1:9', NO_PROXY: '', no_proxy: '' };
+const GLEAM_TIMEOUT_MS = 120_000;
+
+const work = mkdtempSync(path.join(os.tmpdir(), 'iskorka-gleam-store-'));
+
+beforeAll(() => {
+  execFileSync(process.execPath, [path.join(REPOSITORY, 'scripts', 'fetch-gleam.mjs')], { stdio: ['ignore', 'ignore', 'inherit'] });
+}, GLEAM_TIMEOUT_MS);
+
+afterAll(() => rmSync(work, { recursive: true, force: true }));
+
+/** A store whose gleam.toml has the fixtures a and b as path dependencies, beside them. */
+function fixtureStore(name: string, environment: Record<string, string> = {}): GleamPackageStore {
+  const folder = path.join(work, name);
+  cpSync(FIXTURES, folder, { recursive: true });
+  const root = path.join(folder, 'store');
+  mkdirSync(path.join(root, 'src'));
+  return new GleamPackageStore({ root, gleam: GLEAM, pinned: PINNED, environment: async () => environment });
+}
+
+describe('Gleam package store', () => {
+  it('should list what the user installed with the versions gleam chose, and not the pinned packages', async () => {
+    const store = fixtureStore('list');
+    writeFileSync(path.join(store.root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\ngleam_stdlib = "1.2.0"\nlustre = ">= 5.8.0 and < 6.0.0"\na = { path = "../a" }\n\n[dev_dependencies]\nb = { path = "../b" }\n');
+    writeFileSync(
+      path.join(store.root, 'manifest.toml'),
+      'packages = [\n  { name = "gleam_stdlib", version = "1.2.0", build_tools = ["gleam"], requirements = [], source = "hex", outer_checksum = "00" },\n  { name = "lustre", version = "5.8.1", build_tools = ["gleam"], requirements = [], source = "hex", outer_checksum = "00" },\n]\n',
+    );
+
+    expect(await store.list()).toEqual({
+      ok: true,
+      installed: [
+        { name: 'a', requirement: '{ path = "../a" }', version: null },
+        { name: 'lustre', requirement: '>= 5.8.0 and < 6.0.0', version: '5.8.1' },
+      ],
+    });
+  });
+
+  it('should remove a package and build the rest', async () => {
+    const store = fixtureStore('remove');
+    writeFileSync(path.join(store.root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\na = { path = "../a" }\nb = { path = "../b" }\n');
+
+    const result = await store.remove(['a']);
+
+    expect(result).toEqual({ ok: true, installed: [{ name: 'b', requirement: '{ path = "../b" }', version: '1.0.0' }] });
+    expect(existsSync(path.join(store.javascriptBuild, 'b', '_gleam_artefacts'))).toBe(true);
+  }, GLEAM_TIMEOUT_MS);
+
+  // gleam reaches hex.pm through the app's environment variables, as the
+  // user set them: a dead proxy there fails the install.
+  it("should give gleam the app's environment, and gleam's text when a change fails", async () => {
+    const store = fixtureStore('failed', DEAD_PROXY);
+    writeFileSync(path.join(store.root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\na = { path = "../a" }\nb = { path = "../b" }\n');
+    expect((await store.remove(['b'])).ok).toBe(true);
+    const files = ['gleam.toml', 'manifest.toml'].map((file) => path.join(store.root, file));
+    const before = files.map((file) => readFileSync(file, 'utf8'));
+
+    const result = await store.install(['gleam_json']);
+
+    expect(result.ok).toBe(false);
+    expect(result.ok ? '' : result.error.message).toMatch(/Dependency resolution failed[\s\S]*gleam_json/);
+    expect(files.map((file) => readFileSync(file, 'utf8'))).toEqual(before);
+  }, GLEAM_TIMEOUT_MS);
+
+  it('should put both files back when the build fails after gleam changed them', async () => {
+    const store = fixtureStore('build-fails');
+    writeFileSync(path.join(store.root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\na = { path = "../a" }\nb = { path = "../b" }\n');
+    execFileSync(GLEAM, ['build', '--target', 'javascript'], { cwd: store.root, stdio: 'pipe' });
+    writeFileSync(path.join(store.root, '..', 'b', 'src', 'b.gleam'), 'pub fn broken() -> Int {\n  "not an Int"\n}\n');
+    const files = ['gleam.toml', 'manifest.toml'].map((file) => path.join(store.root, file));
+    const before = files.map((file) => readFileSync(file, 'utf8'));
+
+    const result = await store.remove(['a']);
+
+    expect(result.ok ? '' : result.error.message).toContain('Type mismatch');
+    expect(files.map((file) => readFileSync(file, 'utf8'))).toEqual(before);
+  }, GLEAM_TIMEOUT_MS);
+
+  it('should start the project with the pinned packages and an empty src/ on the first change', async () => {
+    const root = path.join(work, 'fresh', 'store');
+    const store = new GleamPackageStore({ root, gleam: GLEAM, pinned: PINNED, environment: async () => DEAD_PROXY });
+
+    await store.install(['gleam_json']);
+
+    const toml = readFileSync(path.join(root, 'gleam.toml'), 'utf8');
+    expect(toml).toContain('gleam_stdlib = "1.2.0"\ngleam_erlang = "1.3.0"\ngleam_otp = "1.3.0"\n');
+    expect(existsSync(path.join(root, 'src'))).toBe(true);
+  }, GLEAM_TIMEOUT_MS);
+
+  it('should not install or remove a package the app comes with', async () => {
+    const store = fixtureStore('pinned');
+    expect(await store.install(['gleam_stdlib@1'])).toEqual({ ok: false, error: { code: 'EINVALIDSPEC', message: 'gleam_stdlib comes with the app.' } });
+    expect(await store.remove(['gleam_erlang', 'gleam_otp'])).toEqual({ ok: false, error: { code: 'EINVALIDSPEC', message: 'gleam_erlang, gleam_otp come with the app.' } });
+  });
+
+  // network: the one test that reaches hex.pm.
+  it('should install a Hex package with gleam add, keeping the pinned stdlib', async () => {
+    const root = path.join(work, 'hex', 'store');
+    const store = new GleamPackageStore({ root, gleam: GLEAM, pinned: PINNED, environment: async () => ({}) });
+
+    const result = await store.install(['gleam_json']);
+
+    expect(result.ok ? result.installed.map(({ name }) => name) : result.error.message).toEqual(['gleam_json']);
+    expect(readFileSync(path.join(root, 'manifest.toml'), 'utf8')).toMatch(/name = "gleam_stdlib", version = "1\.2\.0"/);
+    expect(existsSync(path.join(store.javascriptBuild, 'gleam_json', 'gleam', 'json.mjs'))).toBe(true);
+  }, GLEAM_TIMEOUT_MS);
+});

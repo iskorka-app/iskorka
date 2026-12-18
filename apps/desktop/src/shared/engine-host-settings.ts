@@ -41,6 +41,8 @@ export interface GleamHostSettings {
   runWorkerPath: string;
   workingDirectory: string;
   packageStoreDirectory: string;
+  /** The JavaScript the native gleam built for the installed Hex packages. */
+  gleamPackagesDirectory: string;
   environment: Record<string, string>;
 }
 
@@ -53,8 +55,18 @@ export interface GleamBeamHostSettings extends BeamHostSettings {
   vendorRoot: string;
 }
 
-/** Main → the Gleam compiler process: its vendor folder once, then a port per Gleam tab's host. */
-export type GleamCompilerMessage = { type: 'compiler-settings'; vendorRoot: string } | { type: 'compiler-connect' };
+/**
+ * Main → the Gleam compiler process: its vendor folder and the package store
+ * once, then a port per Gleam tab's host, and word to read the packages again
+ * after a change.
+ */
+export type GleamCompilerMessage =
+  | { type: 'compiler-settings'; vendorRoot: string; packagesRoot: string }
+  | { type: 'compiler-connect' }
+  | { type: 'compiler-reload-packages'; id: number };
+
+/** The Gleam compiler process → main: it has read the packages again (`failure`: why they would not load). */
+export type GleamCompilerReply = { type: 'packages-reloaded'; id: number; failure?: string };
 
 export type EngineHostMessage =
   | { type: 'settings'; settings: EngineHostSettings }

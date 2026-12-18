@@ -31,7 +31,13 @@ async function start(settings: GleamHostSettings, rendererPort: MessagePortMain,
     packageStoreDirectory: settings.packageStoreDirectory,
     environment: () => environment,
     identity: GLEAM_IDENTITY,
-    executor: createGleamExecutor({ runWorkerUrl: pathToFileURL(settings.runWorkerPath), parser, compile: (module) => compiler.compile(module, 'javascript'), vendor }),
+    executor: createGleamExecutor({
+      runWorkerUrl: pathToFileURL(settings.runWorkerPath),
+      parser,
+      compile: (module) => compiler.compile(module, 'javascript'),
+      vendor,
+      packagesDirectory: settings.gleamPackagesDirectory,
+    }),
   });
 }
 

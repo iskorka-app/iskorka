@@ -161,6 +161,16 @@ export function DraftSession({
       }),
     [runNow],
   );
+  // Gleam's packages: only Gleam drafts import them.
+  const gleamDraftRef = useRef(false);
+  gleamDraftRef.current = isGleamEnvironment(environment);
+  useEffect(
+    () =>
+      window.iskorka.onGleamPackagesChange(() => {
+        if (gleamDraftRef.current && rerunOnPackagesRef.current) runNow();
+      }),
+    [runNow],
+  );
   // An Elixir or Gleam tab has no TypeScript worker: the run's syntax errors and the compiler's warnings are its checks.
   const ownChecks = !isJsEnvironment(environment);
   const elixir = environment === 'beam';

@@ -36,6 +36,8 @@ export interface GleamExecutorOptions {
   /** The app's compiler; null when a newer request of this tab replaced the request. */
   compile: (module: string) => Promise<CompileResult | null>;
   vendor: VendorLayout;
+  /** The installed packages' JavaScript, as the native gleam built it (build/dev/javascript). */
+  packagesDirectory?: string;
 }
 
 const lineStart = (line: number): ProbeSite['start'] => ({ line, column: 0 });
@@ -50,7 +52,7 @@ function probeSites(wrapped: WrappedScript, echoLines: Array<{ probeId: number; 
   return sites;
 }
 
-function runPlan(wrapped: WrappedScript, code: string, vendor: VendorLayout): { plan: GleamRunPlan; sites: ProbeSite[] } {
+function runPlan(wrapped: WrappedScript, code: string, vendor: VendorLayout, packagesDirectory: string | undefined): { plan: GleamRunPlan; sites: ProbeSite[] } {
   const sourceLines = moduleSourceLines(wrapped);
   const echoModuleLines = [...new Set([...code.matchAll(ECHO_CALL_LINE)].map((match) => Number(match[1])))];
   const echoes = echoModuleLines.map((moduleLine, index) => ({ moduleLine, probeId: ECHO_PROBE_BASE + index + 1 }));
@@ -61,6 +63,7 @@ function runPlan(wrapped: WrappedScript, code: string, vendor: VendorLayout): { 
   const plan: GleamRunPlan = {
     code: code.replace(ECHO_DEFINITION, 'function echo$gleam(value, message, file, line) {') + (ECHO_DEFINITION.test(code) ? ECHO_ROUTE : ''),
     libraryDirectory: vendor.stdlibJavaScript,
+    ...(packagesDirectory === undefined ? {} : { packagesDirectory }),
     statements: wrapped.probes.filter((probe) => probe.topLevel).map((probe) => ({ probeId: probe.id, outputProbeId: OUTPUT_PROBE_BASE + probe.id, line: probe.line })),
     shownProbes: wrapped.probes.filter((probe) => probe.kind !== 'marker').map((probe) => probe.id),
     echoes,
@@ -101,7 +104,7 @@ export function createGleamExecutor(options: GleamExecutorOptions): RunExecutor 
         // Stopped or replaced while it compiled: the host has moved on.
         if (terminated || prepared === null) return;
         if (!prepared.ok) return fail(prepared.error, prepared.diagnostics);
-        const { plan, sites } = runPlan(prepared.wrapped, prepared.code, options.vendor);
+        const { plan, sites } = runPlan(prepared.wrapped, prepared.code, options.vendor, options.packagesDirectory);
         emit({ type: 'instrumented', probes: sites, diagnostics: prepared.diagnostics });
         const gleamRequest: GleamRunRequest = { ...request, gleam: plan };
         execution = workers.start(gleamRequest);

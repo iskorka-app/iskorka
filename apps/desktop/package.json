@@ -13,9 +13,9 @@
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "node ../../scripts/fetch-gleam.mjs && electron-vite dev",
     "build": "electron-vite build",
-    "start": "electron-vite preview",
+    "start": "node ../../scripts/fetch-gleam.mjs && electron-vite preview",
     "test": "vitest run --dir test",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -3,11 +3,12 @@ import { guardedOn, markStarted, registerMainErrorsIpc, reportMainError } from '
 
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, nativeTheme, net, protocol, session } from 'electron';
 import type { WebContents, WebFrameMain } from 'electron';
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { vendorLayout } from '@iskorka/engine-gleam/vendor';
+import { vendorLayout, vendoredPackageVersions } from '@iskorka/engine-gleam/vendor';
+import type { VendorManifest } from '@iskorka/engine-gleam/vendor';
 import { readPackageTypes } from '@iskorka/engine-js/package-types';
 
 import { DRAFT_ID_PATTERN, DRAFTS_LOAD_CHANNEL, DRAFTS_SAVE_CHANNEL, DRAFTS_SAVE_NOW_CHANNEL, MAX_PATH_LENGTH, isCodeFile, isEnvironment } from '../shared/drafts.ts';
@@ -103,7 +104,19 @@ import { exportSnippets, importSnippets } from './snippet-transfer.ts';
 import { RecentFiles } from './recent-files.ts';
 import { watchFilesOf } from './file-watch.ts';
 import { DraftsStore, isFolderPath, parseDraftsState } from './drafts-store.ts';
-import { broadcastEnvironment, connectEngineHost, disconnectEngineHost, gleamVendorRoot, killAllEngineHosts, placeRunnerPage } from './engine-hosts.ts';
+import {
+  broadcastEnvironment,
+  connectEngineHost,
+  disconnectEngineHost,
+  gleamExecutable,
+  gleamPackagesRoot,
+  gleamVendorRoot,
+  killAllEngineHosts,
+  placeRunnerPage,
+  reloadGleamPackages,
+} from './engine-hosts.ts';
+import { GleamPackageStore } from './gleam-packages.ts';
+import { registerGleamPackagesIpc } from './gleam-packages-ipc.ts';
 import type { BeamLaunchAnswer } from './engine-hosts.ts';
 import { EnvironmentStore } from './environment-store.ts';
 import { electronSecrets } from './secrets.ts';
@@ -770,6 +783,14 @@ void app.whenReady().then(() => {
   packageInstaller = installer;
   registerEnvironmentIpc(environment, installer);
   registerPackagesIpc(installer, draftsStore);
+  const gleamManifest: VendorManifest = JSON.parse(readFileSync(vendorLayout(gleamVendorRoot()).manifest, 'utf8'));
+  const gleamPackages = new GleamPackageStore({
+    root: gleamPackagesRoot(),
+    gleam: gleamExecutable(),
+    pinned: vendoredPackageVersions(gleamManifest),
+    environment: () => environment.load().then(() => environment.variables()),
+  });
+  registerGleamPackagesIpc(gleamPackages, reloadGleamPackages, isTrustedSender);
   createWindow(initialTheme(settings));
   markStarted();
   app.on('activate', () => {

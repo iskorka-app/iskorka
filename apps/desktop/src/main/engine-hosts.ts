@@ -20,6 +20,7 @@ import type {
   EngineHostSettings,
   GleamBeamHostSettings,
   GleamCompilerMessage,
+  GleamCompilerReply,
   GleamHostSettings,
   HostEnvironment,
   PageRequest,
@@ -27,6 +28,7 @@ import type {
 import { ENGINE_PORT_CHANNEL } from '../shared/ipc.ts';
 import type { EnginePortAnswer, ViewBounds } from '../shared/ipc.ts';
 import { unpackedEsbuildBinary } from './esbuild-binary.ts';
+import { GLEAM_PACKAGES_DIRECTORY, gleamJavascriptBuild } from './gleam-packages.ts';
 import { reportMainError } from './main-errors.ts';
 import { packageStoreDirectory as packageStorePath } from './package-installer.ts';
 import { createRunnerPage } from './runner-pages.ts';
@@ -57,15 +59,44 @@ export const gleamExecutable = (): string =>
     ? path.join(process.resourcesPath, 'gleam-bin', gleamExecutableName())
     : path.resolve(mainDirectory, '..', '..', '..', '..', 'packages', 'engine-gleam', 'native', `${process.platform}-${process.arch}`, gleamExecutableName());
 
+/** The Hex packages of Gleam tabs: a Gleam project in the profile (main/gleam-packages.ts). */
+export const gleamPackagesRoot = (): string => path.join(app.getPath('userData'), GLEAM_PACKAGES_DIRECTORY);
+
 /** The app's one Gleam compiler, while a Gleam tab has a host; it goes with the last one. */
 let gleamCompiler: { process: UtilityProcess; clients: number } | undefined;
+let nextReloadId = 1;
+
+/**
+ * Has the running Gleam compiler read the installed packages again, and
+ * settles once it has: only then may a tab compile with the new set. With no
+ * compiler running there is nothing to wait for; the next one reads them.
+ */
+export function reloadGleamPackages(): Promise<void> {
+  const running = gleamCompiler?.process;
+  if (!running) return Promise.resolve();
+  const id = nextReloadId++;
+  return new Promise((resolve) => {
+    const settle = (): void => {
+      running.off('message', answered);
+      running.off('exit', settle);
+      resolve();
+    };
+    const answered = (reply: GleamCompilerReply): void => {
+      if (reply.type === 'packages-reloaded' && reply.id === id) settle();
+    };
+    running.on('message', answered);
+    running.once('exit', settle);
+    const message: GleamCompilerMessage = { type: 'compiler-reload-packages', id };
+    running.postMessage(message);
+  });
+}
 /** The hosts of Gleam tabs: if the compiler dies, each gets a port to a new one. */
 const gleamHosts = new Set<UtilityProcess>();
 
 function gleamCompilerPort(): Electron.MessagePortMain {
   if (!gleamCompiler) {
     const compilerProcess = utilityProcess.fork(gleamCompilerHostPath, [], { serviceName: 'iskorka-gleam-compiler' });
-    const settings: GleamCompilerMessage = { type: 'compiler-settings', vendorRoot: gleamVendorRoot() };
+    const settings: GleamCompilerMessage = { type: 'compiler-settings', vendorRoot: gleamVendorRoot(), packagesRoot: gleamPackagesRoot() };
     compilerProcess.postMessage(settings);
     const started = { process: compilerProcess, clients: 0 };
     // Released, it is gone on purpose; died, the open Gleam tabs move to a new one.
@@ -308,7 +339,14 @@ function connectGleamHost(contents: WebContents, request: EnginePortAnswer, key:
   environment.then((variables) => {
     if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
     const packageStoreDirectory = packageStorePath();
-    const settings: GleamHostSettings = { vendorRoot: gleamVendorRoot(), runWorkerPath: gleamRunWorkerPath, workingDirectory, packageStoreDirectory, environment: variables };
+    const settings: GleamHostSettings = {
+      vendorRoot: gleamVendorRoot(),
+      runWorkerPath: gleamRunWorkerPath,
+      workingDirectory,
+      packageStoreDirectory,
+      gleamPackagesDirectory: gleamJavascriptBuild(gleamPackagesRoot()),
+      environment: variables,
+    };
     const { port1, port2 } = new MessageChannelMain();
     const message: EngineHostMessage = { type: 'gleam-settings', settings };
     host.postMessage(message, [port1, compilerPort]);
