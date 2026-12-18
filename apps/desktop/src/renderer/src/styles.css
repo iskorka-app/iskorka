@@ -1477,12 +1477,6 @@ body,
   color: var(--muted);
 }
 
-.panel-hint {
-  margin: -4px 2px 8px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .panel-error {
   margin: 8px 6px;
   color: var(--error);
@@ -1640,8 +1634,11 @@ body,
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  /* Every version is listed; a package with hundreds scrolls inside its row. */
+  max-height: 160px;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 

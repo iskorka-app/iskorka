@@ -170,11 +170,7 @@ export function PackagesPanel({ packages }: PackagesPanelProps) {
         value={query}
         data-testid="packages-search"
         onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && typed && !disabled) install(typed);
-        }}
       />
-      {typed ? <p className="panel-hint">Enter installs “{typed}” as typed, e.g. dayjs@1.</p> : null}
       {busy ? (
         <p className="panel-note" role="status" data-testid="packages-status">
           {busy.action === 'install' ? `Installing ${busy.target}…` : `Removing ${busy.target}…`}

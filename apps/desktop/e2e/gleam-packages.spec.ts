@@ -80,6 +80,10 @@ test('should find a Gleam package on Hex in the panel of a Gleam tab, install it
   await search.fill('points');
   const found = page.getByTestId('package-result').filter({ hasText: 'Points and maybe-doubled numbers' });
   await expect(found).toContainText('1.0.0');
+  // Enter in the search box searches; only a button installs.
+  await search.press('Enter');
+  await expect(page.getByTestId('packages-status')).toHaveCount(0);
+  await expect(page.getByTestId('packages-panel')).not.toContainText('Enter installs');
   await found.getByTestId('package-install').click();
 
   await expect(page.getByTestId('package-installed')).toHaveAttribute('data-name', 'points', { timeout: 30_000 });

@@ -146,24 +146,26 @@ test('should remove a package from the panel', async () => {
   await expect(page.getByTestId('packages-panel')).toContainText('No packages yet');
 });
 
-test('should install what is typed on Enter and show why it failed', async () => {
+test('should not install what is typed in the search box on Enter', async () => {
   const { window: page } = await start();
   await openPackagesPanel(page);
-  await page.getByTestId('packages-search').fill('no-such-package');
+  await page.getByTestId('packages-search').fill('esm-chunk');
+  await expect(resultRow(page, 'esm-chunk')).toBeVisible();
   await page.getByTestId('packages-search').press('Enter');
-  await expect(page.getByTestId('packages-error')).toHaveText('No package named no-such-package in the registry.');
+  await expect(page.getByTestId('packages-status')).toHaveCount(0);
 
-  await page.getByTestId('packages-search').fill('cjs-helper@1.0.0');
-  await page.getByTestId('packages-search').press('Enter');
-  await expect(installedRow(page, 'cjs-helper')).toContainText('1.0.0');
-  await expect(page.getByTestId('packages-error')).toHaveCount(0);
+  await typeLines(page, ['40 + 2']);
+  await expect(outputLine(page, 1)).toHaveText('42');
+  await expect(page.getByTestId('packages-status')).toHaveCount(0);
+  await expect(installedRow(page, 'esm-chunk')).toHaveCount(0);
+  await expect(page.getByTestId('packages-panel')).not.toContainText('Enter installs');
 });
 
 test('should keep running code in the editor while an install takes long', async () => {
   const { window: page } = await start({ tarballDelayMs: 4000 });
   await openPackagesPanel(page);
   await page.getByTestId('packages-search').fill('esm-chunk');
-  await page.getByTestId('packages-search').press('Enter');
+  await resultRow(page, 'esm-chunk').getByTestId('package-install').click();
   await expect(page.getByTestId('packages-status')).toHaveText('Installing esm-chunk…');
 
   await typeLines(page, ['40 + 2']);
@@ -195,7 +197,7 @@ test('should let a tab opened before the install import the package on its next 
   await page.getByTestId('new-draft').click();
   await openPackagesPanel(page);
   await page.getByTestId('packages-search').fill('esm-chunk');
-  await page.getByTestId('packages-search').press('Enter');
+  await resultRow(page, 'esm-chunk').getByTestId('package-install').click();
   await expect(installedRow(page, 'esm-chunk')).toBeVisible();
 
   await page.getByTestId('draft-title').first().click();

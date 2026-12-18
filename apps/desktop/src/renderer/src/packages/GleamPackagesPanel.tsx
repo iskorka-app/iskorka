@@ -1,7 +1,6 @@
 import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { GLEAM_PACKAGE_SPEC } from '../../../shared/gleam-packages.ts';
 import type { FoundGleamPackage, GleamPackage, GleamPackageError } from '../../../shared/gleam-packages.ts';
 import type { GleamPackages } from './use-gleam-packages.ts';
 import { useRegistrySearch } from './use-registry-search.ts';
@@ -131,7 +130,6 @@ export function GleamPackagesPanel({ packages }: GleamPackagesPanelProps) {
   const [query, setQuery] = useState('');
   const search = useRegistrySearch(query, window.iskorka.searchGleamPackages);
   const typed = query.trim();
-  const installable = GLEAM_PACKAGE_SPEC.test(typed);
   const installedVersions = new Map((installed ?? []).map((entry) => [entry.name, entry.version ?? entry.requirement]));
   const disabled = busy !== null;
 
@@ -145,13 +143,7 @@ export function GleamPackagesPanel({ packages }: GleamPackagesPanelProps) {
         value={query}
         data-testid="packages-search"
         onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && installable && !disabled) install(typed);
-        }}
       />
-      {typed ? (
-        <p className="panel-hint">{installable ? `Enter installs “${typed}” as typed, e.g. lustre@5.` : 'Hex package names are lowercase letters, digits and underscores.'}</p>
-      ) : null}
       {busy ? (
         <p className="panel-note" role="status" data-testid="packages-status">
           {busy.action === 'install' ? `Installing ${busy.target}…` : `Removing ${busy.target}…`}

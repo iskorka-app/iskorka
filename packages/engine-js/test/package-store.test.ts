@@ -328,6 +328,18 @@ describe('registry search', () => {
       versions: ['1.1.0', '1.0.0'],
     });
   });
+
+  it('should list every version of a package, so an old one can be picked too', async () => {
+    const releases = Array.from({ length: 120 }, (_, minor): FixturePackage => ({ name: 'many', version: `1.${minor}.0`, files: { 'index.js': '' } }));
+    const manyRegistry = await startLocalRegistry(releases);
+    try {
+      const { versions } = await packageVersions('many', setUp(), { registry: manyRegistry.url });
+      expect(versions).toHaveLength(120);
+      expect(versions.at(-1)).toBe('1.0.0');
+    } finally {
+      await manyRegistry.close();
+    }
+  });
 });
 
 describe('npm settings and the network', () => {

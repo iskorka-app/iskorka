@@ -76,7 +76,7 @@ A `panic`, `todo`, `let assert` or `assert` fails on its own line, with Gleam's 
 
 ## Packages
 
-Open the Packages panel (the box in the activity bar) with a Gleam tab active: it searches Hex for Gleam packages. **Install** adds the newest version; the arrow beside a package lists its versions, and a click on one installs that version or a newer compatible one. Typing a name, or `name@version`, and pressing Enter installs it as typed.
+Open the Packages panel (the box in the activity bar) with a Gleam tab active: it searches Hex for Gleam packages. **Install** adds the newest version; the arrow beside a package lists its versions, and a click on one installs that version or a newer compatible one.
 
 - **Every Gleam tab** can import what is installed, on both targets, from its next run. Installing runs the open Gleam tab again.
 - **The app installs with the official `gleam` it carries**, the same version as its compiler: it picks the versions, downloads them from Hex and compiles them. If it fails, the panel shows its message and nothing changes.
