@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { executableName, fetchGleam } from './fetch-gleam.mjs';
+import { executableName, fetchGleam, tarCommand } from './fetch-gleam.mjs';
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'iskorka-fetch-gleam-'));
 const platform = process.platform;
@@ -19,7 +19,8 @@ function makeArchive() {
   fs.mkdirSync(content, { recursive: true });
   fs.writeFileSync(path.join(content, executableName(platform)), '#!/bin/sh\necho gleam 1.18.1\n');
   const archive = path.join(work, 'gleam.tar.gz');
-  execFileSync('tar', ['-czf', archive, '-C', content, executableName(platform)]);
+  // The script's own tar: on Windows the one on PATH is Git's, which reads C: as a host to connect to.
+  execFileSync(tarCommand(), ['-czf', archive, '-C', content, executableName(platform)]);
   return fs.readFileSync(archive);
 }
 

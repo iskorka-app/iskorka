@@ -139,7 +139,7 @@ async function download({ url, sha256: expected }) {
 }
 
 /** Git for Windows puts its GNU tar first on PATH, and that one cannot read a .zip; the system's bsdtar can. */
-const tarCommand = () => (process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar');
+export const tarCommand = () => (process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar');
 
 /**
  * Puts the pinned gleam of `platform`-`arch` in its folder under `directory`
