@@ -1,10 +1,13 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MessageChannel } from 'node:worker_threads';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { beamPackages } from '@iskorka/engine-gleam/beam-packages';
+import type { BeamPackages } from '@iskorka/engine-gleam/beam-packages';
 import { loadGleamCompiler } from '@iskorka/engine-gleam/compiler';
 import type { CompileResult, CompileTarget, GleamCompiler } from '@iskorka/engine-gleam/compiler';
 import { readVendorLabels } from '@iskorka/engine-gleam/record-labels';
@@ -19,6 +22,7 @@ import { startGleamBeamBridge } from '../src/engine/gleam-beam-bridge.ts';
 import { ensureRunner } from '../src/main/beam/runner-build.ts';
 import type { RunnerLaunch } from '../src/main/beam/runner-build.ts';
 import { findToolchain } from '../src/main/beam/toolchain.ts';
+import { writeStdlibPackage } from '../../../packages/engine-gleam/test/helpers/stdlib-package.ts';
 
 // The engine host of a Gleam tab on the BEAM as the renderer sees it: the
 // real compiler in process, the real runner built with this machine's
@@ -83,7 +87,7 @@ function gate(): Gate {
   };
 }
 
-function openSession(options: { unavailable?: string; compile?: Gate['compile'] } = {}): Session {
+function openSession(options: { unavailable?: string; compile?: Gate['compile']; packages?: () => BeamPackages } = {}): Session {
   const folder = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'iskorka-gleam-beam-tab-')));
   const { port1, port2 } = new MessageChannel();
   const bridge = startGleamBeamBridge({
@@ -95,6 +99,7 @@ function openSession(options: { unavailable?: string; compile?: Gate['compile'] 
     parser,
     compile: options.compile ?? compileNow,
     labels: readVendorLabels(vendorPaths),
+    ...(options.packages ? { packages: options.packages } : {}),
   });
   const client = createConnection(nodePortTransport(port2));
   const entries = new Map<string, Entry[]>();
@@ -235,5 +240,58 @@ describe.skipIf(!found.ok)('Gleam on the BEAM engine host', () => {
     expect(session.errors.get('no-vm')).toEqual([{ kind: 'runtime', name: 'ElixirUnavailable', message: 'Elixir is not installed, or not where the app looks (Settings → Elixir)' }]);
     expect(await session.run('typo', '1 + "x"').result).toMatchObject({ status: 'failed' });
     expect(session.errors.get('typo')).toEqual([expect.objectContaining({ kind: 'syntax', name: 'Gleam' })]);
+  }, 60_000);
+});
+
+// Installed Hex packages: fixture `points` built for Erlang by the native gleam, on the vendored stdlib's sources.
+describe.skipIf(!found.ok)('Gleam on the BEAM engine host with packages', () => {
+  const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url));
+  const GLEAM = path.join(REPOSITORY, 'packages', 'engine-gleam', 'native', `${process.platform}-${process.arch}`, process.platform === 'win32' ? 'gleam.exe' : 'gleam');
+  let store: string;
+  let packagesCompiler: GleamCompiler;
+
+  beforeAll(async () => {
+    execFileSync(process.execPath, [path.join(REPOSITORY, 'scripts', 'fetch-gleam.mjs')], { stdio: ['ignore', 'ignore', 'inherit'] });
+    const root = mkdtempSync(path.join(os.tmpdir(), 'iskorka-gleam-beam-store-'));
+    cpSync(path.join(REPOSITORY, 'packages', 'engine-gleam', 'test', 'fixtures', 'packages', 'points'), path.join(root, 'points'), { recursive: true });
+    writeStdlibPackage(path.join(root, 'gleam_stdlib'));
+    store = path.join(root, 'store');
+    mkdirSync(path.join(store, 'src'), { recursive: true });
+    writeFileSync(path.join(store, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\npoints = { path = "../points" }\ngleam_stdlib = { path = "../gleam_stdlib" }\n');
+    execFileSync(GLEAM, ['build', '--target', 'erlang'], { cwd: store, stdio: 'pipe' });
+    packagesCompiler = await loadGleamCompiler(vendorPaths, { packages: store });
+  }, 120_000);
+
+  afterAll(() => {
+    packagesCompiler.dispose();
+    rmSync(path.dirname(store), { recursive: true, force: true });
+  });
+
+  const compileWithPackages = (module: string, target: CompileTarget): Promise<CompileResult> => Promise.resolve(packagesCompiler.compile(module, target));
+
+  it("should run a package's function on the BEAM and write its records with their labels", async () => {
+    const session = openSession({ compile: compileWithPackages, packages: () => beamPackages(store, parser) });
+    await initialize(session);
+    expect(await session.run('points', 'import points\npoints.origin()').result).toMatchObject({ status: 'completed' });
+    expect(shown(session, 'points')).toEqual([
+      [2, 'auto-log', { kind: 'object', typeName: 'Point', size: 2, properties: [{ key: 'x', value: { kind: 'number', value: '0' } }, { key: 'y', value: { kind: 'number', value: '0' } }] }],
+    ]);
+  }, 60_000);
+
+  // Modules a VM loaded stay loaded: another set of packages needs a fresh one.
+  it('should run in a fresh VM once the set of packages changed, and in the same VM while it did not', async () => {
+    let key = 'one set';
+    const session = openSession({ compile: compileWithPackages, packages: () => ({ ...beamPackages(store, parser), key }) });
+    await initialize(session);
+    const osPid = async (runId: string): Promise<unknown> => {
+      expect(await session.run(runId, '@external(erlang, "os", "getpid")\nfn os_pid() -> List(Int)\nos_pid()').result).toMatchObject({ status: 'completed' });
+      return session.entries.get(runId)?.[0]?.value;
+    };
+    const first = await osPid('first');
+    expect(await osPid('same-set')).toEqual(first);
+
+    key = 'another set';
+
+    expect(await osPid('another-set')).not.toEqual(first);
   }, 60_000);
 });

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -27,7 +28,18 @@ export interface GleamPackageStoreOptions {
   environment: () => Promise<Record<string, string>>;
   /** Packages taken from a folder instead of Hex, by name: for tests, which cannot reach hex.pm (ISKORKA_GLEAM_LOCAL_PACKAGES). */
   localPackages?: Readonly<Record<string, string>>;
+  /** The Erlang toolchain of Elixir tabs, when the app has one: a change then builds for Erlang too. */
+  erlang?: () => Promise<ErlangToolchain | null>;
 }
+
+/** What gleam needs to build for Erlang: erlc (and rebar3, if any) on the PATH of `env`; `key` names the toolchain. */
+export interface ErlangToolchain {
+  env: Readonly<Record<string, string>>;
+  key: string;
+}
+
+/** Beside the Erlang build: the toolchain and the manifest it was built with. */
+const ERLANG_STAMP = 'iskorka-toolchain.json';
 
 /** The JavaScript gleam builds in a store for its packages, which Gleam tabs import. */
 export const gleamJavascriptBuild = (root: string): string => path.join(root, 'build', 'dev', 'javascript');
@@ -106,16 +118,49 @@ export class GleamPackageStore {
     return this.#enqueue(() => this.#change({ gleam: ['remove', ...names] }));
   }
 
+  /**
+   * Builds for Erlang with `toolchain` unless the build is of this toolchain
+   * and these packages already: a Gleam tab on the BEAM asks before it starts,
+   * so packages installed without a toolchain, or before another one, work
+   * there too. `built` says whether the packages changed for the compiler.
+   */
+  ensureErlang(toolchain: ErlangToolchain): Promise<{ built: boolean; failure?: string }> {
+    return this.#queued(async () => {
+      const manifest = readIfThere(path.join(this.#options.root, 'manifest.toml'));
+      if (manifest === null || readIfThere(this.#erlangStamp()) === this.#stampOf(toolchain, manifest)) return { built: false };
+      const failure = await this.#buildErlang(toolchain, { ...process.env, ...(await this.#options.environment()) });
+      return failure === undefined ? { built: true } : { built: false, failure };
+    });
+  }
+
+  #erlangStamp(): string {
+    return path.join(this.#options.root, 'build', 'dev', 'erlang', ERLANG_STAMP);
+  }
+
+  #stampOf(toolchain: ErlangToolchain, manifest: string): string {
+    return JSON.stringify({ toolchain: toolchain.key, manifest: createHash('sha256').update(manifest).digest('hex') });
+  }
+
+  /** `gleam build --target erlang` with the toolchain's PATH; gleam's text of what went wrong, if it did. */
+  async #buildErlang(toolchain: ErlangToolchain, env: NodeJS.ProcessEnv): Promise<string | undefined> {
+    const failure = await this.#gleam(['build', '--target', 'erlang'], { ...env, ...toolchain.env });
+    if (failure === undefined) writeFileSync(this.#erlangStamp(), this.#stampOf(toolchain, readIfThere(path.join(this.#options.root, 'manifest.toml')) ?? ''));
+    return failure;
+  }
+
   #comesWithTheApp(names: string[]): GleamPackagesResult {
     return { ok: false, error: { code: 'EINVALIDSPEC', message: `${names.join(', ')} ${names.length === 1 ? 'comes' : 'come'} with the app.` } };
   }
 
   #enqueue(task: () => Promise<GleamPackagesResult>): Promise<GleamPackagesResult> {
     // A store that cannot be written (a full disk, no permission) answers as gleam would: with the reason.
-    const settled = (): Promise<GleamPackagesResult> =>
-      task().catch((error: unknown) => ({ ok: false, error: { code: 'EGLEAM', message: error instanceof Error ? error.message : String(error) } }));
-    const result = this.#queue.then(settled, settled);
-    this.#queue = result;
+    return this.#queued(() => task().catch((error: unknown) => ({ ok: false, error: { code: 'EGLEAM', message: error instanceof Error ? error.message : String(error) } })));
+  }
+
+  /** Runs `task` after every change before it: each reads and writes the same files. */
+  #queued<T>(task: () => Promise<T>): Promise<T> {
+    const result = this.#queue.then(task, task);
+    this.#queue = result.catch(() => undefined);
     return result;
   }
 
@@ -129,6 +174,10 @@ export class GleamPackageStore {
     if ('gleam' in change) failure = await this.#gleam(change.gleam, env);
     else writeFileSync(path.join(this.#options.root, 'gleam.toml'), withDependencies(before[0] ?? '', change.dependencies));
     failure ??= await this.#gleam(['build', '--target', 'javascript'], env);
+    if (failure === undefined) {
+      const toolchain = await this.#options.erlang?.();
+      if (toolchain) failure = await this.#buildErlang(toolchain, env);
+    }
     if (failure !== undefined) {
       files.forEach((file, index) => {
         const text = before[index];

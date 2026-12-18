@@ -376,7 +376,14 @@ function connectGleamBeamHost(
   });
   Promise.all([environment, beamLaunch()]).then(([variables, { launch, unavailable }]) => {
     if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
-    const settings: GleamBeamHostSettings = { launch, ...(unavailable ? { unavailable } : {}), workingDirectory, environment: variables, vendorRoot: gleamVendorRoot() };
+    const settings: GleamBeamHostSettings = {
+      launch,
+      ...(unavailable ? { unavailable } : {}),
+      workingDirectory,
+      environment: variables,
+      vendorRoot: gleamVendorRoot(),
+      gleamPackagesRoot: gleamPackagesRoot(),
+    };
     const { port1, port2 } = new MessageChannelMain();
     const message: EngineHostMessage = { type: 'gleam-beam-settings', settings };
     host.postMessage(message, [port1, compilerPort]);

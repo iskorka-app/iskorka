@@ -12,5 +12,5 @@ pub fn origin() -> Point {
   Point(0, 0)
 }
 
-@external(javascript, "./c_ffi.mjs", "maybe_double")
+@external(javascript, "./points_ffi.mjs", "maybe_double")
 pub fn maybe_double(x: Int) -> Option(Int)

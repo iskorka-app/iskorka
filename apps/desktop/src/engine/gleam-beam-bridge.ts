@@ -1,3 +1,4 @@
+import type { BeamPackages } from '@iskorka/engine-gleam/beam-packages';
 import { GLEAM_BEAM_ENVIRONMENT, GLEAM_RUN_METHOD, beamRun } from '@iskorka/engine-gleam/beam-run';
 import type { GleamRunParams } from '@iskorka/engine-gleam/beam-run';
 import type { CompileResult, CompileTarget } from '@iskorka/engine-gleam/compiler';
@@ -38,6 +39,9 @@ import type { BeamBridge, BeamBridgeOptions } from './beam-bridge.ts';
 //   live on until a run that compiles supersedes them.
 // - Stop or a newer run while a run compiles answers it here, `stopped` or
 //   `superseded`; a run is never sent to the runner after a newer one.
+// - The installed Hex packages go with each run: their ebin folders for the
+//   VM's code path, their records' labels. Another set than the VM ran with
+//   gets a fresh VM, as modules it loaded stay loaded.
 
 export interface GleamBeamBridgeOptions extends BeamBridgeOptions {
   parser: ScriptParser;
@@ -45,6 +49,8 @@ export interface GleamBeamBridgeOptions extends BeamBridgeOptions {
   compile: (module: string, target: CompileTarget) => Promise<CompileResult | null>;
   /** The vendored packages' record labels, for values. */
   labels: LabelTable;
+  /** The installed Hex packages as they are now; none when not given. */
+  packages?: () => BeamPackages;
 }
 
 const GLEAM_CAPABILITIES: InitializeResult['capabilities'] = {
@@ -80,12 +86,14 @@ interface Compiling {
   started: number;
 }
 
-export function startGleamBeamBridge({ client, parser, compile, labels, ...bridgeOptions }: GleamBeamBridgeOptions): BeamBridge {
+export function startGleamBeamBridge({ client, parser, compile, labels, packages, ...bridgeOptions }: GleamBeamBridgeOptions): BeamBridge {
   const [toRunner, bridgeClient] = linkedTransports();
   /** The tab's `initialize` requests, whose answers are rewritten for Gleam. */
   const initializing = new Set<number>();
   /** The run being compiled: at most one, the newest. */
   let compiling: Compiling | null = null;
+  /** The key of the set of packages the VM has run with; undefined before the first run. */
+  let vmPackages: string | undefined;
 
   const answer = ({ id, started }: Compiling, status: RunStatus): void => {
     const result: RunResult = { status, durationMs: Math.round(performance.now() - started) };
@@ -113,7 +121,10 @@ export function startGleamBeamBridge({ client, parser, compile, labels, ...bridg
       notify(Methods.runError, { runId, error: prepared.error });
       return answer(run, 'failed');
     }
-    const { module, plan } = beamRun(prepared, labels);
+    const installed = packages?.() ?? { key: '', codePaths: [], labels: {} };
+    if (vmPackages !== undefined && installed.key !== vmPackages) bridge.renew();
+    vmPackages = installed.key;
+    const { module, plan } = beamRun(prepared, labels, installed);
     const params: GleamRunParams = { runId, module, plan };
     toRunner.send({ jsonrpc: '2.0', id: request.id, method: GLEAM_RUN_METHOD, params });
   };
@@ -143,5 +154,6 @@ export function startGleamBeamBridge({ client, parser, compile, labels, ...bridg
     client.send(message);
   });
 
-  return startBeamBridge({ ...bridgeOptions, client: bridgeClient });
+  const bridge = startBeamBridge({ ...bridgeOptions, client: bridgeClient });
+  return bridge;
 }

@@ -53,6 +53,8 @@ export interface GleamHostSettings {
  */
 export interface GleamBeamHostSettings extends BeamHostSettings {
   vendorRoot: string;
+  /** The Hex packages' store (main/gleam-packages.ts): their Erlang build and sources. */
+  gleamPackagesRoot: string;
 }
 
 /**

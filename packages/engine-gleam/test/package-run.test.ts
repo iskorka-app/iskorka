@@ -16,7 +16,7 @@ import { hostGleamPath } from '../src/native-gleam.ts';
 import { loadScriptParser } from '../src/script-parser.ts';
 import { vendorPaths } from '../src/vendor.ts';
 
-// A JavaScript tab that runs a package the native gleam built: fixture `c`,
+// A JavaScript tab that runs a package the native gleam built: fixture `points`,
 // whose FFI takes the stdlib's classes, against the vendored stdlib's own
 // sources as a path dependency, so no test needs hex.pm.
 
@@ -28,13 +28,13 @@ let compiler: GleamCompiler;
 let executor: RunExecutor;
 
 beforeAll(async () => {
-  cpSync(path.join(FIXTURES, 'c'), path.join(work, 'c'), { recursive: true });
+  cpSync(path.join(FIXTURES, 'points'), path.join(work, 'points'), { recursive: true });
   // The stdlib the app vendors, as the package gleam_stdlib 1.2.0.
   cpSync(vendorPaths.stdlibSources, path.join(work, 'gleam_stdlib', 'src'), { recursive: true });
   writeFileSync(path.join(work, 'gleam_stdlib', 'gleam.toml'), 'name = "gleam_stdlib"\nversion = "1.2.0"\n');
   const store = path.join(work, 'store');
   mkdirSync(path.join(store, 'src'), { recursive: true });
-  writeFileSync(path.join(store, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\nc = { path = "../c" }\ngleam_stdlib = { path = "../gleam_stdlib" }\n');
+  writeFileSync(path.join(store, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\npoints = { path = "../points" }\ngleam_stdlib = { path = "../gleam_stdlib" }\n');
   execFileSync(hostGleamPath(), ['build', '--target', 'javascript'], { cwd: store, stdio: 'pipe' });
 
   compiler = await loadGleamCompiler(vendorPaths, { packages: store });
@@ -75,13 +75,13 @@ describe('a JavaScript tab with a package', () => {
   // Two stdlibs would give the package's Some another class than the tab's,
   // and the tab's `case` would not match it.
   it("should share the stdlib with the package's FFI", async () => {
-    const shown = await values('import c\nimport gleam/option.{None, Some}\ncase c.maybe_double(21) {\n  Some(x) -> x\n  None -> 0\n}');
+    const shown = await values('import points\nimport gleam/option.{None, Some}\ncase points.maybe_double(21) {\n  Some(x) -> x\n  None -> 0\n}');
     // A case shows its value on its last line.
     expect(shown.get(6)).toEqual({ kind: 'number', value: '42' });
   });
 
   it("should show the package's record as a Gleam record, from the one prelude", async () => {
-    const shown = await values('import c\nc.origin()');
+    const shown = await values('import points\npoints.origin()');
     expect(shown.get(2)).toMatchObject({
       kind: 'object',
       typeName: 'Point',

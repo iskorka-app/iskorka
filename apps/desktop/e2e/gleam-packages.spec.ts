@@ -6,9 +6,10 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { writeStdlibPackage } from '../../../packages/engine-gleam/test/helpers/stdlib-package.ts';
 import { launchApp } from './app.ts';
 import type { LaunchedApp } from './app.ts';
-import { outputLine, seedProfile } from './elixir.ts';
+import { BUILD_TIMEOUT_MS, elixirInstalled, outputLine, seedProfile } from './elixir.ts';
 
 // Hex packages in a Gleam tab, from the package store in the profile, which
 // the app's native gleam builds. Nothing reaches hex.pm: the store's packages
@@ -34,28 +35,27 @@ test.afterEach(async () => {
 
 /**
  * The profile's package store on the vendored stdlib's sources as
- * gleam_stdlib, and fixture `c` beside it; with `withC`, the store has c and
- * is built for JavaScript. Returns c's folder.
+ * gleam_stdlib, and fixture `points` beside it; with `withPoints`, the store
+ * has points and is built for JavaScript. Returns points' folder.
  */
-function seedStore(profile: string, withC: boolean): string {
+function seedStore(profile: string, withPoints: boolean): string {
   const store = path.join(profile, 'gleam-packages');
   const fixtures = path.join(path.dirname(profile), 'fixtures');
-  cpSync(path.join(ENGINE_GLEAM, 'test', 'fixtures', 'packages', 'c'), path.join(fixtures, 'c'), { recursive: true });
-  cpSync(path.join(ENGINE_GLEAM, 'vendor', 'stdlib', 'src'), path.join(fixtures, 'gleam_stdlib', 'src'), { recursive: true });
-  writeFileSync(path.join(fixtures, 'gleam_stdlib', 'gleam.toml'), 'name = "gleam_stdlib"\nversion = "1.2.0"\n');
+  cpSync(path.join(ENGINE_GLEAM, 'test', 'fixtures', 'packages', 'points'), path.join(fixtures, 'points'), { recursive: true });
+  writeStdlibPackage(path.join(fixtures, 'gleam_stdlib'));
   mkdirSync(path.join(store, 'src'), { recursive: true });
-  const c = withC ? 'c = { path = "../../fixtures/c" }\n' : '';
-  writeFileSync(path.join(store, 'gleam.toml'), `name = "iskorka_packages"\nversion = "1.0.0"\n\n[dependencies]\n${c}gleam_stdlib = { path = "../../fixtures/gleam_stdlib" }\n`);
-  if (withC) execFileSync(GLEAM, ['build', '--target', 'javascript'], { cwd: store, stdio: 'pipe' });
-  return path.join(fixtures, 'c');
+  const points = withPoints ? 'points = { path = "../../fixtures/points" }\n' : '';
+  writeFileSync(path.join(store, 'gleam.toml'), `name = "iskorka_packages"\nversion = "1.0.0"\n\n[dependencies]\n${points}gleam_stdlib = { path = "../../fixtures/gleam_stdlib" }\n`);
+  if (withPoints) execFileSync(GLEAM, ['build', '--target', 'javascript'], { cwd: store, stdio: 'pipe' });
+  return path.join(fixtures, 'points');
 }
 
-/** Hex's API as the panel asks it, knowing one package: c. */
+/** Hex's API as the panel asks it, knowing one package: points. */
 async function startHexApi(): Promise<string> {
-  const c = { name: 'c', latest_stable_version: '1.0.0', latest_version: '1.0.0', meta: { description: 'Points and maybe-doubled numbers' } };
+  const points = { name: 'points', latest_stable_version: '1.0.0', latest_version: '1.0.0', meta: { description: 'Points and maybe-doubled numbers' } };
   hexApi = http.createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-    const body = url.pathname === '/packages' ? [c] : url.pathname === '/packages/c' ? { ...c, releases: [{ version: '1.0.0' }] } : undefined;
+    const body = url.pathname === '/packages' ? [points] : url.pathname === '/packages/points' ? { ...points, releases: [{ version: '1.0.0' }] } : undefined;
     response.writeHead(body === undefined ? 404 : 200, { 'content-type': 'application/json' });
     response.end(JSON.stringify(body ?? { message: 'Page not found' }));
   });
@@ -63,47 +63,60 @@ async function startHexApi(): Promise<string> {
   return `http://127.0.0.1:${(hexApi.address() as AddressInfo).port}`;
 }
 
-const MISSING_C = 'Hint: Install its package in the Packages panel: likely c.';
+const MISSING_POINTS = 'Hint: Install its package in the Packages panel: likely points.';
 
 test('should find a Gleam package on Hex in the panel of a Gleam tab, install it and remove it, the tab following each change', async ({}, testInfo) => {
-  const seeded = seedProfile('import c\nimport gleam/option\noption.unwrap(c.maybe_double(21), 0)', { environment: 'gleam-js' });
+  const seeded = seedProfile('import points\nimport gleam/option\noption.unwrap(points.maybe_double(21), 0)', { environment: 'gleam-js' });
   root = seeded.root;
   const folder = seedStore(seeded.profile, false);
   const api = await startHexApi();
-  launched = await launchApp({ userDataDirectory: seeded.profile, extraEnv: { ISKORKA_HEX_API: api, ISKORKA_GLEAM_LOCAL_PACKAGES: JSON.stringify({ c: folder }) } });
+  launched = await launchApp({ userDataDirectory: seeded.profile, extraEnv: { ISKORKA_HEX_API: api, ISKORKA_GLEAM_LOCAL_PACKAGES: JSON.stringify({ points: folder }) } });
   const { window: page, errors } = launched;
-  await expect(outputLine(page, 1).getByTestId('line-error')).toContainText(MISSING_C, { timeout: 15_000 });
+  await expect(outputLine(page, 1).getByTestId('line-error')).toContainText(MISSING_POINTS, { timeout: 15_000 });
 
   await page.getByTestId('activity-packages').click();
   const search = page.getByTestId('packages-search');
   await expect(search).toHaveAttribute('placeholder', 'Search Hex');
-  await search.fill('c');
+  await search.fill('points');
   const found = page.getByTestId('package-result').filter({ hasText: 'Points and maybe-doubled numbers' });
   await expect(found).toContainText('1.0.0');
   await found.getByTestId('package-install').click();
 
-  await expect(page.getByTestId('package-installed')).toHaveAttribute('data-name', 'c', { timeout: 30_000 });
+  await expect(page.getByTestId('package-installed')).toHaveAttribute('data-name', 'points', { timeout: 30_000 });
   await expect(outputLine(page, 3)).toHaveText('42', { timeout: 15_000 });
   await testInfo.attach('installed', { body: await page.screenshot(), contentType: 'image/png' });
 
   await page.getByTestId('package-installed').getByTestId('package-remove').click();
   await expect(page.getByTestId('package-installed')).toHaveCount(0, { timeout: 30_000 });
-  await expect(outputLine(page, 1).getByTestId('line-error')).toContainText(MISSING_C, { timeout: 15_000 });
+  await expect(outputLine(page, 1).getByTestId('line-error')).toContainText(MISSING_POINTS, { timeout: 15_000 });
   expect(errors).toEqual([]);
 });
 
 test('should run a package of the store in a Gleam tab, and run the tab again once the package is gone', async () => {
-  const seeded = seedProfile('import c\nimport gleam/option\noption.unwrap(c.maybe_double(21), 0)', { environment: 'gleam-js' });
+  const seeded = seedProfile('import points\nimport gleam/option\noption.unwrap(points.maybe_double(21), 0)', { environment: 'gleam-js' });
   root = seeded.root;
   seedStore(seeded.profile, true);
   launched = await launchApp({ userDataDirectory: seeded.profile });
   const { window: page, errors } = launched;
   await expect(outputLine(page, 3)).toHaveText('42', { timeout: 15_000 });
 
-  const removed = await page.evaluate(() => window.iskorka.removeGleamPackages(['c']));
+  const removed = await page.evaluate(() => window.iskorka.removeGleamPackages(['points']));
 
   // gleam_stdlib comes with the app: it is not among what the user installed.
   expect(removed).toEqual({ ok: true, installed: [] });
   await expect(outputLine(page, 1).getByTestId('line-error')).toContainText('Unknown module', { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+// Installed without Elixir: a Gleam tab on the BEAM has the packages built for its runner's Erlang before it starts.
+test("should run a package on the BEAM, built for the runner's Erlang when the tab starts", async () => {
+  test.skip(!elixirInstalled(), 'Elixir is not installed here');
+  const seeded = seedProfile('import points\npoints.origin()', { environment: 'gleam-beam' });
+  root = seeded.root;
+  seedStore(seeded.profile, true);
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window: page, errors } = launched;
+
+  await expect(outputLine(page, 2)).toHaveText('Point(x: 0, y: 0)', { timeout: BUILD_TIMEOUT_MS });
   expect(errors).toEqual([]);
 });

@@ -54,14 +54,24 @@ export function readVendorLabels(vendor: VendorLayout): LabelTable {
   return table;
 }
 
-/** The vendored table with the tab's own custom types added. */
-export function withTabLabels(vendor: LabelTable, items: readonly ScriptItem[]): LabelTable {
-  const table: LabelTable = { ...vendor };
+/** Two tables as one; a `tag/size` both have lists the variants of both. */
+export function mergeLabels(first: LabelTable, second: LabelTable): LabelTable {
+  const merged: LabelTable = { ...first };
+  for (const [key, variants] of Object.entries(second)) merged[key] = [...(merged[key] ?? []), ...variants];
+  return merged;
+}
+
+/** `table` with the custom types of a module's items added. */
+export function withModuleLabels(table: LabelTable, module: string, items: readonly ScriptItem[]): LabelTable {
+  const added: LabelTable = { ...table };
   for (const item of items) {
     for (const { name, labels } of item.variants ?? []) {
       const key = `${snakeCase(name)}/${labels.length + 1}`;
-      table[key] = [...(table[key] ?? []), { module: TAB_MODULE, variant: name, labels }];
+      added[key] = [...(added[key] ?? []), { module, variant: name, labels }];
     }
   }
-  return table;
+  return added;
 }
+
+/** The vendored table with the tab's own custom types added. */
+export const withTabLabels = (vendor: LabelTable, items: readonly ScriptItem[]): LabelTable => withModuleLabels(vendor, TAB_MODULE, items);

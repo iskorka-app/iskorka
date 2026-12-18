@@ -53,6 +53,8 @@ export interface BeamBridgeOptions {
 
 export interface BeamBridge {
   setEnvironment: (variables: Readonly<Record<string, string>>) => void;
+  /** A fresh VM for what comes next: at once, or once the run going has ended. */
+  renew: () => void;
   /** Stops the VM; resolves once it has exited (on Windows its working folder is locked until then). */
   close: () => Promise<void>;
 }
@@ -267,6 +269,12 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
     sendToClient({ jsonrpc: '2.0', id: message.id, error: { code: ErrorCodes.engineUnavailable, message: reason } });
   };
 
+  const renew = (): void => {
+    if (!runner) return;
+    if ([...pending.values()].some((runId) => runId !== null)) restartWhenIdle = true;
+    else replace();
+  };
+
   // Started at once: the first run of the tab should not wait for a cold VM.
   startNext();
 
@@ -274,10 +282,9 @@ export function startBeamBridge({ client, launch, unavailable, workingDirectory,
     setEnvironment: (variables) => {
       if (JSON.stringify(variables) === JSON.stringify(environment)) return;
       environment = variables;
-      if (!runner) return;
-      if ([...pending.values()].some((runId) => runId !== null)) restartWhenIdle = true;
-      else replace();
+      renew();
     },
+    renew,
     close: () => {
       closed = true;
       if (rawTimer) clearTimeout(rawTimer);

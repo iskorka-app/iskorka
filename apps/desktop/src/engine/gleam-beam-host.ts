@@ -6,6 +6,7 @@
 // (engine/gleam-beam-bridge.ts).
 import type { MessagePortMain } from 'electron';
 
+import { watchBeamPackages } from '@iskorka/engine-gleam/beam-packages';
 import { readVendorLabels } from '@iskorka/engine-gleam/record-labels';
 import { loadScriptParser } from '@iskorka/engine-gleam/script-parser';
 import { vendorLayout } from '@iskorka/engine-gleam/vendor';
@@ -36,6 +37,7 @@ async function start(settings: GleamBeamHostSettings, rendererPort: MessagePortM
     parser,
     compile: compiler.compile,
     labels: readVendorLabels(vendor),
+    packages: watchBeamPackages(settings.gleamPackagesRoot, parser),
   });
 }
 

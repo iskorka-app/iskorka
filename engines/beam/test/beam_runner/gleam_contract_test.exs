@@ -28,8 +28,36 @@ defmodule BeamRunner.GleamContractTest do
           {module_line, line} <- Keyword.get(opts, :echoes, []),
           do: %{moduleLine: module_line, line: line}
         ),
-      sourceLines: Keyword.get(opts, :source_lines, [])
+      sourceLines: Keyword.get(opts, :source_lines, []),
+      codePaths: Keyword.get(opts, :code_paths, [])
     }
+  end
+
+  # An installed package as the native gleam builds it: its modules in an ebin.
+  defp package_ebin(module, source) do
+    ebin =
+      Path.join(
+        System.tmp_dir!(),
+        "iskorka-gleam-package-#{System.unique_integer([:positive])}/ebin"
+      )
+
+    File.mkdir_p!(ebin)
+    {:ok, tokens, _} = :erl_scan.string(String.to_charlist(source))
+    forms = for form <- split_forms(tokens), do: elem(:erl_parse.parse_form(form), 1)
+    {:ok, ^module, beam} = :compile.forms(forms, [:binary])
+    File.write!(Path.join(ebin, "#{module}.beam"), beam)
+    on_exit(fn -> File.rm_rf!(Path.dirname(ebin)) end)
+    ebin
+  end
+
+  defp split_forms(tokens) do
+    {forms, []} =
+      Enum.reduce(tokens, {[], []}, fn
+        {:dot, _} = dot, {forms, current} -> {[Enum.reverse([dot | current]) | forms], []}
+        token, {forms, current} -> {forms, [token | current]}
+      end)
+
+    Enum.reverse(forms)
   end
 
   # Gleam's values as the compiler writes them in Erlang: `User("Ann", 31)`,
@@ -513,6 +541,31 @@ defmodule BeamRunner.GleamContractTest do
                  offset: 100,
                  limit: 5
                })
+    end
+
+    # import iskorka_fixture_pkg
+    # iskorka_fixture_pkg.greeting()
+    test "should run a module of an installed package from the plan's code paths" do
+      ebin =
+        package_ebin(:iskorka_fixture_pkg, """
+        -module(iskorka_fixture_pkg).
+        -export([greeting/0]).
+        greeting() -> <<"hello from a package">>.
+        """)
+
+      module = ~S"""
+      -module(main).
+      -export([main/0]).
+
+      main() ->
+          (iskorka_probe:at(1))(iskorka_fixture_pkg:greeting()).
+      """
+
+      plan = plan([{1, 1}], shown: [{1, 1, "auto-log"}], code_paths: [ebin])
+      run = Session.gleam_run(warm_session(), "package", module, plan)
+
+      assert {:ok, %{"status" => "completed"}} = run.result
+      assert [%{"line" => 1, "value" => %{"value" => "hello from a package"}}] = run.entries
     end
 
     test "should refuse a gleam/run without its module or plan" do

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { writeStdlibPackage } from '../../../packages/engine-gleam/test/helpers/stdlib-package.ts';
 import { GleamPackageStore } from '../src/main/gleam-packages.ts';
 
 // The package store of Gleam tabs, with the native gleam the app ships.
@@ -150,4 +151,52 @@ describe('Gleam package store', () => {
     expect(readFileSync(path.join(root, 'manifest.toml'), 'utf8')).toMatch(/name = "gleam_stdlib", version = "1\.2\.0"/);
     expect(existsSync(path.join(store.javascriptBuild, 'gleam_json', 'gleam', 'json.mjs'))).toBe(true);
   }, GLEAM_TIMEOUT_MS);
+});
+
+/** Whether erlc is on this machine's PATH: gleam compiles Erlang with it. */
+const erlcOnPath = (process.env.PATH ?? '').split(path.delimiter).some((folder) => existsSync(path.join(folder, process.platform === 'win32' ? 'erlc.exe' : 'erlc')));
+
+describe.skipIf(!erlcOnPath)('Gleam package store on the BEAM', () => {
+  /** A store whose folders give points and the vendored stdlib, built for Erlang with this machine's erlc as the toolchain `key`. */
+  function erlangStore(name: string, key: { current: string }): GleamPackageStore {
+    const folder = path.join(work, name);
+    cpSync(path.join(FIXTURES, 'points'), path.join(folder, 'points'), { recursive: true });
+    writeStdlibPackage(path.join(folder, 'gleam_stdlib'));
+    const root = path.join(folder, 'store');
+    mkdirSync(path.join(root, 'src'), { recursive: true });
+    writeFileSync(path.join(root, 'gleam.toml'), 'name = "store"\nversion = "1.0.0"\n\n[dependencies]\ngleam_stdlib = { path = "../gleam_stdlib" }\n');
+    return new GleamPackageStore({
+      root,
+      gleam: GLEAM,
+      pinned: PINNED,
+      environment: async () => DEAD_PROXY,
+      localPackages: { points: path.join(folder, 'points') },
+      erlang: async () => ({ env: { PATH: process.env.PATH ?? '' }, key: key.current }),
+    });
+  }
+
+  it('should build for Erlang too when the app has an Erlang toolchain', async () => {
+    const store = erlangStore('erlang-install', { current: 'otp' });
+
+    expect((await store.install(['points'])).ok).toBe(true);
+
+    expect(existsSync(path.join(store.root, 'build', 'dev', 'erlang', 'points', 'ebin', 'points.beam'))).toBe(true);
+  }, GLEAM_TIMEOUT_MS);
+
+  it('should build for Erlang again only when the toolchain or the packages changed', async () => {
+    const key = { current: 'otp-a' };
+    const store = erlangStore('erlang-again', key);
+    expect((await store.install(['points'])).ok).toBe(true);
+    const toolchain = async (): Promise<{ env: Record<string, string>; key: string }> => ({ env: { PATH: process.env.PATH ?? '' }, key: key.current });
+
+    expect(await store.ensureErlang(await toolchain())).toEqual({ built: false });
+    key.current = 'otp-b';
+    expect(await store.ensureErlang(await toolchain())).toEqual({ built: true });
+    expect(await store.ensureErlang(await toolchain())).toEqual({ built: false });
+  }, GLEAM_TIMEOUT_MS);
+
+  it('should have nothing to build for Erlang before anything is installed', async () => {
+    const store = new GleamPackageStore({ root: path.join(work, 'erlang-empty', 'store'), gleam: GLEAM, pinned: PINNED, environment: async () => ({}) });
+    expect(await store.ensureErlang({ env: {}, key: 'otp' })).toEqual({ built: false });
+  });
 });

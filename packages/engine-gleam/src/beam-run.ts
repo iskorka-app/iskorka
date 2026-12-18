@@ -2,7 +2,8 @@ import type { EntrySource } from '@iskorka/engine-protocol';
 
 import { moduleSourceLines } from './prepare.ts';
 import type { PreparedRun } from './prepare.ts';
-import { withTabLabels } from './record-labels.ts';
+import type { BeamPackages } from './beam-packages.ts';
+import { mergeLabels, withTabLabels } from './record-labels.ts';
 import type { LabelTable } from './record-labels.ts';
 import { PROBE_ERLANG_MODULE } from './script-mode.ts';
 
@@ -23,8 +24,10 @@ export interface BeamRunPlan {
   echoes: Array<{ moduleLine: number; line: number }>;
   /** The tab line of each module line (index: module line − 1); null on the wrapper's own lines. */
   sourceLines: Array<number | null>;
-  /** Record labels by `tag/size`: the vendored packages' and the tab's types. */
+  /** Record labels by `tag/size`: the vendored packages', the installed ones' and the tab's types. */
   labels: LabelTable;
+  /** The installed packages' ebin folders, for the end of the VM's code path. */
+  codePaths: string[];
 }
 
 export interface GleamRunParams {
@@ -44,7 +47,11 @@ const ECHO_DEFINITION = /^echo\(Value, Message, Filepath, Line\) ->/m;
 const ECHO_ROUTE = `\necho(Value, Message, _Filepath, Line) ->\n    ${PROBE_ERLANG_MODULE}:echo(Value, Message, Line).\n`;
 
 /** The module the runner compiles and the plan of its probes, from a tab wrapped and compiled for Erlang. */
-export function beamRun({ wrapped, code, items }: Extract<PreparedRun, { ok: true }>, vendorLabels: LabelTable): { module: string; plan: BeamRunPlan } {
+export function beamRun(
+  { wrapped, code, items }: Extract<PreparedRun, { ok: true }>,
+  vendorLabels: LabelTable,
+  packages: Pick<BeamPackages, 'codePaths' | 'labels'> = { codePaths: [], labels: {} },
+): { module: string; plan: BeamRunPlan } {
   const sourceLines = moduleSourceLines(wrapped);
   const echoModuleLines = [...new Set([...code.matchAll(ECHO_CALL_LINE)].map((match) => Number(match[1])))];
   const routesEcho = ECHO_DEFINITION.test(code);
@@ -58,7 +65,8 @@ export function beamRun({ wrapped, code, items }: Extract<PreparedRun, { ok: tru
         return line ? [{ moduleLine, line }] : [];
       }),
       sourceLines,
-      labels: withTabLabels(vendorLabels, items),
+      labels: withTabLabels(mergeLabels(vendorLabels, packages.labels), items),
+      codePaths: packages.codePaths,
     },
   };
 }

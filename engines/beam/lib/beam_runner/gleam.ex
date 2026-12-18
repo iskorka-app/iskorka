@@ -16,7 +16,10 @@ defmodule BeamRunner.Gleam do
     * `shown` — probes whose value is an entry, with the line and source;
     * `echoes` — the tab line of each module line with an `echo`;
     * `sourceLines` — the tab line of each module line, for Gleam errors;
-    * `labels` — record labels by `tag/size`, for values.
+    * `labels` — record labels by `tag/size`, for values;
+    * `codePaths` — the `ebin` folders of the installed Hex packages, which
+      go at the end of the code path: the runner's own build of the
+      vendored libraries stays first.
 
   The run's values are written as Gleam values (`BeamRunner.Value.Gleam`):
   its values table says so.
@@ -64,6 +67,7 @@ defmodule BeamRunner.Gleam do
   def execute(source, plan) do
     started = System.monotonic_time(:microsecond)
     :persistent_term.put(@plan_key, parse_plan(plan))
+    add_code_paths(List.wrap(plan["codePaths"]))
     Values.use_notation(Collector.values_table(Process.group_leader()), :gleam)
     purge()
 
@@ -80,6 +84,12 @@ defmodule BeamRunner.Gleam do
     }
 
     {outcome, fn -> [] end}
+  end
+
+  # A path the code path has already stays where it is. Another set of
+  # packages comes with a fresh VM (the host's bridge), so none is taken out.
+  defp add_code_paths(paths) do
+    :code.add_pathsz(Enum.map(paths, &String.to_charlist/1))
   end
 
   # The previous run's `main` goes first: its processes were killed with the run.

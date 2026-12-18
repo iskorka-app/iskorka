@@ -99,7 +99,7 @@ import { readPrettierConfig } from './prettier-config.ts';
 import { SnippetStore, isSnippetId } from './snippet-store.ts';
 import { BeamService } from './beam/beam-service.ts';
 import { BEAM_CHECK_CHANNEL, BEAM_STATUS_CHANGED_CHANNEL, BEAM_STATUS_CHANNEL } from '../shared/beam.ts';
-import type { BeamStatus } from '../shared/beam.ts';
+import type { BeamStatus, RunnerLaunch } from '../shared/beam.ts';
 import { exportSnippets, importSnippets } from './snippet-transfer.ts';
 import { RecentFiles } from './recent-files.ts';
 import { watchFilesOf } from './file-watch.ts';
@@ -116,6 +116,7 @@ import {
   reloadGleamPackages,
 } from './engine-hosts.ts';
 import { GleamPackageStore } from './gleam-packages.ts';
+import type { ErlangToolchain } from './gleam-packages.ts';
 import { registerGleamPackagesIpc } from './gleam-packages-ipc.ts';
 import { HEX_API, HexSearch } from './hex-search.ts';
 import type { BeamLaunchAnswer } from './engine-hosts.ts';
@@ -489,6 +490,7 @@ function beamRunnerSources(): string {
 
 /** Finds and builds what Elixir tabs run on; set at startup. */
 let beamService: BeamService | null = null;
+let gleamPackageStore: GleamPackageStore | null = null;
 
 /** Why an Elixir tab has no runner, in the words the tab shows. */
 function beamUnavailable(status: BeamStatus): string {
@@ -502,6 +504,30 @@ async function beamLaunch(): Promise<BeamLaunchAnswer> {
   if (!beamService) return { launch: null, unavailable: 'Elixir is not available yet' };
   const build = await beamService.prepare();
   return build ? { launch: build.launch } : { launch: null, unavailable: beamUnavailable(beamService.current()) };
+}
+
+/** What gleam needs to build Gleam packages for the runner's Erlang: its PATH, and what names the toolchain. */
+const erlangToolchainOf = (launch: RunnerLaunch): ErlangToolchain => ({ env: launch.environment ?? {}, key: JSON.stringify([launch.command, launch.environment?.PATH ?? '']) });
+
+/** The Erlang toolchain, when Elixir is already found and the runner built; a package change does not set off a search. */
+async function readyErlangToolchain(): Promise<ErlangToolchain | null> {
+  if (beamService?.current().state !== 'ready') return null;
+  const build = await beamService.prepare();
+  return build ? erlangToolchainOf(build.launch) : null;
+}
+
+/**
+ * How the host of a Gleam tab on the BEAM starts the runner: as an Elixir
+ * tab's, after the installed packages are built for this runner's Erlang,
+ * if they are not yet (installed without Elixir, or before another one).
+ */
+async function gleamBeamLaunch(): Promise<BeamLaunchAnswer> {
+  const answer = await beamLaunch();
+  if (!answer.launch || !gleamPackageStore) return answer;
+  const { built, failure } = await gleamPackageStore.ensureErlang(erlangToolchainOf(answer.launch));
+  if (failure !== undefined) console.warn(`the Gleam packages did not build for Erlang; Gleam tabs on the BEAM go without them:\n${failure}`);
+  if (built) await reloadGleamPackages();
+  return answer;
 }
 
 /** Elixir for Elixir tabs: the status for the settings and tabs, and Check Again. */
@@ -591,7 +617,7 @@ function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: 
     }
     const variables = environment.load().then(() => environment.variables());
     const folder = existingFolder(workingDirectory) ?? drafts.workingDirectory(draftId);
-    connectEngineHost(event.sender, { draftId, requestId }, folder, variables, draftEnvironment, beamLaunch);
+    connectEngineHost(event.sender, { draftId, requestId }, folder, variables, draftEnvironment, draftEnvironment === 'gleam-beam' ? gleamBeamLaunch : beamLaunch);
   });
   ipcMain.handle(FILE_OPEN_CHANNEL, async (event): Promise<OpenedFile[]> => {
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${FILE_OPEN_CHANNEL}`);
@@ -802,7 +828,9 @@ void app.whenReady().then(() => {
     pinned: vendoredPackageVersions(gleamManifest),
     environment: () => environment.load().then(() => environment.variables()),
     ...gleamLocalPackages(),
+    erlang: readyErlangToolchain,
   });
+  gleamPackageStore = gleamPackages;
   // Chromium's network stack: the system's proxy settings apply.
   const hex = new HexSearch(process.env.ISKORKA_HEX_API || HEX_API, (url, init) => net.fetch(String(url), init));
   registerGleamPackagesIpc(gleamPackages, hex, reloadGleamPackages, isTrustedSender);

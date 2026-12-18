@@ -64,7 +64,8 @@ The protocol's client (the renderer) does not see them: the tab's host calls the
   - `shown: [{ probeId, line, source }]` — probes whose value becomes an entry (`source` is `auto-log`, `magic-comment` or `logpoint`);
   - `echoes: [{ moduleLine, line }]` — the tab line of each module line with an `echo`;
   - `sourceLines` — the tab line of each module line (indexed by `line − 1`; `null` when there is none), for the line of a Gleam error;
-  - `labels` — `{ "tag/size": [{ module, variant, labels }] }`, the record labels of the vendored packages (`labels.json`) and of the tab's types. With them the runner writes the run's values as Gleam values (`BeamRunner.Value.Gleam`).
+  - `labels` — `{ "tag/size": [{ module, variant, labels }] }`, the record labels of the vendored packages (`labels.json`), of the installed Hex packages and of the tab's types. With them the runner writes the run's values as Gleam values (`BeamRunner.Value.Gleam`).
+  - `codePaths` — the `ebin` folders of the installed Hex packages, as the app's native gleam built them. The runner adds them at the end of the VM's code path; its own build of the vendored packages stays first. Another set of packages comes with a fresh VM.
 - Everything else is as for `run`: `$/cancelRequest`, superseding by the next run, `run/entries`, `run/error`, and an empty `run/diagnostics` after the response. That empty `run/diagnostics` does not reach the client: the tab's host (`gleam-beam-bridge.ts`) sends the Gleam compiler's diagnostics itself, before the run, and drops the runner's empty one so that it does not erase them. `echo` is written as a labeled `IO.inspect`: `args` is the `as` message, `value` is the term. Errors are named the way `gleam run` names them: `panic`, `todo`, `let assert`, `assert` for Gleam errors, `Erlang error | throw | exit` for the rest. Erlang that did not compile is a `syntax` error named `Erlang compile`.
 
 ## Differences from the early draft
