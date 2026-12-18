@@ -89,7 +89,7 @@ test('should install the @types package of a package without typings and use it'
   const { window: page } = await start();
   await page.getByTestId('activity-packages').click();
   await page.getByTestId('packages-search').fill('js-only');
-  await page.getByTestId('packages-search').press('Enter');
+  await page.locator('[data-testid="package-result"][data-name="js-only"]').getByTestId('package-install').click();
   const row = page.locator('[data-testid="package-installed"][data-name="js-only"]');
   await expect(row.getByTestId('package-typings')).toBeVisible();
   await expect(page.locator('[data-testid="package-installed"][data-name="@types/js-only"]')).toHaveCount(0);

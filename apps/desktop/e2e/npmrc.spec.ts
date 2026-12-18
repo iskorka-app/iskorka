@@ -33,10 +33,15 @@ const SCRIPTED: FixturePackage = {
   files: { 'index.js': "module.exports = 'scripted';\n" },
 };
 
-async function installFromPanel(page: Page, spec: string): Promise<void> {
+async function searchPanel(page: Page, name: string): Promise<void> {
   if (!(await page.getByTestId('packages-panel').isVisible())) await page.getByTestId('activity-packages').click();
-  await page.getByTestId('packages-search').fill(spec);
-  await page.getByTestId('packages-search').press('Enter');
+  await page.getByTestId('packages-search').fill('');
+  await page.getByTestId('packages-search').fill(name);
+}
+
+async function installFromPanel(page: Page, name: string): Promise<void> {
+  await searchPanel(page, name);
+  await page.locator(`[data-testid="package-result"][data-name="${name}"]`).getByTestId('package-install').click();
 }
 
 const installedRow = (page: Page, name: string) => page.locator(`[data-testid="package-installed"][data-name="${name}"]`);
@@ -47,8 +52,8 @@ test('should install from a private registry with a token kept in the environmen
   launched = await launchApp({ npmrc: `registry=${registry.url}\n//${host}/:_authToken=\${NPM_TOKEN}\n` });
   const { window: page } = launched;
 
-  await installFromPanel(page, 'esm-chunk');
-  await expect(page.getByTestId('packages-error')).toHaveText(
+  await searchPanel(page, 'esm-chunk');
+  await expect(page.getByTestId('packages-panel')).toContainText(
     `.npmrc uses \${NPM_TOKEN} in //${host}/:_authToken, which is not set. Add NPM_TOKEN in Environment variables.`,
   );
 
