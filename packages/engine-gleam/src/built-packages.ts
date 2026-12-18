@@ -24,7 +24,8 @@ const VENDORED: Readonly<Record<CompileTarget, ReadonlySet<string>>> = {
 
 /** One line of manifest.toml's `packages`: `{ name = "a", …, source = "local", path = "../a" },`. */
 const PACKAGE_LINE = /^\s*\{\s*name\s*=\s*"([^"]+)"(.*)\}\s*,?\s*$/;
-const field = (rest: string, key: string): string | undefined => new RegExp(`\\b${key}\\s*=\\s*"([^"]*)"`).exec(rest)?.[1];
+/** A string field of that line; TOML escapes a Windows path's backslashes. */
+const field = (rest: string, key: string): string | undefined => new RegExp(`\\b${key}\\s*=\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(rest)?.[1]?.replace(/\\(["\\])/g, '$1');
 
 /**
  * The packages of the project at `root` built for `target`, but those the

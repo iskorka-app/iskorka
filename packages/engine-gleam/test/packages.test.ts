@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { builtPackages } from '../src/built-packages.ts';
+import type { BuiltPackage } from '../src/built-packages.ts';
 import { loadGleamCompiler } from '../src/compiler.ts';
 import type { CompileTarget, GleamCompiler } from '../src/compiler.ts';
 import { compileDiagnostics } from '../src/diagnostics.ts';
@@ -58,12 +59,21 @@ const GREETING = 'import a\n\npub fn main() {\n  a.greeting()\n}\n';
 
 describe('built packages', () => {
   it("should list a store's path dependencies with their sources and each target's cache", () => {
+    // gleam writes a path dependency's path as the file system spells it: on Windows the long name of a folder the temp path gives short (RUNNER~1).
+    const real = (packages: BuiltPackage[]): BuiltPackage[] => packages.map(({ name, sources, cache }) => ({ name, sources: realpathSync.native(sources), cache: realpathSync.native(cache) }));
     for (const target of TARGETS) {
-      expect(builtPackages(store, target)).toEqual([
+      expect(real(builtPackages(store, target))).toEqual(real([
         { name: 'a', sources: path.join(store, '..', 'a', 'src'), cache: path.join(store, 'build', 'dev', target, 'a', '_gleam_artefacts') },
         { name: 'b', sources: path.join(store, '..', 'b', 'src'), cache: path.join(store, 'build', 'dev', target, 'b', '_gleam_artefacts') },
-      ]);
+      ]));
     }
+  });
+
+  it('should read a Windows path dependency, its backslashes escaped as TOML has them', () => {
+    const root = path.join(work, 'escaped');
+    mkdirSync(path.join(root, 'build', 'dev', 'erlang', 'a', '_gleam_artefacts'), { recursive: true });
+    writeFileSync(path.join(root, 'manifest.toml'), 'packages = [\n  { name = "a", version = "1.0.0", build_tools = ["gleam"], requirements = [], source = "local", path = "C:\\\\Users\\\\me\\\\a" },\n]\n');
+    expect(builtPackages(root, 'erlang')[0]?.sources).toBe(path.join(path.resolve(root, 'C:\\Users\\me\\a'), 'src'));
   });
 
   it('should take Hex packages from build/packages and leave out those the app vendors', () => {
