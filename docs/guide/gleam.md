@@ -83,7 +83,7 @@ Open the Packages panel (the box in the activity bar) with a Gleam tab active: i
 - **The app installs with the official `gleam` it carries**, the same version as its compiler: it picks the versions, downloads them from Hex and compiles them. If it fails, the panel shows its message and nothing changes.
 - **gleam_stdlib stays at 1.2.0**, the version the app's compiler comes with, and gleam_erlang and gleam_otp at theirs: `gleam` picks package versions that work with them, and shows its message when none does.
 - **A module you have not installed** is an "Unknown module" error, and the tab guesses the package to install: `gleam/json` from gleam_json, `lustre/element` from lustre.
-- **On the BEAM** the packages are compiled for the Erlang of your Elixir, the first time a Gleam tab runs there after an install or after Elixir changed. Packages with Erlang code built by rebar3 (mist, for one) need `rebar3` on the PATH.
+- **On the BEAM** the packages are compiled for the Erlang of your Elixir, the first time a Gleam tab runs there after an install or after Elixir changed. Packages with Erlang code built by rebar3 (mist, for one) build with the rebar3 that Mix installs for `Mix.install`, kept in the app's own Mix folder; the first such install downloads it from builds.hex.pm.
 - **On JavaScript**, a package that brings gleam_erlang along (lustre does) lets `import gleam/erlang/process` compile; calling it is then the "Unsupported target" error.
 - **The network:** searching goes through the system's proxy settings. Installing runs `gleam`, which takes a proxy from `HTTPS_PROXY` (and `HTTP_PROXY`, `NO_PROXY`): set it in the Environment variables panel. Once installed, packages need no network, after a restart too.
 

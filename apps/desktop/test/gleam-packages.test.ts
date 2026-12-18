@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
@@ -222,6 +222,18 @@ describe('Gleam package store', () => {
 /** Whether erlc is on this machine's PATH: gleam compiles Erlang with it. */
 const erlcOnPath = (process.env.PATH ?? '').split(path.delimiter).some((folder) => existsSync(path.join(folder, process.platform === 'win32' ? 'erlc.exe' : 'erlc')));
 
+const REBAR3_NAMES = process.platform === 'win32' ? ['rebar3', 'rebar3.cmd', 'rebar3.exe'] : ['rebar3'];
+
+/** The real file of a program on this machine's PATH (elixir.bat, erl.exe on Windows), if it is there. */
+function onPath(name: string): string | undefined {
+  const names = process.platform === 'win32' ? [`${name}.bat`, `${name}.exe`] : [name];
+  for (const folder of (process.env.PATH ?? '').split(path.delimiter)) {
+    const found = names.map((file) => path.join(folder, file)).find((file) => existsSync(file));
+    if (found) return realpathSync(found);
+  }
+  return undefined;
+}
+
 describe.skipIf(!erlcOnPath)('Gleam package store on the BEAM', () => {
   /** A store whose folders give points and the vendored stdlib, built for Erlang with this machine's erlc as the toolchain `key`. */
   function erlangStore(name: string, key: { current: string }, onProgress?: (progress: GleamPackagesProgress | null) => void): GleamPackageStore {
@@ -269,6 +281,31 @@ describe.skipIf(!erlcOnPath)('Gleam package store on the BEAM', () => {
     key.current = 'otp-b';
     expect(await store.ensureErlang(await toolchain())).toEqual({ built: true });
     expect(await store.ensureErlang(await toolchain())).toEqual({ built: false });
+  }, GLEAM_TIMEOUT_MS);
+
+  // CI installs no rebar3: Erlang packages build with the one Mix installs into the app's MIX_HOME.
+  it.skipIf(!onPath('elixir'))("network: should build a package that rebar3 builds without rebar3 on the PATH, with Mix's", async () => {
+    const elixir = onPath('elixir') ?? '';
+    const erl = onPath('erl') ?? '';
+    // erl's and elixir's own folders: Homebrew links rebar3 into the folder where it links them.
+    const folders = [path.dirname(erl), path.dirname(elixir), ...(process.env.PATH ?? '').split(path.delimiter).filter((folder) => !REBAR3_NAMES.some((name) => existsSync(path.join(folder, name))))];
+    const mixHome = path.join(work, 'rebar3', 'mix-home');
+    const steps: Array<GleamPackagesProgress | null> = [];
+    const store = new GleamPackageStore({
+      root: path.join(work, 'rebar3', 'store'),
+      gleam: GLEAM,
+      pinned: PINNED,
+      environment: async () => ({}),
+      erlang: async () => ({ env: { PATH: folders.join(path.delimiter), MIX_HOME: mixHome }, key: 'otp', elixir }),
+      onProgress: (progress) => steps.push(progress),
+    });
+
+    const result = await store.install(['hpack_erl']);
+
+    expect(result.ok ? result.installed.map(({ name }) => name) : result.error.message).toEqual(['hpack_erl']);
+    expect(existsSync(path.join(store.root, 'build', 'dev', 'erlang', 'hpack', 'ebin', 'hpack.beam'))).toBe(true);
+    expect(globSync('elixir/*/rebar3', { cwd: mixHome })).toHaveLength(1);
+    expect(steps.map((progress) => progress?.step ?? null)).toEqual(['resolve', 'javascript', 'rebar3', 'erlang', null]);
   }, GLEAM_TIMEOUT_MS);
 
   it('should have nothing to build for Erlang before anything is installed', async () => {

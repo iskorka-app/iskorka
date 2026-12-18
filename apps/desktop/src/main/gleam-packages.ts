@@ -39,10 +39,12 @@ export interface GleamPackageStoreOptions {
 /** An install or removal, for its steps. */
 type Doing = Pick<GleamPackagesProgress, 'action' | 'target'>;
 
-/** What gleam needs to build for Erlang: erlc (and rebar3, if any) on the PATH of `env`; `key` names the toolchain. */
+/** What gleam needs to build for Erlang: erlc on the PATH of `env`; `key` names the toolchain. */
 export interface ErlangToolchain {
   env: Readonly<Record<string, string>>;
   key: string;
+  /** The toolchain's elixir, whose Mix gets rebar3 into MIX_HOME of `env` for packages that build with it. */
+  elixir?: string;
 }
 
 /** A terminal's colour and style codes, which gleam's text should not carry into the panel. */
@@ -58,6 +60,20 @@ const ERLANG_STAMP = 'iskorka-toolchain.json';
 /** Beside the JavaScript build: the manifest of the last build that finished. */
 const JAVASCRIPT_STAMP = 'iskorka-build.json';
 const STOPPED = 'Stopped: the app is quitting.';
+/** Starting a VM, and the first time downloading rebar3 from builds.hex.pm. */
+const REBAR3_TIMEOUT_MS = 2 * 60_000;
+/** Has Mix install its rebar3 unless it has, and print where it is; a file, so no code passes through cmd on Windows. */
+const REBAR3_SCRIPT = [
+  'Mix.start()',
+  'Mix.Task.run("local.rebar", ["--if-missing", "--force"])',
+  'IO.puts("rebar3=" <> Mix.Rebar.local_rebar_path(:rebar3))',
+  '',
+].join('\n');
+const REBAR3_LINE = /^rebar3=(.+)$/m;
+/** gleam runs rebar3.cmd on Windows; Mix's rebar3 is an escript only. */
+const REBAR3_CMD = '@echo off\r\nescript.exe "%~dp0rebar3" %*\r\n';
+/** A manifest line of a package built by rebar3 rather than gleam: `build_tools = ["rebar3"]`, or mix and rebar3. */
+const REBAR3_PACKAGE = /build_tools\s*=\s*\[(?![^\]]*"gleam")[^\]]*"rebar3?"/;
 const REBUILD: Doing = { action: 'rebuild', target: null };
 
 /** The JavaScript gleam builds in a store for its packages, which Gleam tabs import. */
@@ -211,8 +227,15 @@ export class GleamPackageStore {
 
   /** `gleam build --target erlang` with the toolchain's PATH; gleam's text of what went wrong, if it did. */
   async #buildErlang(toolchain: ErlangToolchain, env: NodeJS.ProcessEnv, doing: Doing): Promise<string | undefined> {
+    let buildEnv: NodeJS.ProcessEnv = { ...env, ...toolchain.env };
+    if (toolchain.elixir !== undefined && REBAR3_PACKAGE.test(this.#manifest())) {
+      this.#options.onProgress?.({ ...doing, step: 'rebar3' });
+      const rebar3 = await this.#rebar3(toolchain.elixir, buildEnv);
+      if ('failure' in rebar3) return rebar3.failure;
+      buildEnv = { ...buildEnv, PATH: [rebar3.folder, buildEnv.PATH].filter(Boolean).join(path.delimiter) };
+    }
     this.#options.onProgress?.({ ...doing, step: 'erlang' });
-    const failure = await this.#gleam(['build', '--target', 'erlang'], { ...env, ...toolchain.env });
+    const failure = await this.#gleam(['build', '--target', 'erlang'], buildEnv);
     if (failure === undefined) writeFileSync(this.#erlangStamp(), this.#stampOf(toolchain, this.#manifest()));
     return failure;
   }
@@ -270,6 +293,27 @@ export class GleamPackageStore {
     if (failure !== undefined) return failure;
     const toolchain = await this.#options.erlang?.();
     return toolchain ? this.#buildErlang(toolchain, env, doing) : undefined;
+  }
+
+  /**
+   * The folder of the rebar3 that Mix installs into MIX_HOME for Mix.install,
+   * installed now if it is not yet: gleam builds Erlang packages with the
+   * rebar3 on its PATH, which most machines lack.
+   */
+  async #rebar3(elixir: string, env: NodeJS.ProcessEnv): Promise<{ folder: string } | { failure: string }> {
+    const script = path.join(this.#options.root, 'build', 'iskorka-rebar3.exs');
+    mkdirSync(path.dirname(script), { recursive: true });
+    writeFileSync(script, REBAR3_SCRIPT);
+    const result = await runCommand(commandFor(elixir, [script]), { cwd: this.#options.root, env, timeoutMs: REBAR3_TIMEOUT_MS, signal: this.#abort.signal });
+    if (this.#abort.signal.aborted) return { failure: STOPPED };
+    const rebar3 = REBAR3_LINE.exec(result.stdout)?.[1]?.trim();
+    if (result.code !== 0 || rebar3 === undefined || !existsSync(rebar3)) {
+      const output = `${result.stdout}\n${result.stderr}`.replace(ANSI_ESCAPE, '').trim();
+      return { failure: `Could not get rebar3, which Erlang packages build with.\n\n${output}\n\nMix downloads it from builds.hex.pm: check the network, or set HTTPS_PROXY in the Environment variables panel.` };
+    }
+    const folder = path.dirname(rebar3);
+    if (process.platform === 'win32') writeFileSync(path.join(folder, 'rebar3.cmd'), REBAR3_CMD);
+    return { folder };
   }
 
   /** gleam's text of what went wrong, as plain text; undefined when it succeeded. */

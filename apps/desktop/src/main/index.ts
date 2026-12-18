@@ -507,8 +507,15 @@ async function beamLaunch(): Promise<BeamLaunchAnswer> {
   return build ? { launch: build.launch } : { launch: null, unavailable: beamUnavailable(beamService.current()) };
 }
 
-/** What gleam needs to build Gleam packages for the runner's Erlang: its PATH, and what names the toolchain. */
-const erlangToolchainOf = (launch: RunnerLaunch): ErlangToolchain => ({ env: launch.environment ?? {}, key: JSON.stringify([launch.command, launch.environment?.PATH ?? '']) });
+/** What gleam needs to build Gleam packages for the runner's Erlang: its PATH and MIX_HOME, elixir for Mix's rebar3, and what names the toolchain. */
+function erlangToolchainOf(launch: RunnerLaunch): ErlangToolchain {
+  const status = beamService?.current();
+  return {
+    env: launch.environment ?? {},
+    key: JSON.stringify([launch.command, launch.environment?.PATH ?? '']),
+    ...(status?.state === 'ready' ? { elixir: status.toolchain.elixir } : {}),
+  };
+}
 
 /** The Erlang toolchain, when Elixir is already found and the runner built; a package change does not set off a search. */
 async function readyErlangToolchain(): Promise<ErlangToolchain | null> {
