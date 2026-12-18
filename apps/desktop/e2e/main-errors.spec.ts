@@ -169,7 +169,13 @@ for (const stage of ['load', 'ready'] as const) {
 
     // Quit ends the process: nothing is left running without a window.
     const exited = new Promise<number | null>((resolve) => app.process().once('exit', resolve));
-    await window.getByRole('button', { name: 'Quit' }).click();
+    // The click can come back after the window and the app are already gone: that is the quit working.
+    await window
+      .getByRole('button', { name: 'Quit' })
+      .click()
+      .catch((error: Error) => {
+        if (!error.message.includes('has been closed')) throw error;
+      });
     expect(await exited).toBe(0);
     errors.length = 0;
     // The app is gone, so close() has nothing to close: only its throwaway profile is left to remove.
