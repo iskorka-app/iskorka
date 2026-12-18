@@ -2,7 +2,7 @@
 # Script: check public/install.sh without the network and without the real app.
 #
 # Created: 2026-11-26
-# Last updated: 2026-12-14 (Linux is pointed at the release page)
+# Last updated: 2026-12-18 (the installer leaves the quarantine flag alone)
 # Status: active
 #
 # Purpose:
@@ -15,10 +15,10 @@
 #   tried on a real install.
 #
 # What it checks:
-#   1. a fresh install from the latest release;
+#   1. a fresh install from the latest release, with no quarantine flag;
 #   2. an update over an older copy, with nothing left behind;
 #   3. a checksum mismatch, which stops before the old copy is touched;
-#   4. a local zip with the quarantine flag, installed without it;
+#   4. a local zip with the quarantine flag: curl's copy of it has none;
 #   5. a running app, which stops the installer;
 #   6. Linux, which is pointed at the release page and gets nothing installed;
 #   7. the zip picked for arm64, x86_64 and a universal-only release.
@@ -131,7 +131,8 @@ for shell in $shells; do
   write_release "$work/v1.zip" "$(sha "$work/v1.zip")"
   # The message check catches bash reading "$repo…" as a variable named "repo…".
   if run_installer "$shell" "$apps" && [ "$(installed_version "$apps")" = v1 ] \
-    && grep -q 'release of owner/repo\.\.\.' "$work/out.txt"; then
+    && grep -q 'release of owner/repo\.\.\.' "$work/out.txt" \
+    && ! xattr -r "$apps/Iskorka.app" 2>/dev/null | grep -q com.apple.quarantine; then
     pass "$shell: fresh install"
   else
     flunk "$shell: fresh install"; cat "$work/out.txt"

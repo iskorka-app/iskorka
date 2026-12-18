@@ -67,7 +67,8 @@ Chromium.
 
 The app is not notarized: there is no Apple Developer ID yet. A zip downloaded in a browser gets the quarantine
 flag, and macOS then blocks the app until the user clicks Open Anyway in System Settings. `curl` sets no
-quarantine flag, so the hero offers one command with a Copy button, and the line "DMG: working on it":
+quarantine flag, so the hero offers one command with a Copy button, and the line "DMG: working on it". The script
+itself never touches the flag:
 
 ```bash
 curl -fsSL https://iskorka.app/install.sh | sh

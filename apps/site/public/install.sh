@@ -2,8 +2,7 @@
 # Script: install the app on macOS from its latest GitHub release.
 #
 # Created: 2026-11-26
-# Last updated: 2026-12-14 (reads a release JSON sent on one line; Windows and
-#   Linux are pointed at the release page)
+# Last updated: 2026-12-18 (no longer removes the quarantine flag)
 # Status: active
 #
 # Purpose:
@@ -35,7 +34,8 @@
 # Side effects:
 #   - Downloads into a temporary folder that is removed on exit.
 #   - Writes only the app bundle in the install dir; never uses sudo.
-#   - Removes the quarantine flag from the installed bundle.
+#   - Never touches the quarantine flag. The zip is always fetched with curl,
+#     a local ISKORKA_ZIP too, and curl's copy has no flag to begin with.
 #
 # Safety:
 #   - Stops if the app is running: replacing a running app breaks it.
@@ -200,7 +200,6 @@ main() {
     fail "cannot move $APP_NAME.app into $install_dir; the old copy is back."
   fi
   trap 'exit 130' INT TERM
-  xattr -dr com.apple.quarantine "$target" 2>/dev/null || true
 
   say "Installed $target"
   say "Open it from $install_dir, or run: open \"$target\""
