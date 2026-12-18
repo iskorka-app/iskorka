@@ -164,7 +164,8 @@ describe('Gleam package store', () => {
 
   // On quit: a gleam left running would go on writing the store after the app is gone.
   it('should stop a change in progress, putting both files back, and refuse the next one', async () => {
-    const silent = net.createServer(() => undefined);
+    // Windows resets the socket of the gleam it kills.
+    const silent = net.createServer((socket) => socket.on('error', () => undefined));
     await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', resolve));
     const proxy = `http://127.0.0.1:${(silent.address() as AddressInfo).port}`;
     const store = fixtureStore('stop', { ...DEAD_PROXY, HTTPS_PROXY: proxy, https_proxy: proxy });
