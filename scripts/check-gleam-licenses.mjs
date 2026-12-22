@@ -78,7 +78,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkAllowlist } from './check-licenses.mjs';
+import { checkAllowlist, evaluateLicense } from './check-licenses.mjs';
 
 const SCRIPT_NAME = 'check-gleam-licenses.mjs';
 const SCRIPTS_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
@@ -136,6 +136,36 @@ export function readCrates(sbom) {
       .filter(Boolean)
       .join(' AND '),
   }));
+}
+
+/** gleam's own crates: the workspace the SBOM describes, under gleam's licence. */
+const workspaceNames = (sbom) => new Set((sbom.metadata?.component?.components ?? []).map((component) => component.name));
+
+/**
+ * The crates of the SBOMs that gleam-licences.html does not list, gleam's own
+ * left out, sorted. The page lists the crates of gleam's Linux build only;
+ * the rest are those of the other builds and of building. Throws when a
+ * crate's license has no text on the page, which then cannot stand for it.
+ */
+export function cratesMissingFromPage(sboms, page) {
+  const listed = new Set([...page.matchAll(/crates\.io\/crates\/([^/"]+)\/([^"]+)"/g)].map(([, name, version]) => `${name}@${version}`));
+  const texts = new Set([...page.matchAll(/<h3 id="([^"]+)">/g)].map(([, id]) => id));
+  const missing = new Map();
+  for (const sbom of sboms) {
+    const workspace = workspaceNames(sbom);
+    for (const crate of readCrates(sbom)) {
+      const key = `${crate.name}@${crate.version}`;
+      if (!workspace.has(crate.name) && !listed.has(key)) missing.set(key, crate);
+    }
+  }
+  const crates = [...missing.values()].sort((a, b) => `${a.name}@${a.version}`.localeCompare(`${b.name}@${b.version}`));
+  for (const crate of crates) {
+    // "MPL-2.0+" is MPL-2.0 or later: the MPL-2.0 text stands for it.
+    if (!evaluateLicense(crate.license, (id) => texts.has(id.replace(/\+$/, ''))).ok) {
+      throw new Error(`gleam-licences.html has no text of the license of ${crate.name}@${crate.version}: ${crate.license}`);
+    }
+  }
+  return crates;
 }
 
 export function checkCrates(crates, policy) {

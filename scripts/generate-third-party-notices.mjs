@@ -110,6 +110,8 @@ const NOT_A_TEXT = /\.(?:[cm]?[jt]s|json|map|html?)$/i;
 const GLEAM_LICENCE_FILE = /^(.+)-LICEN[CS]E$/;
 /** The licenses of the Rust crates compiled into the Gleam compiler, as the Gleam release publishes them. */
 const GLEAM_CRATES_FILE = 'gleam-licences.html';
+/** The crates that page leaves out (those of gleam's other builds), listed with their licenses by scripts/vendor-gleam.mjs. */
+const GLEAM_OTHER_CRATES_FILE = 'gleam-crates-other-builds.txt';
 
 /**
  * Names of the license files too big to show in the page, which the app opens
@@ -286,6 +288,7 @@ function gleamNotices(vendor, docs) {
   return fs
     .readdirSync(licences)
     .sort(compareText)
+    .filter((file) => file !== GLEAM_OTHER_CRATES_FILE)
     .map((file) => {
       const rows = rowsByFile.get(file);
       if (!rows) throw new Error(`${file} of the Gleam vendor folder has no row in docs/third-party/gleam.md`);
@@ -297,7 +300,7 @@ function gleamNotices(vendor, docs) {
           license: 'various',
           homepage: 'https://github.com/gleam-lang/gleam',
           note: `Compiled into the Gleam compiler. ${crates.join('; ')}.`,
-          texts: [],
+          texts: [{ file: GLEAM_OTHER_CRATES_FILE, text: normalizeText(fs.readFileSync(path.join(licences, GLEAM_OTHER_CRATES_FILE), 'utf8')) }],
           file: GLEAM_CRATES_LICENSES,
         };
       }

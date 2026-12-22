@@ -136,13 +136,16 @@ describe('what ships beside the npm packages', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(gleamVendor, 'manifest.json'), 'utf8'));
     const notices = noticesOf(thirdPartyNotices({ dependencies: [], electron: fixtureElectron(temporaryFolder()) }), 'Gleam');
     const shipped = fs.readdirSync(path.join(gleamVendor, 'licences')).sort();
-    const listed = notices.flatMap((notice) => (notice.file === 'gleam-crates' ? ['gleam-licences.html'] : notice.texts.map((text) => text.file))).sort();
+    const listed = notices.flatMap((notice) => [...(notice.file === 'gleam-crates' ? ['gleam-licences.html'] : []), ...notice.texts.map((text) => text.file)]).sort();
     assert.deepEqual(listed, shipped);
     assert.equal(notices.find((notice) => notice.name === 'gleam')?.version, manifest.gleam);
     assert.equal(notices.find((notice) => notice.name === 'gleam_stdlib')?.version, manifest.gleamStdlib);
     assert.equal(notices.find((notice) => notice.name === 'glexer')?.license, 'MIT');
     // MPL-2.0 lets the compiler ship as long as it says where the crates' sources are.
     assert.match(notices.find((notice) => notice.file === 'gleam-crates')?.note ?? '', /MPL-2\.0: im, sized-chunks, bitmaps, pubgrub, [^;]* — sources on crates\.io/);
+    // gleam's own page lists the crates of its Linux build; those of the other builds come beside it.
+    const crates = notices.find((notice) => notice.file === 'gleam-crates');
+    assert.match(crates?.texts.map((text) => text.text).join('') ?? '', /schannel@0\.1\.29 +MIT\n[\s\S]*security-framework@3\.7\.0 +MIT OR Apache-2\.0\n/);
     // The native gleam ships under the compiler's licence.
     assert.match(notices.find((notice) => notice.name === 'gleam')?.note ?? '', /native gleam executable \(gleam-bin\/\)/);
   });

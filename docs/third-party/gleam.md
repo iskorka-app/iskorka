@@ -9,6 +9,7 @@ The official `gleam` executable, which installs Hex packages for Gleam tabs, is 
 | compiler-wasm (`gleam_wasm.js`, `gleam_wasm_bg.wasm`) | 1.18.1 | gleam-lang/gleam release | Apache-2.0 | `gleam-LICENCE` |
 | native `gleam` executable (`gleam-bin/`) | 1.18.1 | gleam-lang/gleam release, the archive of each platform | Apache-2.0 | `gleam-LICENCE` |
 | Rust crates inside the wasm and the native gleam | see below | — | various | `gleam-licences.html` (from the v1.18.1 release) |
+| Rust crates of gleam's other builds | see below | the SBOMs of the v1.18.1 release | various | `gleam-crates-other-builds.txt` |
 | JS prelude (`prelude.mjs`) | 1.18.1 | `compiler-core/templates` | Apache-2.0 | `gleam-LICENCE` |
 | gleam_stdlib: sources, compiler cache, JS | 1.3.2 | Hex | Apache-2.0 | `gleam_stdlib-LICENCE` |
 | glance (our fork, `packages/engine-gleam/glance-fork/`) | 7.0.0 | Hex | Apache-2.0 | `glance-LICENCE` |
@@ -21,7 +22,7 @@ None of the components has a NOTICE file.
 
 **BEAM tabs** take the Erlang of three packages from the native build of the same compiler version: `vendor/erlang/erl/`, both the generated code and the FFI. The app ships no `.beam` files for them: the runner of Elixir tabs compiles these `.erl` files together with itself on the user's OTP (`engines/beam/mix.exs`, `BEAM_RUNNER_GLEAM_ERL`), because a `.beam` built by one OTP may not load on another. `vendor/erlang/labels.json` is the table of record labels; `scripts/vendor-gleam.mjs` builds it from the packages' sources.
 
-**Crates inside the wasm and the native gleam.** From the SBOM the release publishes beside the native gleam's archive (`*.sbom.cyclonedx.json`); the wasm's crates, read from the paths in its binary, are among them:
+**Crates inside the wasm and the native gleam.** From the SBOM the release publishes beside the native gleam's archive (`*.sbom.cyclonedx.json`); the wasm's crates, read from the paths in its binary, are among them. `gleam-licences.html` lists the crates of gleam's Linux build only, so `scripts/vendor-gleam.mjs` writes the crates of the SBOMs it leaves out (those of the macOS, Windows and browser builds, and some used only while building) into `gleam-crates-other-builds.txt`, each with its license, whose text is on that page; the vendor run fails on a license it has no text of. Settings → About shows that list with the crates' note:
 
 | License | Crates |
 |---|---|

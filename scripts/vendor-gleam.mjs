@@ -4,7 +4,7 @@
  * Script: Vendor the Gleam compiler, its prelude, the stdlib with a build cache, and glance.
  *
  * Created: 2026-11-25
- * Last updated: 2026-12-18 (gleam_stdlib 1.3.2; pins the native gleam of every platform the app ships it for)
+ * Last updated: 2026-12-22 (lists the crates gleam-licences.html leaves out, from the release's SBOMs)
  * Status: active
  * Owner/author: Claude (agent) for Iskorka
  *
@@ -44,7 +44,8 @@
  *
  * Inputs (downloads, each checked against the sha256 pinned below):
  *   - github.com/gleam-lang/gleam release v1.18.1: gleam-v1.18.1-browser.tar.gz,
- *     the native gleam for this host, gleam-licences.html
+ *     the native gleam for this host, gleam-licences.html, and the CycloneDX
+ *     SBOM of the compiler's archive and of every native one
  *   - raw.githubusercontent.com gleam-lang/gleam v1.18.1: LICENCE,
  *     compiler-core/templates/prelude.mjs
  *   - repo.hex.pm: gleam_stdlib-1.3.2.tar, glance-7.0.0.tar,
@@ -69,7 +70,8 @@
  *       licences/     LICENCE of gleam, gleam_stdlib, glance, glexer, splitter,
  *                     gleam_erlang and gleam_otp
  *                     (the standard Apache-2.0 text: it ships none),
- *                     gleam-licences.html
+ *                     gleam-licences.html, and gleam-crates-other-builds.txt:
+ *                     the crates of the SBOMs that page does not list
  *       manifest.json versions, downloads, the native gleam archive of each
  *                     platform and the sha256 of every file
  *   - JSON log lines on stdout/stderr and a final summary
@@ -121,6 +123,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { cratesMissingFromPage } from './check-gleam-licenses.mjs';
+
 const SCRIPT_NAME = 'vendor-gleam.mjs';
 const GLEAM_VERSION = '1.18.1';
 const STDLIB_VERSION = '1.3.2';
@@ -139,6 +143,38 @@ const DOWNLOADS = {
   gleam_erlang: { url: 'https://repo.hex.pm/tarballs/gleam_erlang-1.3.0.tar', sha256: '1124ad3aa21143e5af0fc5cf3d9529f6db8ca03e43a55711b60b6b7b3874375c' },
   gleam_otp: { url: 'https://repo.hex.pm/tarballs/gleam_otp-1.3.0.tar', sha256: 'de4ca6850842f0266ee95317a25dd6a0a0f20cdfab7c0adc2e63251d7c3c72ec' },
 };
+/**
+ * The SBOM beside the compiler's archive and beside each native one. The
+ * release's gleam-licences.html lists the crates of its Linux build; the
+ * crates of the others, read from these, go into OTHER_CRATES_FILE.
+ */
+const SBOMS = {
+  compiler: { url: `${DOWNLOADS.compiler.url}.sbom.cyclonedx.json`, sha256: '98348c38e1f66379bafcaf07a7a725c24230c68e830cf32b0194ff437764aad0' },
+  'darwin-arm64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-aarch64-apple-darwin.tar.gz.sbom.cyclonedx.json`, sha256: 'fedd9ca1e220a4c035b3e414d600993a1e516965f5dc7ffb957774240232c62b' },
+  'darwin-x64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-x86_64-apple-darwin.tar.gz.sbom.cyclonedx.json`, sha256: '911f42a91402c100d6b02be9a89ea784024287ae37b8d1c78b41cadff399558c' },
+  'linux-x64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-x86_64-unknown-linux-musl.tar.gz.sbom.cyclonedx.json`, sha256: '953c3e980ad67dbafe25bb1e54212da8e0640770e2eb541601d9cd3c4e2d4428' },
+  'linux-arm64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-aarch64-unknown-linux-musl.tar.gz.sbom.cyclonedx.json`, sha256: 'cccced6d4228978c2738f0a06e5d66f73a0cab25eb22b392e1085c2907a757de' },
+  'win32-x64': { url: `${RELEASE}/gleam-v${GLEAM_VERSION}-x86_64-pc-windows-msvc.zip.sbom.cyclonedx.json`, sha256: '1a77313f014f66731a759ecef8c20fc31d765815ae031821633d209753c97f4e' },
+};
+const OTHER_CRATES_FILE = 'gleam-crates-other-builds.txt';
+
+/** The text of OTHER_CRATES_FILE: one crate a line, with its license expression. */
+function otherCratesText(crates) {
+  const width = Math.max(...crates.map(({ name, version }) => `${name}@${version}`.length));
+  return [
+    `Rust crates in Gleam ${GLEAM_VERSION} that gleam-licences.html does not list.`,
+    '',
+    "That page lists the crates of gleam's Linux build. These are the other",
+    'crates of the SBOMs the Gleam release publishes beside the archives the app',
+    'takes: those of the macOS, Windows and browser builds, and some used only',
+    'while building. The text of each license is the one of the same name in',
+    'gleam-licences.html. A crate\'s sources: https://crates.io/crates/<name>/<version>.',
+    '',
+    ...crates.map(({ name, version, license }) => `${`${name}@${version}`.padEnd(width)}  ${license}`),
+    '',
+  ].join('\n');
+}
+
 /** Hex packages whose sources go into the build, glance's after its patch. */
 const HEX_PACKAGES = ['stdlib', 'glance', 'glexer', 'splitter', 'gleam_erlang', 'gleam_otp'];
 /** The packages a BEAM tab may import; the JS build leaves the last two out. */
@@ -325,7 +361,8 @@ async function main() {
 
   log('info', 'phase_started', { phase: 'download' });
   const files = {};
-  for (const [name, pinned] of Object.entries({ ...DOWNLOADS, native })) {
+  const sboms = Object.fromEntries(Object.entries(SBOMS).map(([platform, pinned]) => [`sbom-${platform}`, pinned]));
+  for (const [name, pinned] of Object.entries({ ...DOWNLOADS, native, ...sboms })) {
     files[name] = path.join(work, 'downloads', path.basename(new URL(pinned.url).pathname));
     fs.mkdirSync(path.dirname(files[name]), { recursive: true });
     fs.writeFileSync(files[name], await download(name, pinned));
@@ -388,6 +425,12 @@ async function main() {
   fs.mkdirSync(path.join(staging, 'licences'), { recursive: true });
   fs.copyFileSync(files.licence, path.join(staging, 'licences', 'gleam-LICENCE'));
   fs.copyFileSync(files.licences, path.join(staging, 'licences', 'gleam-licences.html'));
+  const otherCrates = cratesMissingFromPage(
+    Object.keys(sboms).map((name) => JSON.parse(fs.readFileSync(files[name], 'utf8'))),
+    fs.readFileSync(files.licences, 'utf8'),
+  );
+  fs.writeFileSync(path.join(staging, 'licences', OTHER_CRATES_FILE), otherCratesText(otherCrates));
+  log('info', 'other_crates_listed', { file: OTHER_CRATES_FILE, crates: otherCrates.length });
   fs.copyFileSync(path.join(work, 'stdlib', 'LICENCE'), path.join(staging, 'licences', 'gleam_stdlib-LICENCE'));
   fs.copyFileSync(path.join(work, 'glance', 'LICENCE'), path.join(staging, 'licences', 'glance-LICENCE'));
   fs.copyFileSync(path.join(work, 'glexer', 'LICENSE'), path.join(staging, 'licences', 'glexer-LICENSE'));
@@ -410,6 +453,7 @@ async function main() {
     packageName: PACKAGE_NAME,
     downloads: Object.fromEntries(Object.entries(DOWNLOADS).map(([name, { url, sha256: hash }]) => [name, { url, sha256: hash }])),
     nativeGleam: NATIVE_GLEAM,
+    sboms: SBOMS,
     glancePatch: { path: 'packages/engine-gleam/glance-fork/glance.patch', sha256: sha256(fs.readFileSync(GLANCE_PATCH)) },
     files: hashTree(staging),
   };

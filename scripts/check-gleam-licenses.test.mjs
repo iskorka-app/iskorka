@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkCrates, readCrates, sbomUrls } from './check-gleam-licenses.mjs';
+import { checkCrates, cratesMissingFromPage, readCrates, sbomUrls } from './check-gleam-licenses.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const scriptPath = path.join(scriptsDir, 'check-gleam-licenses.mjs');
@@ -34,6 +34,23 @@ describe('SBOMs', () => {
       crates.map(({ name, license }) => `${name} ${license}`),
       ['serde MIT OR Apache-2.0', 'im MPL-2.0+', 'priority-queue LGPL-3.0-or-later OR MPL-2.0', 'gleam-cli Apache-2.0'],
     );
+  });
+});
+
+describe("crates gleam's licences page leaves out", () => {
+  const sbom = JSON.parse(fs.readFileSync(fixture('gleam-sbom-compliant.cdx.json'), 'utf8'));
+  const page = fs.readFileSync(fixture('gleam-licences-page.html'), 'utf8');
+
+  it("should list the SBOM's crates the page does not, without gleam's own crates", () => {
+    assert.deepEqual(
+      cratesMissingFromPage([sbom], page).map(({ name, version, license }) => `${name}@${version} ${license}`),
+      ['im@15.1.0 MPL-2.0+', 'priority-queue@2.3.1 LGPL-3.0-or-later OR MPL-2.0'],
+    );
+  });
+
+  it('should fail on a crate whose license text the page does not carry', () => {
+    const zlib = { ...sbom, components: [{ name: 'miniz', version: '0.1.0', licenses: [{ expression: 'Zlib' }] }] };
+    assert.throws(() => cratesMissingFromPage([zlib], page), /miniz@0\.1\.0.*Zlib/);
   });
 });
 
