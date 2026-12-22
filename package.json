@@ -18,6 +18,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "oxlint --deny-warnings",
     "check:licenses": "node scripts/check-licenses.mjs",
+    "check:gleam-licenses": "node scripts/check-gleam-licenses.mjs",
     "perf": "pnpm --filter @iskorka/engine-js perf && pnpm --filter @iskorka/engine-gleam perf && pnpm --filter @iskorka/desktop build && pnpm --filter @iskorka/desktop perf"
   },
   "devDependencies": {

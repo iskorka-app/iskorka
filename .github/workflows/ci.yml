@@ -91,6 +91,9 @@ jobs:
           path: apps/desktop/playwright-report
           retention-days: 7
       - run: pnpm check:licenses
+      # The Rust crates inside the gleam the app ships, from its release's SBOMs:
+      # a compiled binary carries no license texts for ScanCode to find.
+      - run: pnpm check:gleam-licenses
       # The app ships the BEAM runner's sources and compiles them with the
       # user's Elixir: Elixir and OTP only, no Hex packages. Its own check.
       - run: mix beam_runner.check_licenses

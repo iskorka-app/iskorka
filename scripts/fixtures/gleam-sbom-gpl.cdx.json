@@ -1,0 +1,8 @@
+{
+  "bomFormat": "CycloneDX",
+  "metadata": { "component": { "name": "gleam", "components": [] } },
+  "components": [
+    { "name": "serde", "version": "1.0.0", "licenses": [{ "expression": "MIT OR Apache-2.0" }] },
+    { "name": "fake-gpl", "version": "0.1.0", "licenses": [{ "expression": "GPL-3.0-only" }] }
+  ]
+}

@@ -66,6 +66,9 @@ jobs:
       # electron-builder packs the app from that binary (electronDist).
       - run: pnpm --filter @iskorka/desktop exec install-electron
       - run: pnpm check:licenses
+      # The Rust crates inside the gleam the app ships, from its release's SBOMs:
+      # a compiled binary carries no license texts for ScanCode to find.
+      - run: pnpm check:gleam-licenses
       - run: pnpm --filter @iskorka/desktop exec electron-vite build
       - run: pnpm --filter @iskorka/desktop exec electron-builder ${{ matrix.args }} --publish never
       # electron-updater finds the releases through this file, which
@@ -105,7 +108,9 @@ jobs:
       # ScanCode reads the licenses in the files the app ships, not what the
       # packages declare: the app's archive, its unpacked native code and its
       # own resources. Electron's binaries are left out; their licenses ship
-      # as LICENSE.electron.txt and LICENSES.chromium.html. Once, on Linux:
+      # as LICENSE.electron.txt and LICENSES.chromium.html. So is the native
+      # gleam (gleam-bin/): check:gleam-licenses reads its crates from the
+      # release's SBOMs. Once, on Linux:
       # the app's own files are the same on every platform.
       - name: scan the app's files (ScanCode)
         if: matrix.name == 'linux-x64'

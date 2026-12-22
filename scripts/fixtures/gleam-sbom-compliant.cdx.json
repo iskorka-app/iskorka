@@ -1,0 +1,16 @@
+{
+  "bomFormat": "CycloneDX",
+  "metadata": {
+    "component": {
+      "name": "gleam",
+      "components": [
+        { "name": "gleam-cli", "version": "1.18.1", "licenses": [{ "expression": "Apache-2.0" }] }
+      ]
+    }
+  },
+  "components": [
+    { "name": "serde", "version": "1.0.0", "licenses": [{ "expression": "MIT OR Apache-2.0" }] },
+    { "name": "im", "version": "15.1.0", "licenses": [{ "expression": "MPL-2.0+" }] },
+    { "name": "priority-queue", "version": "2.3.1", "licenses": [{ "expression": "LGPL-3.0-or-later OR MPL-2.0" }] }
+  ]
+}

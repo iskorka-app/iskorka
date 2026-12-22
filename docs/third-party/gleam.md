@@ -36,7 +36,7 @@ None of the components has a NOTICE file.
 | CDLA-Permissive-2.0 | `webpki-root-certs`, the root certificates |
 | MIT, Apache-2.0 or Unlicense | the rest |
 
-The full list, with the texts, is `gleam-licences.html`. There is no copyleft stronger than MPL-2.0. MPL-2.0 works per file: the binary may be distributed as long as it says where the sources are.
+The full list, with the texts, is `gleam-licences.html`. There is no copyleft stronger than MPL-2.0. MPL-2.0 works per file: the binary may be distributed as long as it says where the sources are. `scripts/check-gleam-licenses.mjs` reads the SBOM of every archive the app takes on each CI run and release: a crate outside the allowlist fails it unless `scripts/license-policy.json` (`crates`) names the crate with its exact license and why it is fine.
 
 **The glance fork** is a modified work under Apache-2.0. The changes are in `glance-fork/glance.patch`; a notice about them sits at the top of the modified `glance.gleam` (Apache-2.0 §4(b)).
 

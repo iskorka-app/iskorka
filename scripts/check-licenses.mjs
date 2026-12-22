@@ -4,7 +4,7 @@
  * Script: Check dependency licenses against the project license policy.
  *
  * Created: 2026-11-23
- * Last updated: 2026-12-09 (exports readLicensesReport for the app's notices)
+ * Last updated: 2026-12-22 (exports checkAllowlist for the Rust crates inside gleam)
  * Status: active
  * Owner/author: Claude (agent) for Iskorka
  *
@@ -202,11 +202,15 @@ export function evaluateLicense(license, isAcceptable) {
   }
 }
 
-export function checkProd(packages, policy) {
-  const allowed = new Set(policy.prod.allow);
+/**
+ * The packages whose license is not on the allowlist `allow`, unless
+ * `exceptions` names the package with exactly that license.
+ */
+export function checkAllowlist(packages, allow, exceptions) {
+  const allowed = new Set(allow);
   const violations = [];
   for (const pkg of packages) {
-    const exception = policy.prod.exceptions[pkg.name];
+    const exception = exceptions[pkg.name];
     if (exception && exception.license === pkg.license) continue;
     const verdict = evaluateLicense(pkg.license, (id) => allowed.has(id));
     if (!verdict.ok) {
@@ -215,6 +219,8 @@ export function checkProd(packages, policy) {
   }
   return violations;
 }
+
+export const checkProd = (packages, policy) => checkAllowlist(packages, policy.prod.allow, policy.prod.exceptions);
 
 // Dev profile is soft: an unparseable license is a warning, not a failure.
 export function checkDev(packages, policy) {
