@@ -87,7 +87,9 @@ jobs:
           $deadline = (Get-Date).AddSeconds($(if ($env:TO -eq $env:FROM) { 10 } else { 180 }))
           do {
             Start-Sleep -Seconds 5
-            $version = if (Test-Path $env:APP_EXE) { ((Get-Item $env:APP_EXE).VersionInfo.ProductVersion.Split('.')[0..2]) -join '.' } else { 'none' }
+            # While the installer writes the file, it has no version yet.
+            $product = if (Test-Path $env:APP_EXE) { (Get-Item $env:APP_EXE).VersionInfo.ProductVersion } else { $null }
+            $version = if ($product) { ($product.Split('.')[0..2]) -join '.' } else { 'none' }
             "installed version: $version"
           } until (($version -eq $env:TO -and $env:TO -ne $env:FROM) -or (Get-Date) -gt $deadline)
           if ($version -ne $env:TO) { throw "expected version $env:TO" }
