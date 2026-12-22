@@ -4,7 +4,7 @@ A Gleam tab compiles your code with the Gleam compiler the app carries (1.18.1, 
 
 ## Starting
 
-- **A new tab:** open "where it runs" at the right of the title bar and pick **Gleam → JavaScript** or **Gleam → BEAM**.
+- **A new tab:** click the button at the right end of the title bar that names where the tab runs (`Node`, `Elixir`, `Gleam · JavaScript`…) and pick **Gleam → JavaScript** or **Gleam → BEAM**.
 - **New tabs every time:** Settings → Run → "Run in".
 - **A file:** open a `.gleam` file. It runs as Gleam, on the Gleam target you picked last (JavaScript before you pick one), and ⌘S saves it. Its list offers the two Gleam targets only.
 
@@ -98,7 +98,7 @@ The packages live in the app's profile, in `gleam-packages`: a Gleam project who
 
 ## On JavaScript and on the BEAM
 
-Gleam compiles to JavaScript and to Erlang, and a Gleam tab runs on either: pick **Gleam → JavaScript** or **Gleam → BEAM** in "where it runs". Switching runs the same code again on the other target. Some code gives different results on the two:
+Gleam compiles to JavaScript and to Erlang, and a Gleam tab runs on either: pick **Gleam → JavaScript** or **Gleam → BEAM** with the button at the right end of the title bar. Switching runs the same code again on the other target. Some code gives different results on the two:
 
 | | JavaScript | BEAM |
 |---|---|---|
