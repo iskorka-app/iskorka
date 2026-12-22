@@ -124,6 +124,10 @@ jobs:
           rm scan/app/out/third-party-notices.json
           cp -R "$resources/app.asar.unpacked" scan/app.asar.unpacked
           cp -R "$resources/gleam" "$resources/beam-runner" scan/
+          # The same for the list of gleam's crates with their licenses, a
+          # choice such as "MIT OR Apache-2.0 OR LGPL-2.1-or-later" among
+          # them; check:gleam-licenses checks those crates.
+          rm scan/gleam/licences/gleam-crates-other-builds.txt
           pipx install scancode-toolkit==33.0.0
           scancode --license --processes 4 --timeout 300 --quiet --json scancode.json scan
           node scripts/check-scancode.mjs scancode.json
