@@ -15,16 +15,16 @@ import { electronPortTransport } from '@iskorka/engine-protocol';
 import type { EngineHostMessage, GleamBeamHostSettings } from '../shared/engine-host-settings.ts';
 import type { BeamBridge } from './beam-bridge.ts';
 import { startGleamBeamBridge } from './gleam-beam-bridge.ts';
-import { compilerConnection } from './gleam-compiler-connection.ts';
+import { hostCompilerConnection, receivedCompilerPort } from './gleam-compiler-connection.ts';
 
 let bridge: BeamBridge | null = null;
 let started = false;
 /** Variables that changed while the host was starting. */
 let environment: Readonly<Record<string, string>> | null = null;
-const compiler = compilerConnection();
+const compiler = hostCompilerConnection();
 
 async function start(settings: GleamBeamHostSettings, rendererPort: MessagePortMain, compilerPort: MessagePortMain): Promise<void> {
-  compiler.connect(compilerPort);
+  compiler.connect(receivedCompilerPort(compilerPort));
   const vendor = vendorLayout(settings.vendorRoot);
   const parser = await loadScriptParser(vendor);
   const { launch, unavailable, workingDirectory } = settings;
@@ -49,8 +49,7 @@ process.parentPort.on('message', (event: { data: EngineHostMessage; ports: Messa
     return;
   }
   if (message.type === 'compiler-port') {
-    const [port] = event.ports;
-    if (port) compiler.connect(port);
+    compiler.connect(receivedCompilerPort(event.ports[0]));
     return;
   }
   if (message.type !== 'gleam-beam-settings' || started) return;

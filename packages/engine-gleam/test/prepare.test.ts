@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadGleamCompiler } from '../src/compiler.ts';
 import type { CompileTarget, GleamCompiler } from '../src/compiler.ts';
+import { COMPILER_GONE } from '../src/compiler-service.ts';
 import { prepareRun } from '../src/prepare.ts';
 import { loadScriptParser } from '../src/script-parser.ts';
 import type { ScriptParser } from '../src/script-parser.ts';
@@ -63,5 +64,13 @@ describe('Gleam code that does not parse', () => {
   it('should keep its own words where the compiler points past the end of the tab', async () => {
     const error = await syntaxError('let a = [1, 2');
     expect(error).toMatchObject({ kind: 'syntax', name: 'Gleam', message: 'The code ends before it is complete', line: 1 });
+  });
+});
+
+describe('a compiler that is gone', () => {
+  it.each(['40 + 2', 'let a = 1\nsome = 10'])('should be a failure of the run, not an error in the code: %j', async (source) => {
+    const prepared = await prepareRun(source, { parser, compile: async () => ({ ok: false, error: COMPILER_GONE, warnings: [] }), target: 'javascript' });
+    expect(prepared).toMatchObject({ ok: false, error: { kind: 'runtime', message: expect.stringContaining(COMPILER_GONE) }, diagnostics: [] });
+    expect(prepared && !prepared.ok && prepared.error.line).toBeUndefined();
   });
 });

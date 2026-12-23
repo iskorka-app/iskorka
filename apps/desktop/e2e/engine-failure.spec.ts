@@ -211,3 +211,60 @@ test('should take no engine that main ended for a failure: another environment, 
   launched = undefined;
   expect(existsSync(path.join(seeded.profile, 'logs', 'main.log'))).toBe(false);
 });
+
+const GLEAM_COMPILER = 'iskorka-gleam-compiler';
+
+/** Ends the app's Gleam compiler, as a crash would. */
+const killGleamCompiler = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(({ app: electronApp }, name) => {
+    const compiler = electronApp.getAppMetrics().find((metric) => metric.name === name);
+    if (!compiler) throw new Error('no Gleam compiler runs');
+    process.kill(compiler.pid, 'SIGKILL');
+  }, GLEAM_COMPILER);
+
+test('should bring a Gleam compiler that worked back by itself', async () => {
+  const seeded = seedProfile('40 + 2', { environment: 'gleam-js' });
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { app, window, errors } = launched;
+  await expect(outputLine(window, 1)).toHaveText('42', { timeout: 15_000 });
+  await killGleamCompiler(app);
+  await expect.poll(() => app.evaluate(({ app: electronApp }, name) => electronApp.getAppMetrics().filter((metric) => metric.name === name).length, GLEAM_COMPILER)).toBe(1);
+  await replaceCode(window, '40 + 3');
+  await expect(outputLine(window, 1)).toHaveText('43');
+  expect(errors).toEqual([]);
+});
+
+for (const { label, beam } of [
+  { label: 'JavaScript', beam: false },
+  { label: ['Gleam', 'BEAM'], beam: true },
+] as const) {
+  test(`should try a Gleam compiler that cannot start once per run, and not call the code wrong (${String(label)})`, async ({}, testInfo) => {
+    test.skip(beam && !elixirInstalled(), 'needs Elixir');
+    if (beam) test.setTimeout(BUILD_TIMEOUT_MS + 60_000);
+    const seeded = seedProfile('40 + 2');
+    root = seeded.root;
+    launched = await launchApp({ userDataDirectory: seeded.profile });
+    const { app, window, errors } = launched;
+    await expect(outputLine(window, 1)).toHaveText('42');
+    await breakForks(app, GLEAM_COMPILER);
+
+    await chooseEnvironment(window, label);
+    await expect(runError(window)).toContainText('The Gleam compiler stopped before it answered', { timeout: BUILD_TIMEOUT_MS });
+    const forks = (await forkCount(app)) ?? 0;
+    expect(forks).toBeLessThanOrEqual(2);
+    await window.waitForTimeout(1000);
+    expect(await forkCount(app)).toBe(forks);
+    await expect(window.getByTestId('run-pill')).toHaveCount(0);
+    await testInfo.attach('gleam compiler stopped', { body: await window.screenshot(), contentType: 'image/png' });
+    await window.getByTestId('run-button').click();
+    await expect.poll(() => forkCount(app)).toBe(forks + 1);
+    await expect(runError(window)).toContainText('The Gleam compiler stopped before it answered');
+
+    await mendForks(app);
+    await window.getByTestId('run-button').click();
+    await expect(outputLine(window, 1)).toHaveText('42', { timeout: BUILD_TIMEOUT_MS });
+    await expect(runError(window)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}

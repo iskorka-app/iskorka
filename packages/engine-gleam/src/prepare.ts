@@ -2,6 +2,7 @@ import type { Diagnostic } from '@iskorka/engine-protocol';
 import type { SerializedError } from '@iskorka/engine-js/worker-messages';
 
 import type { CompileResult, CompileTarget } from './compiler.ts';
+import { COMPILER_GONE } from './compiler-service.ts';
 import { compileDiagnostics } from './diagnostics.ts';
 import { wrapScript } from './script-mode.ts';
 import type { WrappedScript } from './script-mode.ts';
@@ -35,6 +36,11 @@ function parseError(source: string, offset: number | null): SerializedError {
   return { kind: 'syntax', name: 'Gleam', message: offset === null ? 'The code ends before it is complete' : 'Gleam cannot read the code from here', line, column };
 }
 
+/** The compiler died: that says nothing about the code, so it is not the code's error. */
+const COMPILER_GONE_ERROR: SerializedError = { kind: 'runtime', name: 'Gleam', message: `${COMPILER_GONE}. Run the code again to start it anew.` };
+
+const compilerIsGone = (result: CompileResult): boolean => !result.ok && result.error === COMPILER_GONE;
+
 /** The run's start, or null when a newer request of the tab replaced it while it compiled. */
 export async function prepareRun(source: string, options: PrepareOptions): Promise<PreparedRun | null> {
   const parsed = options.parser.parse(source);
@@ -42,11 +48,13 @@ export async function prepareRun(source: string, options: PrepareOptions): Promi
     const probe = syntaxProbe(source, parsed.offset, options.parser);
     const probed = await options.compile(probe.module, options.target);
     if (probed === null) return null;
+    if (compilerIsGone(probed)) return { ok: false, error: COMPILER_GONE_ERROR, diagnostics: [] };
     return { ok: false, error: probedSyntaxError(probed, probe, source) ?? parseError(source, parsed.offset), diagnostics: [] };
   }
   const wrapped = wrapScript(source, parsed, { target: options.target, ...(options.logpoints ? { logpoints: options.logpoints } : {}) });
   const compiled = await options.compile(wrapped.module, options.target);
   if (compiled === null) return null;
+  if (compilerIsGone(compiled)) return { ok: false, error: COMPILER_GONE_ERROR, diagnostics: [] };
   const checked = compileDiagnostics(compiled, wrapped, source);
   const diagnostics = [...wrapped.diagnostics, ...checked.diagnostics];
   if (!compiled.ok) return { ok: false, error: checked.error ?? { kind: 'syntax', name: 'Gleam', message: compiled.error }, diagnostics };

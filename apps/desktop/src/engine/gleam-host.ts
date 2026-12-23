@@ -14,18 +14,18 @@ import { vendorLayout } from '@iskorka/engine-gleam/vendor';
 import { electronPortTransport } from '@iskorka/engine-protocol';
 
 import type { EngineHostMessage, GleamHostSettings } from '../shared/engine-host-settings.ts';
-import { compilerConnection } from './gleam-compiler-connection.ts';
+import { hostCompilerConnection, receivedCompilerPort } from './gleam-compiler-connection.ts';
 
 const GLEAM_IDENTITY = { id: 'gleam', languages: ['gleam'], magicComments: { line: '//?' }, loopGuard: false };
 
 let environment: Readonly<Record<string, string>> = {};
 let started = false;
-const compiler = compilerConnection();
+const compiler = hostCompilerConnection();
 
 async function start(settings: GleamHostSettings, rendererPort: MessagePortMain, compilerPort: MessagePortMain): Promise<void> {
   const vendor = vendorLayout(settings.vendorRoot);
   const parser = await loadScriptParser(vendor);
-  compiler.connect(compilerPort);
+  compiler.connect(receivedCompilerPort(compilerPort));
   startEngineHost(electronPortTransport(rendererPort), {
     workingDirectory: settings.workingDirectory,
     packageStoreDirectory: settings.packageStoreDirectory,
@@ -48,8 +48,7 @@ process.parentPort.on('message', (event: { data: EngineHostMessage; ports: Messa
     return;
   }
   if (message.type === 'compiler-port') {
-    const [port] = event.ports;
-    if (port) compiler.connect(port);
+    compiler.connect(receivedCompilerPort(event.ports[0]));
     return;
   }
   if (message.type !== 'gleam-settings' || started) return;

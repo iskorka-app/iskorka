@@ -16,6 +16,7 @@ import runWorkerPath from '../engine/run-worker.ts?modulePath';
 import type { RunnerLaunch } from '../shared/beam.ts';
 import type {
   BeamHostSettings,
+  CompilerRequest,
   EngineHostMessage,
   EngineHostSettings,
   GleamBeamHostSettings,
@@ -62,8 +63,16 @@ export const gleamExecutable = (): string =>
 /** The Hex packages of Gleam tabs: a Gleam project in the profile (main/gleam-packages.ts). */
 export const gleamPackagesRoot = (): string => path.join(app.getPath('userData'), GLEAM_PACKAGES_DIRECTORY);
 
+interface GleamCompilerProcess {
+  process: UtilityProcess;
+  /** The Gleam hosts with a port to it. */
+  clients: Set<UtilityProcess>;
+  /** Whether it has loaded: only one that has is started again when it dies. */
+  ready: boolean;
+}
+
 /** The app's one Gleam compiler, while a Gleam tab has a host; it goes with the last one. */
-let gleamCompiler: { process: UtilityProcess; clients: number } | undefined;
+let gleamCompiler: GleamCompilerProcess | undefined;
 let nextReloadId = 1;
 
 /**
@@ -90,38 +99,55 @@ export function reloadGleamPackages(): Promise<void> {
     running.postMessage(message);
   });
 }
-/** The hosts of Gleam tabs: if the compiler dies, each gets a port to a new one. */
+
+/** The hosts of Gleam tabs: if a compiler that worked dies, each gets a port to a new one. */
 const gleamHosts = new Set<UtilityProcess>();
 
-function gleamCompilerPort(): Electron.MessagePortMain {
-  if (!gleamCompiler) {
-    const compilerProcess = utilityProcess.fork(gleamCompilerHostPath, [], { serviceName: 'iskorka-gleam-compiler' });
-    const settings: GleamCompilerMessage = { type: 'compiler-settings', vendorRoot: gleamVendorRoot(), packagesRoot: gleamPackagesRoot() };
-    compilerProcess.postMessage(settings);
-    const started = { process: compilerProcess, clients: 0 };
-    // Released, it is gone on purpose; died, the open Gleam tabs move to a new one.
-    compilerProcess.once('exit', () => {
-      if (gleamCompiler !== started) return;
-      gleamCompiler = undefined;
-      for (const host of gleamHosts) {
-        if (host.pid === undefined) continue;
-        const message: EngineHostMessage = { type: 'compiler-port' };
-        host.postMessage(message, [gleamCompilerPort()]);
-      }
-    });
-    gleamCompiler = started;
-  }
+function startGleamCompiler(): GleamCompilerProcess {
+  const compilerProcess = utilityProcess.fork(gleamCompilerHostPath, [], { serviceName: 'iskorka-gleam-compiler' });
+  const started: GleamCompilerProcess = { process: compilerProcess, clients: new Set(), ready: false };
+  compilerProcess.on('message', (reply: GleamCompilerReply) => {
+    if (reply.type === 'compiler-ready') started.ready = true;
+  });
+  // Released, it is gone on purpose. Died after it worked, the open Gleam tabs
+  // move to a new one. Died before that, a new one would most likely die too,
+  // and at once: the tabs' next runs ask for it (compiler-request).
+  compilerProcess.once('exit', (code) => {
+    if (gleamCompiler !== started) return;
+    gleamCompiler = undefined;
+    logMainError(new Error(`The Gleam compiler ended ${started.ready ? 'while it worked' : 'before it could work'} (code ${code})`), 'gleam:compiler');
+    if (started.ready) for (const host of gleamHosts) sendGleamCompilerPort(host);
+  });
+  const settings: GleamCompilerMessage = { type: 'compiler-settings', vendorRoot: gleamVendorRoot(), packagesRoot: gleamPackagesRoot() };
+  compilerProcess.postMessage(settings);
+  return started;
+}
+
+/** A port for a Gleam tab's host to the app's compiler, which starts if none runs. */
+function gleamCompilerPort(host: UtilityProcess): Electron.MessagePortMain {
+  gleamCompiler ??= startGleamCompiler();
   const { port1, port2 } = new MessageChannelMain();
   const connect: GleamCompilerMessage = { type: 'compiler-connect' };
   gleamCompiler.process.postMessage(connect, [port1]);
-  gleamCompiler.clients += 1;
+  gleamCompiler.clients.add(host);
   return port2;
 }
 
-function releaseGleamCompiler(): void {
-  if (!gleamCompiler) return;
-  gleamCompiler.clients -= 1;
-  if (gleamCompiler.clients > 0) return;
+/** Sends a running host a port to the compiler, or none when there is no starting one: its run then says so. */
+function sendGleamCompilerPort(host: UtilityProcess): void {
+  if (host.pid === undefined) return;
+  const message: EngineHostMessage = { type: 'compiler-port' };
+  let ports: Electron.MessagePortMain[] = [];
+  try {
+    ports = [gleamCompilerPort(host)];
+  } catch (error) {
+    logMainError(new Error('The Gleam compiler did not start', { cause: error }), 'gleam:compiler');
+  }
+  host.postMessage(message, ports);
+}
+
+function releaseGleamCompiler(host: UtilityProcess): void {
+  if (!gleamCompiler?.clients.delete(host) || gleamCompiler.clients.size > 0) return;
   const { process: compilerProcess } = gleamCompiler;
   gleamCompiler = undefined;
   if (compilerProcess.pid === undefined) compilerProcess.once('spawn', () => compilerProcess.kill());
@@ -383,13 +409,15 @@ function connectBeamHost(connect: Connect, beamLaunch: () => Promise<BeamLaunchA
 
 /** A Gleam host's port to the app's one compiler, which starts with the first such host and stops after the last. */
 function attachGleamCompiler({ process: host, onExit }: EngineHost): Electron.MessagePortMain {
-  const port = gleamCompilerPort();
   gleamHosts.add(host);
   onExit.push(() => {
     gleamHosts.delete(host);
-    releaseGleamCompiler();
+    releaseGleamCompiler(host);
   });
-  return port;
+  host.on('message', (request: CompilerRequest) => {
+    if (request.type === 'compiler-request') sendGleamCompilerPort(host);
+  });
+  return gleamCompilerPort(host);
 }
 
 function connectGleamHost(connect: Connect): void {

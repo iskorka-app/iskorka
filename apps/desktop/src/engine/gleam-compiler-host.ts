@@ -46,10 +46,17 @@ process.parentPort.on('message', (event: { data: GleamCompilerMessage; ports: Me
     return;
   }
   loading = loadGleamCompiler(vendorLayout(message.vendorRoot), { packages: message.packagesRoot });
-  void loading.then((compiler) => {
+  const load = loading.then((compiler) => {
     if (!compiler.usesCache) console.warn('the Gleam stdlib cache could not be read: every compile rebuilds the stdlib');
     packagesFailure(compiler);
     service = createCompilerService(compiler.compile);
     for (const port of waiting.splice(0)) service.connect(electronCompilerPort(port));
+    const reply: GleamCompilerReply = { type: 'compiler-ready' };
+    process.parentPort.postMessage(reply);
+  });
+  // One that cannot load serves nobody: its end tells main and the tabs.
+  load.catch((error: unknown) => {
+    console.error('the Gleam compiler did not load', error);
+    process.exit(1);
   });
 });

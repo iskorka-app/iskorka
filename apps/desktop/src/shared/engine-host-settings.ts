@@ -67,18 +67,28 @@ export type GleamCompilerMessage =
   | { type: 'compiler-connect' }
   | { type: 'compiler-reload-packages'; id: number };
 
-/** The Gleam compiler process → main: it has read the packages again (`failure`: why they would not load). */
-export type GleamCompilerReply = { type: 'packages-reloaded'; id: number; failure?: string };
+/**
+ * The Gleam compiler process → main: it has loaded and works, or has read the
+ * packages again (`failure`: why they would not load).
+ */
+export type GleamCompilerReply =
+  | { type: 'compiler-ready' }
+  | { type: 'packages-reloaded'; id: number; failure?: string };
 
 export type EngineHostMessage =
   | { type: 'settings'; settings: EngineHostSettings }
   | { type: 'beam-settings'; settings: BeamHostSettings }
   | { type: 'gleam-settings'; settings: GleamHostSettings }
   | { type: 'gleam-beam-settings'; settings: GleamBeamHostSettings }
-  /** To a Gleam host, with a port to a new compiler after the old one died. */
+  /** To a Gleam host, with a port to a new compiler after the old one died; without one, the compiler could not be started. */
   | { type: 'compiler-port' }
   | { type: 'environment'; variables: Record<string, string> }
   | { type: 'page'; id: number; error?: string };
+
+/** Gleam engine host → main: a run found no compiler, start one (answered with `compiler-port`). */
+export interface CompilerRequest {
+  type: 'compiler-request';
+}
 
 /** Browser engine host → main: a fresh document for the next run, or a reset of the page (Stop). */
 export interface PageRequest {
