@@ -128,6 +128,18 @@ test('should mark the import of a package that is nowhere, until it is installed
   await hoverText(page, "from 'typed-chunk'", "'typed-chunk'", "Cannot find package 'typed-chunk'. Install it in the Packages panel.");
 });
 
+test('should not mark a Node module imported without node: as a package to install', async () => {
+  const { window: page, errors } = await start();
+  await typeLines(page, ["import { sep } from 'path'", "import { readFile } from 'fs/promises'", "import { chunk } from 'typed-chunk'", 'sep.length']);
+  // The marker of the missing package shows that the imports have been checked.
+  await hoverText(page, "from 'typed-chunk'", "'typed-chunk'", "Cannot find package 'typed-chunk'. Install it in the Packages panel.");
+  await page.mouse.move(0, 0);
+  await codeLine(page, "from 'path'").getByText("'path'").first().hover({ force: true });
+  await page.waitForTimeout(1000);
+  await expect(page.locator('.monaco-hover').filter({ hasText: 'Cannot find package' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('should show the parameters of an installed package function while its call is typed', async () => {
   const { window: page } = await start();
   await page.evaluate(() => window.iskorka.installPackages(['typed-chunk']));

@@ -1,5 +1,6 @@
 import type { Dirent } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
 
 import { packageNameOf, typesPackageName } from './package-names.ts';
@@ -65,7 +66,8 @@ async function declarationFiles(directory: string, relative = ''): Promise<strin
  * Typings of the package `specifier` names, from the first of the
  * `nodeModulesDirectories` that has it (the package store, then the
  * node_modules above a tab's working folder): its own declarations or its
- * `@types` package, plus those of the packages they depend on.
+ * `@types` package, plus those of the packages they depend on. A Node module
+ * named without `node:` (`fs`) is not missing: there is nothing to install.
  */
 export async function readPackageTypes(nodeModulesDirectories: readonly string[], specifier: string): Promise<PackageTypes> {
   const name = packageNameOf(specifier);
@@ -76,7 +78,7 @@ export async function readPackageTypes(nodeModulesDirectories: readonly string[]
       break;
     }
   }
-  if (!root) return { status: 'missing' };
+  if (!root) return { status: isBuiltin(name) ? 'untyped' : 'missing' };
 
   const files: Record<string, string> = {};
   let bytes = 0;

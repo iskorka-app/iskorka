@@ -74,6 +74,12 @@ describe('readPackageTypes', () => {
     expect(await readPackageTypes([store], 'nowhere')).toEqual({ status: 'missing' });
   });
 
+  it('should not call a Node module missing, and prefer an installed package of its name', async () => {
+    const store = nodeModules({ events: { manifest: { types: 'index.d.ts' }, files: { 'index.d.ts': 'export {};\n' } } });
+    expect(await readPackageTypes([store], 'fs/promises')).toEqual({ status: 'untyped' });
+    expect(await readPackageTypes([store], 'events')).toMatchObject({ status: 'typed' });
+  });
+
   it('should take the package from the first folder that has it', async () => {
     const store = nodeModules({});
     const project = nodeModules({ local: { files: { 'index.d.ts': 'export {};\n' } } });
