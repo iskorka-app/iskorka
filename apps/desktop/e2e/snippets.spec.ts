@@ -180,7 +180,9 @@ test('should offer only Gleam snippets in a Gleam tab', async () => {
   await expect(suggestion(window, 'Gleam Helper')).toBeVisible();
   await expect(suggestion(window, 'Plain Helper')).toHaveCount(0);
   await suggestion(window, 'Gleam Helper').click();
-  await expect.poll(() => activeCode(profile)).toBe('let double = fn(x) { x * 2 }\ndouble(21)');
+  // An empty tab takes the system's line breaks: CRLF on Windows.
+  await expect.poll(() => activeCode(profile)?.replaceAll('\r\n', '\n')).toBe('let double = fn(x) { x * 2 }\ndouble(21)');
+  await expect(window.locator('[data-testid="output-line"][data-line="2"]')).toHaveText('42', { timeout: 15_000 });
   expect(launched.errors).toEqual([]);
 });
 
