@@ -17,7 +17,7 @@ export interface SnippetFields {
   /** Shown in the panel and the completion list; any characters but line breaks. */
   name: string;
   description: string;
-  /** The info string of the body's code block: ts, tsx, js, jsx (others are kept, but offered nowhere yet). */
+  /** The info string of the body's code block: ts, tsx, js, jsx, elixir or gleam (others are kept, but offered nowhere). */
   language: string;
   body: string;
 }

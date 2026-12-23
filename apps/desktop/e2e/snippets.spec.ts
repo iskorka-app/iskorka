@@ -167,6 +167,23 @@ test('should offer only JavaScript snippets in a JavaScript file', async () => {
   expect(launched.errors).toEqual([]);
 });
 
+test('should offer only Gleam snippets in a Gleam tab', async () => {
+  const { profile } = setup('', {
+    'gleam.md': snippetFile('Gleam Helper', 'Doubles a number', 'gleam', 'let double = fn(x) { x * 2 }\ndouble(21)'),
+    'plain.md': snippetFile('Plain Helper', '', 'js', 'const plain = 1'),
+  });
+  writeFileSync(path.join(profile, 'drafts.json'), JSON.stringify({ open: [{ id: 'draft', code: '', environment: 'gleam-js' }], activeId: 'draft', closed: [] }));
+  launched = await launchApp({ userDataDirectory: profile });
+  const { window } = launched;
+  await editorLines(window).click();
+  await window.keyboard.type('Helper');
+  await expect(suggestion(window, 'Gleam Helper')).toBeVisible();
+  await expect(suggestion(window, 'Plain Helper')).toHaveCount(0);
+  await suggestion(window, 'Gleam Helper').click();
+  await expect.poll(() => activeCode(profile)).toBe('let double = fn(x) { x * 2 }\ndouble(21)');
+  expect(launched.errors).toEqual([]);
+});
+
 test('should rename a snippet with its file, refuse a taken name and find it by search', async () => {
   const { profile, snippets } = setup('', {
     'fetch-json.md': snippetFile('Fetch JSON', 'Fetches a URL', 'ts', 'await fetch(url)'),

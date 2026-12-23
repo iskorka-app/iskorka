@@ -8,12 +8,12 @@ import { monaco } from './monaco.ts';
 
 /** Offers the snippets `snippets()` answers at the time; the provider stays for the editor's life. */
 export function registerSnippetCompletions(snippets: () => readonly Snippet[]): monaco.IDisposable {
-  return monaco.languages.registerCompletionItemProvider(['typescript', 'javascript', 'elixir'], {
+  return monaco.languages.registerCompletionItemProvider(['typescript', 'javascript', 'elixir', 'gleam'], {
     provideCompletionItems: (model, position) => {
       const word = model.getWordUntilPosition(position);
       const range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
       const id = model.getLanguageId();
-      const language = id === 'javascript' || id === 'elixir' ? id : 'typescript';
+      const language = id === 'javascript' || id === 'elixir' || id === 'gleam' ? id : 'typescript';
       const suggestions = snippets()
         .filter((snippet) => snippetFits(snippet.language, language))
         .map(
