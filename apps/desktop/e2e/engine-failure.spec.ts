@@ -131,6 +131,35 @@ for (const { label, from, serviceName, beam } of [
   });
 }
 
+test('should end an engine that cannot be given its settings, say why, and start another on the next run', async () => {
+  const seeded = seedProfile('40 + 2', { environment: 'browser' });
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { app, window, errors } = launched;
+  await expect(outputLine(window, 1)).toHaveText('42');
+  await app.evaluate(({ utilityProcess }) => {
+    const probe = globalThis as ForkProbe;
+    const real = utilityProcess.fork.bind(utilityProcess);
+    probe.realFork = real;
+    utilityProcess.fork = (modulePath, args, options) => {
+      const host = real(modulePath, args, options);
+      host.postMessage = () => {
+        throw new Error('the settings were refused.');
+      };
+      return host;
+    };
+  });
+  await chooseEnvironment(window, 'Node');
+  await expect(runError(window)).toContainText('EngineNotStarted: The engine of this tab did not start: the settings were refused. Run');
+  // Not left running without a tab.
+  await expect.poll(() => app.evaluate(({ app: electronApp }) => electronApp.getAppMetrics().filter((metric) => metric.name === 'iskorka-engine-js').length)).toBe(0);
+
+  await mendForks(app);
+  await window.getByTestId('run-button').click();
+  await expect(outputLine(window, 1)).toHaveText('42');
+  expect(errors).toEqual([]);
+});
+
 test('should say nothing in an empty tab, and start its engine once there is code', async () => {
   const seeded = seedProfile('', { environment: 'browser' });
   root = seeded.root;
@@ -197,7 +226,8 @@ test('should take no engine that main ended for a failure: another environment, 
   launched = await launchApp({ userDataDirectory: seeded.profile });
   const { window, errors } = launched;
   await expect(outputLine(window, 1)).toHaveText('42');
-  for (const environment of ['Browser', 'JavaScript', 'Node'] as const) {
+  // Last a Gleam tab: at the quit the app's Gleam compiler still runs.
+  for (const environment of ['Browser', 'Node', 'JavaScript'] as const) {
     await chooseEnvironment(window, environment);
     await expect(outputLine(window, 1)).toHaveText('42');
     await expect(runError(window)).toHaveCount(0);

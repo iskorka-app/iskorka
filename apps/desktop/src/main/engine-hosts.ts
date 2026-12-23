@@ -269,14 +269,18 @@ interface HostSettingsMessage {
 
 const firstLineOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split('\n', 1)[0]?.replace(/\.$/, '') ?? '';
 
-/** Why a process that never ran did not: a folder it cannot enter is the one cause the user can see and mend. */
-function startFailure(workingDirectory: string, exitCode: number): string {
+/**
+ * Why a host's process ended by itself. A working folder it cannot enter is
+ * the one cause the user can see and mend; whether such a process counts as
+ * spawned depends on the system.
+ */
+function exitReason(workingDirectory: string, exitCode: number): string {
   try {
     accessSync(workingDirectory, constants.X_OK);
   } catch {
     return `the working folder ${workingDirectory} cannot be opened`;
   }
-  return `its process could not start (code ${exitCode})`;
+  return `its process ended (code ${exitCode})`;
 }
 
 /** Tells the draft's tab that it has no engine; its next run asks for another. The log gets the cause. */
@@ -326,16 +330,12 @@ function forkHost({ contents, request, key, workingDirectory }: Connect, moduleP
   const host = utilityProcess.fork(modulePath, [], { cwd: workingDirectory, serviceName, ...env });
   const engineHost: EngineHost = { process: host, onExit: [] };
   hosts.set(key, engineHost);
-  let spawned = false;
-  host.once('spawn', () => {
-    spawned = true;
-  });
   host.once('exit', (code) => {
     for (const release of engineHost.onExit) release();
     if (hosts.get(key) !== engineHost) return;
     hosts.delete(key);
     engineHost.page?.destroy();
-    const reason = spawned ? `its process ended (code ${code})` : startFailure(workingDirectory, code);
+    const reason = exitReason(workingDirectory, code);
     answerFailure(contents, request, { reason }, new Error(`The engine process ${serviceName} of a tab ended: ${reason}`));
   });
   return engineHost;
