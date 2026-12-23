@@ -23,6 +23,11 @@ test.afterEach(async () => {
 const runError = (window: Page) => window.getByTestId('run-error');
 const mainLog = (app: LaunchedApp): string => readFileSync(path.join(app.userDataDirectory, 'logs', 'main.log'), 'utf8');
 
+/** How many failures of this source main has logged. A process that cannot start may take seconds to end (Linux), and its tab still shows the failure before it. */
+const loggedFailures = (app: LaunchedApp, source: 'engine:connect' | 'gleam:compiler'): number =>
+  existsSync(path.join(app.userDataDirectory, 'logs', 'main.log')) ? mainLog(app).split(`Z ${source} Iskorka`).length - 1 : 0;
+const FAILURE_TIMEOUT_MS = 15_000;
+
 async function replaceCode(window: Page, code: string): Promise<void> {
   await window.getByTestId('code-editor').locator('.view-lines').click();
   await window.keyboard.press('ControlOrMeta+A');
@@ -116,11 +121,12 @@ for (const { label, from, serviceName, beam } of [
     await breakForks(app, serviceName);
 
     await chooseEnvironment(window, label);
-    await expect(runError(window)).toContainText('EngineNotStarted: ');
+    await expect(runError(window)).toContainText('EngineNotStarted: ', { timeout: FAILURE_TIMEOUT_MS });
     await window.waitForTimeout(1000);
     expect(await forkCount(app)).toBe(1);
     await window.getByTestId('run-button').click();
     await expect.poll(() => forkCount(app)).toBe(2);
+    await expect.poll(() => loggedFailures(launched as LaunchedApp, 'engine:connect'), { timeout: FAILURE_TIMEOUT_MS }).toBe(2);
     await expect(runError(window)).toContainText('EngineNotStarted: ');
 
     await mendForks(app);
@@ -167,8 +173,8 @@ test('should say nothing in an empty tab, and start its engine once there is cod
   const { app, window, errors } = launched;
   await breakForks(app, 'iskorka-engine-js');
   await chooseEnvironment(window, 'Node');
-  await expect.poll(() => forkCount(app)).toBeGreaterThan(0);
-  await window.waitForTimeout(500);
+  await expect.poll(() => loggedFailures(launched as LaunchedApp, 'engine:connect'), { timeout: FAILURE_TIMEOUT_MS }).toBe(1);
+  await window.waitForTimeout(300);
   await expect(runError(window)).toHaveCount(0);
 
   await mendForks(app);
@@ -283,12 +289,14 @@ for (const { label, beam } of [
     await expect(runError(window)).toContainText('The Gleam compiler stopped before it answered', { timeout: BUILD_TIMEOUT_MS });
     const forks = (await forkCount(app)) ?? 0;
     expect(forks).toBeLessThanOrEqual(2);
+    await expect.poll(() => loggedFailures(launched as LaunchedApp, 'gleam:compiler'), { timeout: FAILURE_TIMEOUT_MS }).toBe(forks);
     await window.waitForTimeout(1000);
     expect(await forkCount(app)).toBe(forks);
     await expect(window.getByTestId('run-pill')).toHaveCount(0);
     await testInfo.attach('gleam compiler stopped', { body: await window.screenshot(), contentType: 'image/png' });
     await window.getByTestId('run-button').click();
     await expect.poll(() => forkCount(app)).toBe(forks + 1);
+    await expect.poll(() => loggedFailures(launched as LaunchedApp, 'gleam:compiler'), { timeout: FAILURE_TIMEOUT_MS }).toBe(forks + 1);
     await expect(runError(window)).toContainText('The Gleam compiler stopped before it answered');
 
     await mendForks(app);
@@ -298,3 +306,40 @@ for (const { label, beam } of [
     expect(errors).toEqual([]);
   });
 }
+
+test('should not take the end of the Gleam compiler at a quit for a failure', async () => {
+  const seeded = seedProfile('40 + 2');
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { app, window, errors } = launched;
+  // At a quit main may hear of the compiler's end before that of the engine that holds it. Here it always does.
+  await app.evaluate(({ utilityProcess }) => {
+    const real = utilityProcess.fork.bind(utilityProcess);
+    utilityProcess.fork = (modulePath, args, options) => {
+      const host = real(modulePath, args, options);
+      if (options?.serviceName !== 'iskorka-engine-gleam') return host;
+      const once = host.once.bind(host) as (event: string, listener: (code: number) => void) => typeof host;
+      host.once = ((event: string, listener: (code: number) => void) =>
+        once(event, event === 'exit' ? (code) => void setTimeout(() => listener(code), 1000) : listener)) as typeof host.once;
+      return host;
+    };
+  });
+  await chooseEnvironment(window, 'JavaScript');
+  await expect(outputLine(window, 1)).toHaveText('42', { timeout: 15_000 });
+
+  // What main does at a quit, without the quit; the system ends the compiler meanwhile.
+  await app.evaluate(async ({ app: electronApp }, name) => {
+    const compiler = electronApp.getAppMetrics().find((metric) => metric.name === name);
+    if (!compiler) throw new Error('no Gleam compiler runs');
+    electronApp.emit('will-quit', { preventDefault: () => undefined });
+    try {
+      process.kill(compiler.pid, 'SIGKILL');
+    } catch {
+      // Main ended it already.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }, GLEAM_COMPILER);
+  expect(existsSync(path.join(seeded.profile, 'logs', 'main.log'))).toBe(false);
+  expect(await app.evaluate(({ app: electronApp }, name) => electronApp.getAppMetrics().filter((metric) => metric.name === name).length, GLEAM_COMPILER)).toBe(0);
+  expect(errors).toEqual([]);
+});

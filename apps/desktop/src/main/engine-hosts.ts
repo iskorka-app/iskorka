@@ -147,7 +147,12 @@ function sendGleamCompilerPort(host: UtilityProcess): void {
 }
 
 function releaseGleamCompiler(host: UtilityProcess): void {
-  if (!gleamCompiler?.clients.delete(host) || gleamCompiler.clients.size > 0) return;
+  if (gleamCompiler?.clients.delete(host) && gleamCompiler.clients.size === 0) stopGleamCompiler();
+}
+
+/** Ends the compiler on purpose: off the variable first, so its end is no failure. */
+function stopGleamCompiler(): void {
+  if (!gleamCompiler) return;
   const { process: compilerProcess } = gleamCompiler;
   gleamCompiler = undefined;
   if (compilerProcess.pid === undefined) compilerProcess.once('spawn', () => compilerProcess.kill());
@@ -483,4 +488,6 @@ export function disconnectEngineHost(contents: WebContents, draftId: string): vo
 export function killAllEngineHosts(): void {
   for (const host of hosts.values()) killHost(host);
   hosts.clear();
+  // Not left to the hosts' ends: at a quit the compiler may end before them.
+  stopGleamCompiler();
 }
