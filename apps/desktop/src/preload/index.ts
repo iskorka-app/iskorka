@@ -92,8 +92,8 @@ import type { MainErrorNotice } from '../shared/main-errors.ts';
 
 // MessagePorts cannot cross contextBridge; the documented way to reach the
 // main world of a context-isolated page is window.postMessage with transfer.
-ipcRenderer.on(ENGINE_PORT_CHANNEL, (event, { draftId, requestId }: EnginePortAnswer) => {
-  const message: EnginePortMessage = { type: ENGINE_PORT_MESSAGE, draftId, requestId };
+ipcRenderer.on(ENGINE_PORT_CHANNEL, (event, answer: EnginePortAnswer) => {
+  const message: EnginePortMessage = { type: ENGINE_PORT_MESSAGE, ...answer };
   window.postMessage(message, '*', event.ports);
 });
 

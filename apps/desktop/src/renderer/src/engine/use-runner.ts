@@ -19,7 +19,9 @@ import type {
 import type { Environment } from '../../../shared/drafts.ts';
 import { NOTHING_STALE, composeOutput } from '../output/stale-output.ts';
 import type { RunOutput, ShownOutput, Staleness } from '../output/stale-output.ts';
-import { requestEnginePort } from './engine-port.ts';
+import type { EngineFailure } from '../../../shared/ipc.ts';
+import { engineFailureError, requestEnginePort } from './engine-port.ts';
+import type { PortRequest } from './engine-port.ts';
 
 export type RunError = RunErrorParams['error'];
 
@@ -71,9 +73,18 @@ export class ExpandTimeoutError extends Error {
   }
 }
 
+/** The value lived in an engine that is gone; the next run starts another. */
+export class EngineGoneError extends Error {
+  constructor() {
+    super('the engine is not connected');
+    this.name = 'EngineGoneError';
+  }
+}
+
 interface CurrentRun {
   runId: string;
-  requestId: number;
+  /** Null for a run that found no engine to go to. */
+  requestId: number | null;
   entries: Entry[];
   error: RunError | null;
   dropped: DroppedCount[];
@@ -117,6 +128,8 @@ export function useRunner(draftId: string, workingDirectory: string | undefined,
   const connectionRef = useRef<Connection | null>(null);
   const currentRef = useRef<CurrentRun | null>(null);
   const pendingInputRef = useRef<RunInput | null>(null);
+  /** Asks for another engine host, once the last one failed; null while there is one or it starts. */
+  const reconnectRef = useRef<(() => void) | null>(null);
   const runCounterRef = useRef(0);
   const shownRef = useRef<ShownOutput>(IDLE_STATE);
   shownRef.current = state;
@@ -137,30 +150,56 @@ export function useRunner(draftId: string, workingDirectory: string | undefined,
     }));
   }, []);
 
+  const newRun = useCallback((runId: string, requestId: number | null): CurrentRun => {
+    const { entries, error, dropped } = shownRef.current;
+    const current: CurrentRun = {
+      runId,
+      requestId,
+      entries: [],
+      error: null,
+      dropped: [],
+      diagnostics: [],
+      status: 'running',
+      previous: { entries, error, dropped },
+      startedAt: Date.now(),
+      stopRequested: false,
+    };
+    currentRef.current = current;
+    return current;
+  }, []);
+
+  const nextRunId = useCallback((): string => {
+    runCounterRef.current += 1;
+    return `run-${runCounterRef.current}`;
+  }, []);
+
+  // The engine is gone. The run that waited for it, or the one it was in,
+  // ends with why; so does a finished run, whose timers and servers went with
+  // it. A tab with nothing to run says nothing.
+  const showFailure = useCallback(
+    (failure: EngineFailure, worked: boolean) => {
+      const waiting = pendingInputRef.current;
+      pendingInputRef.current = null;
+      const current = waiting ? newRun(nextRunId(), null) : currentRef.current;
+      if (!current) return;
+      if (!waiting || waiting.code.trim()) current.error ??= engineFailureError(failure, worked);
+      if (current.error) outputRunsRef.current.set(current.error, current.runId);
+      current.status = 'failed';
+      show(current, 'failed');
+    },
+    [newRun, nextRunId, show],
+  );
+
   const startRun = useCallback(
     (connection: Connection, { code, logpoints, loopGuard }: RunInput) => {
-      runCounterRef.current += 1;
-      const runId = `run-${runCounterRef.current}`;
+      const runId = nextRunId();
       const request = connection.sendRequest<RunResult>(Methods.run, {
         runId,
         code,
         ...(logpoints.length > 0 ? { logpoints: [...logpoints] } : {}),
         ...(loopGuard ? { loopGuard } : {}),
       });
-      const { entries, error, dropped } = shownRef.current;
-      const current: CurrentRun = {
-        runId,
-        requestId: request.id,
-        entries: [],
-        error: null,
-        dropped: [],
-        diagnostics: [],
-        status: 'running',
-        previous: { entries, error, dropped },
-        startedAt: Date.now(),
-        stopRequested: false,
-      };
-      currentRef.current = current;
+      const current = newRun(runId, request.id);
       // Everything on screen is stale from the start: the run reruns the whole code.
       show(current, 'running');
       request.result.then(
@@ -174,78 +213,103 @@ export function useRunner(draftId: string, workingDirectory: string | undefined,
         },
       );
     },
-    [show],
+    [newRun, nextRunId, show],
   );
 
   useEffect(() => {
     if (!connect) return;
     let disposed = false;
-    const request = requestEnginePort(draftId, workingDirectory, environment);
-    void request.port.then(async (port) => {
-      if (disposed) {
-        port.close();
-        return;
-      }
-      const connection = createConnection(domPortTransport(port));
-      connection.onNotification(Methods.runEntries, (params: RunEntriesParams) => {
-        const current = currentRef.current;
-        if (current?.runId !== params.runId) return;
-        for (const entry of params.entries) outputRunsRef.current.set(entry, params.runId);
-        current.entries.push(...params.entries);
-        if (params.dropped) current.dropped = params.dropped;
-        show(current, current.status);
+    let request: PortRequest | undefined;
+    const connectHost = (): void => {
+      reconnectRef.current = null;
+      const own = requestEnginePort(draftId, workingDirectory, environment);
+      request = own;
+      let failed = false;
+      let connection: Connection | null = null;
+      void own.failure.then((failure) => {
+        if (disposed) return;
+        failed = true;
+        const worked = connection !== null && connectionRef.current === connection;
+        // Off the ref first: the requests that end with the connection are no news then.
+        connectionRef.current = null;
+        connection?.dispose();
+        reconnectRef.current = connectHost;
+        showFailure(failure, worked);
       });
-      connection.onNotification(Methods.runError, (params: RunErrorParams) => {
-        const current = currentRef.current;
-        if (current?.runId !== params.runId) return;
-        outputRunsRef.current.set(params.error, params.runId);
-        current.error = params.error;
-        show(current, current.status);
+      void own.port.then(async (port) => {
+        if (disposed || failed) {
+          port.close();
+          return;
+        }
+        const opened = createConnection(domPortTransport(port));
+        connection = opened;
+        opened.onNotification(Methods.runEntries, (params: RunEntriesParams) => {
+          const current = currentRef.current;
+          if (current?.runId !== params.runId) return;
+          for (const entry of params.entries) outputRunsRef.current.set(entry, params.runId);
+          current.entries.push(...params.entries);
+          if (params.dropped) current.dropped = params.dropped;
+          show(current, current.status);
+        });
+        opened.onNotification(Methods.runError, (params: RunErrorParams) => {
+          const current = currentRef.current;
+          if (current?.runId !== params.runId) return;
+          outputRunsRef.current.set(params.error, params.runId);
+          current.error = params.error;
+          show(current, current.status);
+        });
+        opened.onNotification(Methods.runDiagnostics, (params: RunDiagnosticsParams) => {
+          const current = currentRef.current;
+          if (current?.runId !== params.runId) return;
+          // A BEAM run says "none" after each run: nothing to draw again for it.
+          if (params.diagnostics.length === 0 && current.diagnostics.length === 0) return;
+          current.diagnostics = params.diagnostics;
+          show(current, current.status);
+        });
+        // An engine that cannot run here (no Elixir) refuses initialize but still
+        // answers each run with why, which the tab shows: the connection stays.
+        await opened.sendRequest(Methods.initialize, { protocolVersion: PROTOCOL_VERSION }).result.catch((error: unknown) => {
+          if (!failed && (error as { code?: unknown }).code !== ErrorCodes.engineUnavailable) console.error('cannot initialize the engine', error);
+        });
+        if (failed) return;
+        if (disposed) {
+          opened.dispose();
+          return;
+        }
+        connectionRef.current = opened;
+        if (pendingInputRef.current !== null) startRun(opened, pendingInputRef.current);
+        pendingInputRef.current = null;
       });
-      connection.onNotification(Methods.runDiagnostics, (params: RunDiagnosticsParams) => {
-        const current = currentRef.current;
-        if (current?.runId !== params.runId) return;
-        // A BEAM run says "none" after each run: nothing to draw again for it.
-        if (params.diagnostics.length === 0 && current.diagnostics.length === 0) return;
-        current.diagnostics = params.diagnostics;
-        show(current, current.status);
-      });
-      // An engine that cannot run here (no Elixir) refuses initialize but still
-      // answers each run with why, which the tab shows: the connection stays.
-      await connection.sendRequest(Methods.initialize, { protocolVersion: PROTOCOL_VERSION }).result.catch((error: unknown) => {
-        if ((error as { code?: unknown }).code !== ErrorCodes.engineUnavailable) console.error('cannot initialize the engine', error);
-      });
-      if (disposed) {
-        connection.dispose();
-        return;
-      }
-      connectionRef.current = connection;
-      if (pendingInputRef.current !== null) startRun(connection, pendingInputRef.current);
-      pendingInputRef.current = null;
-    });
+    };
+    connectHost();
     return () => {
       disposed = true;
-      request.cancel();
+      reconnectRef.current = null;
+      request?.cancel();
       connectionRef.current?.dispose();
       connectionRef.current = null;
       currentRef.current = null;
       setState(IDLE_STATE);
       window.iskorka.disconnectEngine(draftId);
     };
-  }, [draftId, workingDirectory, environment, connect, show, startRun]);
+  }, [draftId, workingDirectory, environment, connect, show, showFailure, startRun]);
 
   const run = useCallback(
     (input: RunInput) => {
       const connection = connectionRef.current;
       if (connection) startRun(connection, input);
-      else pendingInputRef.current = input;
+      else {
+        pendingInputRef.current = input;
+        // One try per run: an engine that keeps failing is not started in a loop.
+        reconnectRef.current?.();
+      }
     },
     [startRun],
   );
 
   const stop = useCallback(() => {
     const current = currentRef.current;
-    if (!current) return;
+    if (!current || current.requestId === null) return;
     current.stopRequested = true;
     connectionRef.current?.sendNotification(Methods.cancelRequest, { id: current.requestId });
   }, []);
@@ -254,7 +318,7 @@ export function useRunner(draftId: string, workingDirectory: string | undefined,
 
   const expand = useCallback((params: ValueExpandParams): Promise<ValueExpansion> => {
     const connection = connectionRef.current;
-    if (!connection) return Promise.reject(new Error('the engine is not connected'));
+    if (!connection) return Promise.reject(new EngineGoneError());
     const answer = connection.sendRequest<ValueExpansion>(Methods.valueExpand, params).result;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {

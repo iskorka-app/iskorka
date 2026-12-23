@@ -78,18 +78,27 @@ export type MenuCommand =
   /** About in the app's menu: the settings, on their About section. No shortcut, so not in the keybindings. */
   | 'open-about';
 
-/** Data of the window message that carries a draft's engine port. */
-export interface EnginePortMessage {
-  type: typeof ENGINE_PORT_MESSAGE;
-  draftId: string;
-  /** The connectEngine request this port answers. */
-  requestId: string;
+/** Why a draft has no engine: it did not start, or its process ended. */
+export interface EngineFailure {
+  /** A clause without a full stop; the tab says the rest (engine-port.ts, engineFailureError). */
+  reason: string;
 }
 
-/** Main → preload over ENGINE_PORT_CHANNEL, with the port attached. */
+/**
+ * Main → preload over ENGINE_PORT_CHANNEL: the port of the engine host,
+ * attached, or why there is none. A failure can also follow the port: the port
+ * goes out before the host has loaded, and a host can die at any time.
+ */
 export interface EnginePortAnswer {
   draftId: string;
+  /** The connectEngine request this answers. */
   requestId: string;
+  failure?: EngineFailure;
+}
+
+/** The same answer as a window message, from the preload to the page. */
+export interface EnginePortMessage extends EnginePortAnswer {
+  type: typeof ENGINE_PORT_MESSAGE;
 }
 
 /** Request ids come from crypto.randomUUID. */

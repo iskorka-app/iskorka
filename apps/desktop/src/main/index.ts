@@ -623,9 +623,12 @@ function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: 
       console.warn(`ignored ${ENGINE_CONNECT_CHANNEL} from an untrusted sender or with a bad draft, environment or request id`);
       return;
     }
-    const variables = environment.load().then(() => environment.variables());
-    const folder = existingFolder(workingDirectory) ?? drafts.workingDirectory(draftId);
-    connectEngineHost(event.sender, { draftId, requestId }, folder, variables, draftEnvironment, draftEnvironment === 'gleam-beam' ? gleamBeamLaunch : beamLaunch);
+    connectEngineHost(event.sender, { draftId, requestId }, {
+      runsIn: draftEnvironment,
+      workingDirectory: () => existingFolder(workingDirectory) ?? drafts.workingDirectory(draftId),
+      environment: () => environment.load().then(() => environment.variables()),
+      beamLaunch: draftEnvironment === 'gleam-beam' ? gleamBeamLaunch : beamLaunch,
+    });
   });
   ipcMain.handle(FILE_OPEN_CHANNEL, async (event): Promise<OpenedFile[]> => {
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${FILE_OPEN_CHANNEL}`);

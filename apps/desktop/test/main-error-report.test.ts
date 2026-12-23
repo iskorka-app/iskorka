@@ -187,4 +187,12 @@ describe('MainErrorReport', () => {
     expect(log()).toContain('boom');
     expect(errors.notice()).toMatchObject({ message: 'boom' });
   });
+
+  it('should write an error that has an owner to the log without a notice', () => {
+    const { errors, log } = report();
+    errors.log(thrown('the engine did not start'), 'engine:connect');
+    expect(log()).toContain('engine:connect Iskorka 0.1.0');
+    expect(log()).toContain('Error: the engine did not start');
+    expect(errors.notice()).toBeNull();
+  });
 });

@@ -69,13 +69,15 @@ export class MainErrorReport {
     this.#options = { now: () => new Date(), maxLogBytes: MAX_LOG_BYTES, ...options };
   }
 
+  /** Only logs the error: for one the user sees where it belongs, as in its tab. Never throws. */
+  log(error: unknown, source: string): void {
+    this.#record(error, source);
+  }
+
   /** Logs the error and shows it, unless the user dismissed this same error. Never throws. */
   report(error: unknown, source: string): void {
-    const { message, text } = describe(error);
-    const time = this.#options.now().toISOString();
     const { version, platform } = this.#options;
-    const stack = this.#hideHome(text);
-    const logFile = this.#log(`${time} ${source} Iskorka ${version} ${platform}\n${stack}\n\n`);
+    const { message, text, stack, time, logFile } = this.#record(error, source);
     const key = errorKey(source, text);
     if (key === this.#dismissedKey) return;
     const count = key === this.#key && this.#notice ? this.#notice.count + 1 : 1;
@@ -98,6 +100,15 @@ export class MainErrorReport {
   onChange(listener: (notice: MainErrorNotice | null) => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  #record(error: unknown, source: string) {
+    const { message, text } = describe(error);
+    const { version, platform } = this.#options;
+    const time = this.#options.now().toISOString();
+    const stack = this.#hideHome(text);
+    const logFile = this.#append(`${time} ${source} Iskorka ${version} ${platform}\n${stack}\n\n`);
+    return { message, text, stack, time, logFile };
   }
 
   #set(notice: MainErrorNotice | null): void {
@@ -125,7 +136,7 @@ export class MainErrorReport {
   }
 
   /** Appends to main.log: which file, if its folder could be named, and whether the entry got there. */
-  #log(entry: string): { file: string | null; written: boolean } {
+  #append(entry: string): { file: string | null; written: boolean } {
     let file: string | null = null;
     try {
       file = path.join(this.#options.logFolder(), LOG_FILE);

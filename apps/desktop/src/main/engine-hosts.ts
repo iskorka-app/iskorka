@@ -1,6 +1,6 @@
 import { BrowserWindow, MessageChannelMain, app, utilityProcess } from 'electron';
 import type { UtilityProcess, WebContents } from 'electron';
-import { mkdirSync } from 'node:fs';
+import { accessSync, constants, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,10 +26,10 @@ import type {
   PageRequest,
 } from '../shared/engine-host-settings.ts';
 import { ENGINE_PORT_CHANNEL } from '../shared/ipc.ts';
-import type { EnginePortAnswer, ViewBounds } from '../shared/ipc.ts';
+import type { EngineFailure, EnginePortAnswer, ViewBounds } from '../shared/ipc.ts';
 import { unpackedEsbuildBinary } from './esbuild-binary.ts';
 import { GLEAM_PACKAGES_DIRECTORY, gleamJavascriptBuild } from './gleam-packages.ts';
-import { reportMainError } from './main-errors.ts';
+import { logMainError } from './main-errors.ts';
 import { packageStoreDirectory as packageStorePath } from './package-installer.ts';
 import { createRunnerPage } from './runner-pages.ts';
 import type { RunnerPage } from './runner-pages.ts';
@@ -153,13 +153,12 @@ function esbuildBinaryEnvironment(): NodeJS.ProcessEnv {
   }
 }
 
-/** A host that got no settings never answers its tab: say why, rather than lose it. */
-const reportConnectFailure = (error: unknown): void => reportMainError(new Error('The engine for this tab did not start', { cause: error }), 'engine:connect');
-
 interface EngineHost {
   process: UtilityProcess;
   /** The draft's page, for a Browser host. */
   page?: RunnerPage;
+  /** What it holds besides its process, let go once that ends. */
+  onExit: Array<() => void>;
 }
 
 /** Each page gets a session of its own, so a new page never shares the renderer of the one it replaces. */
@@ -218,23 +217,61 @@ export interface BeamLaunchAnswer {
   unavailable?: string;
 }
 
+/** The draft's side of a connect, and what is asked for only once its host needs it. */
+export interface EngineConnectOptions {
+  runsIn: HostEnvironment | 'beam' | 'gleam-js' | 'gleam-beam';
+  /** The draft's own folder, or one the user chose. */
+  workingDirectory: () => string;
+  environment: () => Promise<Record<string, string>>;
+  beamLaunch: () => Promise<BeamLaunchAnswer>;
+}
+
+/** One connect request while its host starts. */
+interface Connect {
+  contents: WebContents;
+  request: EnginePortAnswer;
+  key: string;
+  workingDirectory: string;
+  environment: () => Promise<Record<string, string>>;
+}
+
+/** What a host is sent once its settings are known; the renderer's port goes first. */
+interface HostSettingsMessage {
+  message: EngineHostMessage;
+  ports?: Electron.MessagePortMain[];
+}
+
+const firstLineOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).split('\n', 1)[0]?.replace(/\.$/, '') ?? '';
+
+/** Why a process that never ran did not: a folder it cannot enter is the one cause the user can see and mend. */
+function startFailure(workingDirectory: string, exitCode: number): string {
+  try {
+    accessSync(workingDirectory, constants.X_OK);
+  } catch {
+    return `the working folder ${workingDirectory} cannot be opened`;
+  }
+  return `its process could not start (code ${exitCode})`;
+}
+
+/** Tells the draft's tab that it has no engine; its next run asks for another. The log gets the cause. */
+function answerFailure(contents: WebContents, request: EnginePortAnswer, failure: EngineFailure, cause: Error): void {
+  logMainError(cause, 'engine:connect');
+  if (contents.isDestroyed()) return;
+  const answer: EnginePortAnswer = { ...request, failure };
+  contents.postMessage(ENGINE_PORT_CHANNEL, answer);
+}
+
 // Starts a fresh engine host for one draft and wires a MessagePort between it
 // and the renderer; main is not on the path of run traffic. The host runs in
-// the draft's working directory (its own folder, or one the user chose). A
-// reconnect replaces the previous host. The host gets its settings once the
-// environment variables are loaded, so its first run already has them.
-export function connectEngineHost(
-  contents: WebContents,
-  request: EnginePortAnswer,
-  workingDirectory: string,
-  environment: Promise<Record<string, string>>,
-  runsIn: HostEnvironment | 'beam' | 'gleam-js' | 'gleam-beam',
-  beamLaunch: () => Promise<BeamLaunchAnswer> = () => Promise.resolve({ launch: null, unavailable: 'Elixir is not available' }),
-): void {
+// the draft's working directory. A reconnect replaces the previous host. The
+// host gets its settings once the environment variables are loaded, so its
+// first run already has them. A host that fails, before that or later, is
+// answered to the request it served; one that was replaced or disconnected is
+// not a failure.
+export function connectEngineHost(contents: WebContents, request: EnginePortAnswer, options: EngineConnectOptions): void {
   const { draftId } = request;
   const key = hostKey(contents, draftId);
-  const previous = hosts.get(key);
-  if (previous) killHost(previous);
+  disconnectEngineHost(contents, draftId);
   if (!trackedContents.has(contents.id)) {
     trackedContents.add(contents.id);
     contents.once('destroyed', () => {
@@ -242,153 +279,156 @@ export function connectEngineHost(
       trackedContents.delete(contents.id);
     });
   }
+  try {
+    startHost({ contents, request, key, workingDirectory: options.workingDirectory(), environment: options.environment }, options);
+  } catch (error) {
+    // A host already started is of no use without the rest.
+    disconnectEngineHost(contents, draftId);
+    answerFailure(contents, request, { reason: firstLineOf(error) }, new Error('The engine of a tab did not start', { cause: error }));
+  }
+}
 
-  if (runsIn === 'beam') {
-    connectBeamHost(contents, request, key, workingDirectory, environment, beamLaunch);
-    return;
-  }
-  if (runsIn === 'gleam-js') {
-    connectGleamHost(contents, request, key, workingDirectory, environment);
-    return;
-  }
-  if (runsIn === 'gleam-beam') {
-    connectGleamBeamHost(contents, request, key, workingDirectory, environment, beamLaunch);
-    return;
-  }
+function startHost(connect: Connect, { runsIn, beamLaunch }: EngineConnectOptions): void {
+  if (runsIn === 'beam') connectBeamHost(connect, beamLaunch);
+  else if (runsIn === 'gleam-js') connectGleamHost(connect);
+  else if (runsIn === 'gleam-beam') connectGleamBeamHost(connect, beamLaunch);
+  else connectJsHost(connect, runsIn);
+}
+
+/** Starts the process of a draft's host; its end, unless main ended it, is a failure the tab hears of. */
+function forkHost({ contents, request, key, workingDirectory }: Connect, modulePath: string, serviceName: string, env: { env?: NodeJS.ProcessEnv } = {}): EngineHost {
+  const host = utilityProcess.fork(modulePath, [], { cwd: workingDirectory, serviceName, ...env });
+  const engineHost: EngineHost = { process: host, onExit: [] };
+  hosts.set(key, engineHost);
+  let spawned = false;
+  host.once('spawn', () => {
+    spawned = true;
+  });
+  host.once('exit', (code) => {
+    for (const release of engineHost.onExit) release();
+    if (hosts.get(key) !== engineHost) return;
+    hosts.delete(key);
+    engineHost.page?.destroy();
+    const reason = spawned ? `its process ended (code ${code})` : startFailure(workingDirectory, code);
+    answerFailure(contents, request, { reason }, new Error(`The engine process ${serviceName} of a tab ended: ${reason}`));
+  });
+  return engineHost;
+}
+
+/** Hands the host its settings and both ends of its port to the renderer, once the settings are there. */
+function sendSettings({ contents, request, key }: Connect, engineHost: EngineHost, settings: Promise<HostSettingsMessage>): void {
+  // Replaced, disconnected or dead while its settings were made.
+  const isGone = (): boolean => hosts.get(key) !== engineHost || contents.isDestroyed();
+  settings
+    .then(({ message, ports = [] }) => {
+      if (isGone()) return;
+      const { port1, port2 } = new MessageChannelMain();
+      engineHost.process.postMessage(message, [port1, ...ports]);
+      // The request id lets the renderer hand the port to the request it answers.
+      contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
+    })
+    .catch((error: unknown) => {
+      if (isGone()) return;
+      // Deleted first: its end is then no second failure.
+      hosts.delete(key);
+      killHost(engineHost);
+      answerFailure(contents, request, { reason: firstLineOf(error) }, new Error('The engine of a tab did not get its settings', { cause: error }));
+    });
+}
+
+function connectJsHost(connect: Connect, runsIn: HostEnvironment): void {
+  const { contents, request, key, workingDirectory, environment } = connect;
   const packageStoreDirectory = packageStorePath();
   mkdirSync(packageStoreDirectory, { recursive: true });
-  const host = utilityProcess.fork(engineHostPath, [], { cwd: workingDirectory, serviceName: 'iskorka-engine-js', ...engineHostEnvironment() });
-  const engineHost: EngineHost = { process: host };
+  const engineHost = forkHost(connect, engineHostPath, 'iskorka-engine-js', engineHostEnvironment());
   if (runsIn !== 'node') {
     pageCount += 1;
-    engineHost.page = createRunnerPage(`${draftId}-${pageCount}`, {
+    engineHost.page = createRunnerPage(`${request.draftId}-${pageCount}`, {
       preloadPath: RUNNER_PRELOAD_PATH,
       filesDirectory: RUNNER_FILES_DIRECTORY,
       depsDirectory: browserDepsDirectory(),
       nodeIntegration: runsIn === 'browser-node',
     });
-    servePage(host, engineHost.page);
+    servePage(engineHost.process, engineHost.page);
     placePage(contents, key, engineHost.page);
   }
-  hosts.set(key, engineHost);
-  host.once('exit', () => {
-    if (hosts.get(key) !== engineHost) return;
-    hosts.delete(key);
-    engineHost.page?.destroy();
+  const settingsOf = (variables: Record<string, string>): EngineHostSettings => ({
+    runsIn,
+    workingDirectory,
+    packageStoreDirectory,
+    browserDepsDirectory: browserDepsDirectory(),
+    runWorkerPath,
+    environment: variables,
   });
-
-  environment.then((variables) => {
-    // Replaced or disconnected while the variables loaded.
-    if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
-    const settings: EngineHostSettings = {
-      runsIn,
-      workingDirectory,
-      packageStoreDirectory,
-      browserDepsDirectory: browserDepsDirectory(),
-      runWorkerPath,
-      environment: variables,
-    };
-    const { port1, port2 } = new MessageChannelMain();
-    const message: EngineHostMessage = { type: 'settings', settings };
-    host.postMessage(message, [port1]);
-    // The request id lets the renderer hand the port to the request it answers.
-    contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
-  }).catch(reportConnectFailure);
+  sendSettings(connect, engineHost, environment().then((variables) => ({ message: { type: 'settings', settings: settingsOf(variables) } })));
 }
 
 // The host of an Elixir tab starts the BEAM runner itself; it gets the
 // command once the runner is built (the first Elixir tab may wait for that).
-function connectBeamHost(
-  contents: WebContents,
-  request: EnginePortAnswer,
-  key: string,
-  workingDirectory: string,
-  environment: Promise<Record<string, string>>,
-  beamLaunch: () => Promise<BeamLaunchAnswer>,
-): void {
-  const host = utilityProcess.fork(beamHostPath, [], { cwd: workingDirectory, serviceName: 'iskorka-engine-beam' });
-  const engineHost: EngineHost = { process: host };
-  hosts.set(key, engineHost);
-  host.once('exit', () => {
-    if (hosts.get(key) === engineHost) hosts.delete(key);
+function connectBeamHost(connect: Connect, beamLaunch: () => Promise<BeamLaunchAnswer>): void {
+  const { workingDirectory, environment } = connect;
+  const engineHost = forkHost(connect, beamHostPath, 'iskorka-engine-beam');
+  const settingsOf = (variables: Record<string, string>, { launch, unavailable }: BeamLaunchAnswer): BeamHostSettings => ({
+    launch,
+    ...(unavailable ? { unavailable } : {}),
+    workingDirectory,
+    environment: variables,
   });
-  Promise.all([environment, beamLaunch()]).then(([variables, { launch, unavailable }]) => {
-    if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
-    const settings: BeamHostSettings = { launch, ...(unavailable ? { unavailable } : {}), workingDirectory, environment: variables };
-    const { port1, port2 } = new MessageChannelMain();
-    const message: EngineHostMessage = { type: 'beam-settings', settings };
-    host.postMessage(message, [port1]);
-    contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
-  }).catch(reportConnectFailure);
+  sendSettings(
+    connect,
+    engineHost,
+    Promise.all([environment(), beamLaunch()]).then(([variables, answer]) => ({ message: { type: 'beam-settings', settings: settingsOf(variables, answer) } })),
+  );
 }
 
-// The host of a Gleam tab gets a port to the app's one compiler beside the
-// renderer's; the compiler starts with the first such host and stops after
-// the last.
-function connectGleamHost(contents: WebContents, request: EnginePortAnswer, key: string, workingDirectory: string, environment: Promise<Record<string, string>>): void {
-  const host = utilityProcess.fork(gleamHostPath, [], { cwd: workingDirectory, serviceName: 'iskorka-engine-gleam' });
-  const engineHost: EngineHost = { process: host };
-  hosts.set(key, engineHost);
+/** A Gleam host's port to the app's one compiler, which starts with the first such host and stops after the last. */
+function attachGleamCompiler({ process: host, onExit }: EngineHost): Electron.MessagePortMain {
+  const port = gleamCompilerPort();
   gleamHosts.add(host);
-  const compilerPort = gleamCompilerPort();
-  host.once('exit', () => {
+  onExit.push(() => {
     gleamHosts.delete(host);
     releaseGleamCompiler();
-    if (hosts.get(key) === engineHost) hosts.delete(key);
   });
-  environment.then((variables) => {
-    if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
-    const packageStoreDirectory = packageStorePath();
-    const settings: GleamHostSettings = {
-      vendorRoot: gleamVendorRoot(),
-      runWorkerPath: gleamRunWorkerPath,
-      workingDirectory,
-      packageStoreDirectory,
-      gleamPackagesDirectory: gleamJavascriptBuild(gleamPackagesRoot()),
-      environment: variables,
-    };
-    const { port1, port2 } = new MessageChannelMain();
-    const message: EngineHostMessage = { type: 'gleam-settings', settings };
-    host.postMessage(message, [port1, compilerPort]);
-    contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
-  }).catch(reportConnectFailure);
+  return port;
+}
+
+function connectGleamHost(connect: Connect): void {
+  const { workingDirectory, environment } = connect;
+  const engineHost = forkHost(connect, gleamHostPath, 'iskorka-engine-gleam');
+  const compilerPort = attachGleamCompiler(engineHost);
+  const settingsOf = (variables: Record<string, string>): GleamHostSettings => ({
+    vendorRoot: gleamVendorRoot(),
+    runWorkerPath: gleamRunWorkerPath,
+    workingDirectory,
+    packageStoreDirectory: packageStorePath(),
+    gleamPackagesDirectory: gleamJavascriptBuild(gleamPackagesRoot()),
+    environment: variables,
+  });
+  sendSettings(connect, engineHost, environment().then((variables) => ({ message: { type: 'gleam-settings', settings: settingsOf(variables) }, ports: [compilerPort] })));
 }
 
 // The host of a Gleam tab on the BEAM gets both: the compiler's port, and the
 // runner's command once it is built.
-function connectGleamBeamHost(
-  contents: WebContents,
-  request: EnginePortAnswer,
-  key: string,
-  workingDirectory: string,
-  environment: Promise<Record<string, string>>,
-  beamLaunch: () => Promise<BeamLaunchAnswer>,
-): void {
-  const host = utilityProcess.fork(gleamBeamHostPath, [], { cwd: workingDirectory, serviceName: 'iskorka-engine-gleam-beam' });
-  const engineHost: EngineHost = { process: host };
-  hosts.set(key, engineHost);
-  gleamHosts.add(host);
-  const compilerPort = gleamCompilerPort();
-  host.once('exit', () => {
-    gleamHosts.delete(host);
-    releaseGleamCompiler();
-    if (hosts.get(key) === engineHost) hosts.delete(key);
+function connectGleamBeamHost(connect: Connect, beamLaunch: () => Promise<BeamLaunchAnswer>): void {
+  const { workingDirectory, environment } = connect;
+  const engineHost = forkHost(connect, gleamBeamHostPath, 'iskorka-engine-gleam-beam');
+  const compilerPort = attachGleamCompiler(engineHost);
+  const settingsOf = (variables: Record<string, string>, { launch, unavailable }: BeamLaunchAnswer): GleamBeamHostSettings => ({
+    launch,
+    ...(unavailable ? { unavailable } : {}),
+    workingDirectory,
+    environment: variables,
+    vendorRoot: gleamVendorRoot(),
+    gleamPackagesRoot: gleamPackagesRoot(),
   });
-  Promise.all([environment, beamLaunch()]).then(([variables, { launch, unavailable }]) => {
-    if (hosts.get(key) !== engineHost || contents.isDestroyed()) return;
-    const settings: GleamBeamHostSettings = {
-      launch,
-      ...(unavailable ? { unavailable } : {}),
-      workingDirectory,
-      environment: variables,
-      vendorRoot: gleamVendorRoot(),
-      gleamPackagesRoot: gleamPackagesRoot(),
-    };
-    const { port1, port2 } = new MessageChannelMain();
-    const message: EngineHostMessage = { type: 'gleam-beam-settings', settings };
-    host.postMessage(message, [port1, compilerPort]);
-    contents.postMessage(ENGINE_PORT_CHANNEL, request, [port2]);
-  }).catch(reportConnectFailure);
+  sendSettings(
+    connect,
+    engineHost,
+    Promise.all([environment(), beamLaunch()]).then(([variables, answer]) => ({
+      message: { type: 'gleam-beam-settings', settings: settingsOf(variables, answer) },
+      ports: [compilerPort],
+    })),
+  );
 }
 
 /** Sends changed environment variables to every engine host; each tab's next run sees them. */
@@ -408,8 +448,8 @@ export function placeRunnerPage(contents: WebContents, draftId: string, bounds: 
 export function disconnectEngineHost(contents: WebContents, draftId: string): void {
   const key = hostKey(contents, draftId);
   const host = hosts.get(key);
-  if (host) killHost(host);
   hosts.delete(key);
+  if (host) killHost(host);
 }
 
 export function killAllEngineHosts(): void {

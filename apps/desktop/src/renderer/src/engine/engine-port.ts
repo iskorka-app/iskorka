@@ -1,6 +1,8 @@
+import type { RunErrorInfo } from '@iskorka/engine-protocol';
+
 import type { Environment } from '../../../shared/drafts.ts';
 import { ENGINE_PORT_MESSAGE } from '../../../shared/ipc.ts';
-import type { EnginePortMessage } from '../../../shared/ipc.ts';
+import type { EngineFailure, EnginePortMessage } from '../../../shared/ipc.ts';
 
 /** How a request reaches main and how the port comes back; the window in the app, a fake in tests. */
 export interface PortChannel {
@@ -13,7 +15,9 @@ export interface PortChannel {
 export interface PortRequest {
   /** Resolves with the port that answers this request, never another request's. */
   port: Promise<MessagePort>;
-  /** Stops waiting for the port. */
+  /** Resolves if the engine fails: instead of the port, or at any time after it. Pending as long as the engine lives. */
+  failure: Promise<EngineFailure>;
+  /** Stops listening for either. */
   cancel: () => void;
 }
 
@@ -35,16 +39,32 @@ function answers(data: unknown, requestId: string): data is EnginePortMessage {
 export function requestEnginePort(draftId: string, workingDirectory: string | undefined, environment: Environment, channel: PortChannel = windowChannel()): PortRequest {
   const requestId = crypto.randomUUID();
   let onMessage: (event: Event) => void = () => undefined;
+  const cancel = (): void => channel.target.removeEventListener('message', onMessage);
+  let settleFailure: (failure: EngineFailure) => void = () => undefined;
+  const failure = new Promise<EngineFailure>((resolve) => {
+    settleFailure = resolve;
+  });
   const port = new Promise<MessagePort>((resolve) => {
     onMessage = (event) => {
       const message = event as MessageEvent;
+      if (!channel.isFromPreload(message) || !answers(message.data, requestId)) return;
+      if (message.data.failure) {
+        cancel();
+        settleFailure(message.data.failure);
+        return;
+      }
       const [received] = message.ports;
-      if (!channel.isFromPreload(message) || !answers(message.data, requestId) || !received) return;
-      channel.target.removeEventListener('message', onMessage);
-      resolve(received);
+      if (received) resolve(received);
     };
     channel.target.addEventListener('message', onMessage);
   });
   channel.connect(draftId, workingDirectory, environment, requestId);
-  return { port, cancel: () => channel.target.removeEventListener('message', onMessage) };
+  return { port, failure, cancel };
+}
+
+/** What the tab shows for an engine that failed, before it could run anything (`worked` false) or later. */
+export function engineFailureError({ reason }: EngineFailure, worked: boolean): RunErrorInfo {
+  return worked
+    ? { kind: 'runtime', name: 'EngineStopped', message: `The engine of this tab stopped unexpectedly: ${reason}. Run the code again to restart it.` }
+    : { kind: 'runtime', name: 'EngineNotStarted', message: `The engine of this tab did not start: ${reason}. Run the code again to retry.` };
 }

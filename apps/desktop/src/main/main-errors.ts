@@ -87,6 +87,16 @@ export function reportMainError(error: unknown, source: string): void {
   }
 }
 
+/** Only logs an error of main that its tab shows. Never throws. */
+export function logMainError(error: unknown, source: string): void {
+  try {
+    console.error(`main process error (${source})`, error);
+  } catch {
+    // stderr itself is gone (a closed pipe): the log still gets it.
+  }
+  report.log(error, source);
+}
+
 /**
  * ipcMain.on with the listener guarded: a listener that throws (or rejects)
  * would be an uncaught exception of main; this reports it as `ipc:<channel>`.

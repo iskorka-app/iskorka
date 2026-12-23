@@ -57,5 +57,9 @@ process.parentPort.on('message', (event: { data: EngineHostMessage; ports: Messa
   if (!rendererPort || !compilerPort) throw new Error('gleam-settings arrived without the renderer and compiler ports');
   started = true;
   environment = message.settings.environment;
-  void start(message.settings, rendererPort, compilerPort);
+  start(message.settings, rendererPort, compilerPort).catch((error: unknown) => {
+    // A host that cannot serve its tab ends, and main tells the tab.
+    console.error('the engine host of a Gleam tab did not start', error);
+    process.exit(1);
+  });
 });

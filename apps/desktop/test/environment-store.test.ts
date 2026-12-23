@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -92,5 +92,26 @@ describe('EnvironmentStore', () => {
 
     await store.set('API_URL', 'http://localhost');
     expect(store.status().keptAside).toBe(keptAside);
+  });
+
+  // chmod does not lock a folder on Windows.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('should read the file again after a load that failed', async () => {
+    const store = new EnvironmentStore(newRoot(), fakeSecrets());
+    await store.load();
+    await store.set('A', '1');
+
+    // The values cannot be decrypted, and the file cannot be moved aside either.
+    let locked = true;
+    const secrets: Secrets = { ...fakeSecrets(), decrypt: (data) => (locked ? Promise.reject(new Error('the keychain is locked')) : fakeSecrets().decrypt(data)) };
+    const restarted = new EnvironmentStore(root as string, secrets);
+    chmodSync(root as string, 0o500);
+    try {
+      await expect(restarted.load()).rejects.toThrow('EACCES');
+    } finally {
+      chmodSync(root as string, 0o700);
+    }
+    locked = false;
+    await restarted.load();
+    expect(restarted.variables()).toEqual({ A: '1' });
   });
 });

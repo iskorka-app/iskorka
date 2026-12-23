@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorCodes, ResponseError } from '@iskorka/engine-protocol';
 import type { ValueChild, ValueExpansion, ValueNode } from '@iskorka/engine-protocol';
 
-import { EXPAND_TIMEOUT_MS, ExpandTimeoutError } from '../engine/use-runner.ts';
+import { EXPAND_TIMEOUT_MS, EngineGoneError, ExpandTimeoutError } from '../engine/use-runner.ts';
 import { formatValue, valueTokens } from './format-value.ts';
 import { useValueNotation } from './value-notation.ts';
 import { childCount, childPrefix, handleOf, isExpandable, previewChildren } from './value-children.ts';
@@ -18,6 +18,7 @@ export type ExpandHandle = (handle: number, offset: number) => Promise<ValueExpa
 function failureText(error: unknown): string {
   if (error instanceof ResponseError && error.code === ErrorCodes.valueExpired) return 'The values of this run are gone: a newer run replaced it.';
   if (error instanceof ExpandTimeoutError) return `No answer in ${EXPAND_TIMEOUT_MS / 1000} s: a getter may be stuck. The next run frees it.`;
+  if (error instanceof EngineGoneError) return 'The values of this run are gone: its engine stopped. Run the code again to see them.';
   return error instanceof Error ? error.message : String(error);
 }
 

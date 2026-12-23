@@ -1,0 +1,213 @@
+import { expect, test } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { chooseEnvironment, launchApp } from './app.ts';
+import type { LaunchedApp } from './app.ts';
+import { BUILD_TIMEOUT_MS, elixirInstalled, outputLine, seedProfile } from './elixir.ts';
+
+// A tab whose engine process does not start, or dies, says so and gets a new
+// one the next time its code runs. It used to wait forever, without a word.
+
+let launched: LaunchedApp | undefined;
+let root: string | undefined;
+
+test.afterEach(async () => {
+  await launched?.close();
+  launched = undefined;
+  if (root) rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  root = undefined;
+});
+
+const runError = (window: Page) => window.getByTestId('run-error');
+const mainLog = (app: LaunchedApp): string => readFileSync(path.join(app.userDataDirectory, 'logs', 'main.log'), 'utf8');
+
+async function replaceCode(window: Page, code: string): Promise<void> {
+  await window.getByTestId('code-editor').locator('.view-lines').click();
+  await window.keyboard.press('ControlOrMeta+A');
+  await window.keyboard.type(code);
+}
+
+interface ForkProbe {
+  realFork?: typeof Electron.utilityProcess.fork;
+  forks?: number;
+}
+
+/** Processes of this service start in a folder that is not there, so they end before they run; the others start as usual. */
+const breakForks = (app: ElectronApplication, serviceName: string): Promise<void> =>
+  app.evaluate(({ utilityProcess }, name) => {
+    const probe = globalThis as ForkProbe;
+    const real = utilityProcess.fork.bind(utilityProcess);
+    probe.realFork = real;
+    probe.forks = 0;
+    utilityProcess.fork = (modulePath, args, options) => {
+      if (options?.serviceName !== name) return real(modulePath, args, options);
+      probe.forks = (probe.forks ?? 0) + 1;
+      return real(modulePath, args, { ...options, cwd: `${process.cwd()}/no-such-folder-${Date.now()}` });
+    };
+  }, serviceName);
+
+const mendForks = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(({ utilityProcess }) => {
+    const { realFork } = globalThis as ForkProbe;
+    if (realFork) utilityProcess.fork = realFork;
+  });
+
+const forkCount = (app: ElectronApplication): Promise<number | undefined> => app.evaluate(() => (globalThis as ForkProbe).forks);
+
+test('should say why the engine did not start when main cannot make the folder of the tab, and start it on the next run', async ({}, testInfo) => {
+  const seeded = seedProfile('1 + 2');
+  root = seeded.root;
+  // A file where the tabs' folders go.
+  const drafts = path.join(seeded.profile, 'drafts');
+  writeFileSync(drafts, '');
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window, errors } = launched;
+
+  await expect(runError(window)).toContainText('EngineNotStarted: The engine of this tab did not start: ');
+  await expect(runError(window)).toContainText('Run the code again to retry.');
+  await testInfo.attach('engine not started', { body: await window.screenshot(), contentType: 'image/png' });
+  // The tab says it, so the window has no line of its own; the log has the cause.
+  await expect(window.getByTestId('main-error-notice')).toHaveCount(0);
+  expect(mainLog(launched)).toMatch(/engine:connect Iskorka [\s\S]*mkdir/);
+
+  rmSync(drafts);
+  await replaceCode(window, '40 + 2');
+  await expect(outputLine(window, 1)).toHaveText('42');
+  await expect(runError(window)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('should name the working folder when the engine cannot open it', async () => {
+  test.skip(process.platform === 'win32', 'chmod does not lock a folder on Windows');
+  test.skip(process.getuid?.() === 0, 'root opens any folder');
+  const seeded = seedProfile('1 + 2');
+  root = seeded.root;
+  const draft = { id: 'draft', code: '1 + 2', workingDirectory: seeded.project };
+  writeFileSync(path.join(seeded.profile, 'drafts.json'), JSON.stringify({ open: [draft], activeId: 'draft', closed: [] }));
+  chmodSync(seeded.project, 0o000);
+  try {
+    launched = await launchApp({ userDataDirectory: seeded.profile });
+    await expect(runError(launched.window)).toContainText(`the working folder ${seeded.project} cannot be opened`);
+  } finally {
+    chmodSync(seeded.project, 0o700);
+  }
+  await launched.window.getByTestId('run-button').click();
+  await expect(outputLine(launched.window, 1)).toHaveText('3');
+  expect(launched.errors).toEqual([]);
+});
+
+for (const { label, from, serviceName, beam } of [
+  { label: 'Node', from: 'browser', serviceName: 'iskorka-engine-js', beam: false },
+  { label: 'Browser', from: 'node', serviceName: 'iskorka-engine-js', beam: false },
+  { label: 'JavaScript', from: 'node', serviceName: 'iskorka-engine-gleam', beam: false },
+  { label: ['Elixir', 'BEAM'], from: 'node', serviceName: 'iskorka-engine-beam', beam: true },
+  { label: ['Gleam', 'BEAM'], from: 'node', serviceName: 'iskorka-engine-gleam-beam', beam: true },
+] as const) {
+  test(`should try once per run to start the engine of a tab switched to ${String(label)}, until it starts`, async () => {
+    test.skip(beam && !elixirInstalled(), 'needs Elixir');
+    if (beam) test.setTimeout(BUILD_TIMEOUT_MS + 60_000);
+    const seeded = seedProfile('40 + 2', { environment: from });
+    root = seeded.root;
+    launched = await launchApp({ userDataDirectory: seeded.profile });
+    const { app, window, errors } = launched;
+    await expect(outputLine(window, 1)).toHaveText('42');
+    await breakForks(app, serviceName);
+
+    await chooseEnvironment(window, label);
+    await expect(runError(window)).toContainText('EngineNotStarted: ');
+    await window.waitForTimeout(1000);
+    expect(await forkCount(app)).toBe(1);
+    await window.getByTestId('run-button').click();
+    await expect.poll(() => forkCount(app)).toBe(2);
+    await expect(runError(window)).toContainText('EngineNotStarted: ');
+
+    await mendForks(app);
+    await window.getByTestId('run-button').click();
+    await expect(outputLine(window, 1)).toHaveText('42', { timeout: BUILD_TIMEOUT_MS });
+    await expect(runError(window)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('should say nothing in an empty tab, and start its engine once there is code', async () => {
+  const seeded = seedProfile('', { environment: 'browser' });
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { app, window, errors } = launched;
+  await breakForks(app, 'iskorka-engine-js');
+  await chooseEnvironment(window, 'Node');
+  await expect.poll(() => forkCount(app)).toBeGreaterThan(0);
+  await window.waitForTimeout(500);
+  await expect(runError(window)).toHaveCount(0);
+
+  await mendForks(app);
+  await replaceCode(window, '40 + 2');
+  await expect(outputLine(window, 1)).toHaveText('42');
+  expect(errors).toEqual([]);
+});
+
+/** Ends its own engine process, as a crash in a native addon does. */
+const DIE = "process.kill(process.pid, 'SIGKILL')";
+
+test('should end the run when its engine dies in the middle, keep what it showed, and start another on the next run', async ({}, testInfo) => {
+  const seeded = seedProfile(`1 + 2\nawait new Promise((resolve) => setTimeout(resolve, 1500))\n${DIE}`);
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window, errors } = launched;
+  await expect(window.getByTestId('run-pill')).toHaveAttribute('data-state', 'running');
+  await expect(outputLine(window, 1)).toHaveText('3');
+
+  await expect(runError(window)).toContainText('EngineStopped: The engine of this tab stopped unexpectedly: its process ended');
+  await expect(window.getByTestId('run-pill')).toHaveCount(0);
+  await expect(outputLine(window, 1)).toHaveText('3');
+  await testInfo.attach('engine stopped', { body: await window.screenshot(), contentType: 'image/png' });
+  await expect(window.getByTestId('main-error-notice')).toHaveCount(0);
+
+  await replaceCode(window, '40 + 2');
+  await expect(outputLine(window, 1)).toHaveText('42');
+  await expect(runError(window)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('should say so when the engine dies after the run has ended, and that its values are gone', async () => {
+  const seeded = seedProfile(`({ deep: { deeper: { deepest: { value: [1, 2, { three: 3 }] } } } })\nsetTimeout(() => ${DIE}, 1500)`);
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window, errors } = launched;
+  await expect(outputLine(window, 1)).toContainText('deep');
+  await expect(runError(window)).toContainText('EngineStopped: ');
+  await expect(outputLine(window, 1)).toContainText('deep');
+
+  // The inspected value lived in the engine: opening it past its preview says it is gone.
+  await outputLine(window, 1).getByTestId('entry').click();
+  const inspector = window.getByTestId('value-inspector');
+  for (const name of ['deep', 'deeper', 'deepest']) {
+    await inspector.locator(`[data-testid="value-node"][data-name="${name}: "]`).first().getByTestId('value-node-toggle').first().click();
+    if ((await inspector.getByTestId('value-node-message').count()) > 0) break;
+  }
+  await expect(inspector.getByTestId('value-node-message')).toContainText('its engine stopped');
+  expect(errors).toEqual([]);
+});
+
+test('should take no engine that main ended for a failure: another environment, a closed tab, a quit', async () => {
+  const seeded = seedProfile('40 + 2', { moreDrafts: [{ id: 'other', code: '1 + 2' }] });
+  root = seeded.root;
+  launched = await launchApp({ userDataDirectory: seeded.profile });
+  const { window, errors } = launched;
+  await expect(outputLine(window, 1)).toHaveText('42');
+  for (const environment of ['Browser', 'JavaScript', 'Node'] as const) {
+    await chooseEnvironment(window, environment);
+    await expect(outputLine(window, 1)).toHaveText('42');
+    await expect(runError(window)).toHaveCount(0);
+  }
+  await window.getByTestId('draft-tab').nth(1).click();
+  await window.locator('[data-testid="draft-tab"][data-active="true"]').getByTestId('close-draft').click();
+  await expect(window.getByTestId('draft-tab')).toHaveCount(1);
+  await expect(runError(window)).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await launched.close();
+  launched = undefined;
+  expect(existsSync(path.join(seeded.profile, 'logs', 'main.log'))).toBe(false);
+});

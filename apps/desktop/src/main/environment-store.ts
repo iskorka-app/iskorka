@@ -67,9 +67,12 @@ export class EnvironmentStore {
     this.secrets = secrets;
   }
 
-  /** Reads the file once; later calls wait for the same load. */
+  /** Reads the file once; later calls wait for the same load. One that failed is forgotten, so the next call reads again. */
   load(): Promise<void> {
-    this.loading ??= this.read();
+    this.loading ??= this.read().catch((error: unknown) => {
+      this.loading = undefined;
+      throw error;
+    });
     return this.loading;
   }
 
