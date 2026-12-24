@@ -112,6 +112,33 @@ test('should run a package of the store in a Gleam tab, and run the tab again on
   expect(errors).toEqual([]);
 });
 
+// The editor reads the packages from a copy of its own, made again after each change.
+test("should complete an installed package's functions, and no longer once it is removed", async () => {
+  const seeded = seedProfile('import points\n', { environment: 'gleam-js' });
+  root = seeded.root;
+  const folder = seedStore(seeded.profile, false);
+  launched = await launchApp({ userDataDirectory: seeded.profile, extraEnv: { ISKORKA_GLEAM_LOCAL_PACKAGES: JSON.stringify({ points: folder }) } });
+  const { window: page, errors } = launched;
+  const names = (): Promise<string[]> =>
+    page.evaluate(async () => {
+      const completions = await window.iskorka.completeGleam({ draftId: 'other', source: 'import points\npoints.', position: { line: 1, character: 7 }, target: 'javascript' });
+      return completions.map(({ label }) => label);
+    });
+  await expect(outputLine(page, 1).getByTestId('line-error')).toContainText(MISSING_POINTS, { timeout: 15_000 });
+  expect(await names()).toEqual([]);
+
+  expect(await page.evaluate(() => window.iskorka.installGleamPackages(['points']))).toMatchObject({ ok: true });
+  await page.getByTestId('code-editor').locator('.view-lines').click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+  await page.keyboard.type('points.');
+  const offered = page.locator('.suggest-widget .monaco-list-row').filter({ hasText: 'points.maybe_double' });
+  await expect(offered.first()).toBeVisible({ timeout: 15_000 });
+
+  expect(await page.evaluate(() => window.iskorka.removeGleamPackages(['points']))).toMatchObject({ ok: true });
+  expect(await names()).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 // Quitting during a build leaves a package half compiled; the next launch builds it again.
 test('should build the packages again on launch when the last build did not finish', async () => {
   const seeded = seedProfile('import points\nimport gleam/option\noption.unwrap(points.maybe_double(21), 0)', { environment: 'gleam-js' });
