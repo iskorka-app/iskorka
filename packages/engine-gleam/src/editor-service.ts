@@ -92,6 +92,8 @@ const CHECK_POSITION: EditorPosition = { line: 3, character: 7 };
 const EMPTY_MODULE = 'pub fn main() {\n  Nil\n}\n';
 /** Modules whose calls do not compile on JavaScript. */
 const BEAM_ONLY_MODULE = /^gleam\/(?:erlang|otp)(?:\/|$)/;
+/** A line up to the cursor that ends in a name being made up: what exists already is no help there. */
+const ENDS_IN_NEW_NAME = /(?:^\s*(?:pub\s+)?(?:opaque\s+)?type\s+\w*|\b(?:let|fn|const|use|as)\s+[a-z_]\w*)$/;
 const MODULE_KIND = 9;
 const TAB_MODULE = 'main';
 
@@ -194,6 +196,8 @@ export class GleamEditorService {
   }
 
   async complete(query: EditorQuery): Promise<EditorCompletion[]> {
+    const { source, position } = query;
+    if (ENDS_IN_NEW_NAME.test(source.split('\n')[position.line]?.slice(0, position.character) ?? '')) return [];
     const answer = await this.#ask('textDocument/completion', query);
     if (!answer || !Array.isArray(answer.result)) return [];
     return answer.result

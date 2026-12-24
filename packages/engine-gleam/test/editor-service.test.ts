@@ -109,6 +109,14 @@ describe('completion in a Gleam tab', () => {
     expect(labels(await complete(service, 'process.|@', 'erlang'))).toContain('process.spawn');
   });
 
+  it('should offer nothing where a new name is being made up', async () => {
+    const service = serviceIn(newProfile());
+    const offered = async (marked: string): Promise<[string, boolean]> => [marked, (await complete(service, marked)).length > 0];
+
+    for (const naming of ['let na|@', 'fn na|@', 'pub fn na|@', 'const na|@', 'pub type Na|@', 'use na|@', 'import gleam/list as li|@']) expect(await offered(naming)).toEqual([naming, false]);
+    for (const using of ['let a = na|@', 'fn f(a: In|@) { a }', 'import gleam/list.{type Co|@}', 'na|@']) expect(await offered(using)).toEqual([using, true]);
+  });
+
   it('should answer several tabs at once, each from its own code', async () => {
     const service = serviceIn(newProfile());
 
