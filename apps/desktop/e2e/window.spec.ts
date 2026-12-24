@@ -19,6 +19,7 @@ test.afterEach(async () => {
 
 const DRAG_PX = 200;
 const DEFAULT_SHARE = 0.4;
+const MANY_TABS = 15;
 
 const widthOf = async (window: Page, testId: string): Promise<number> => (await window.getByTestId(testId).boundingBox())?.width ?? 0;
 const panesWidth = async (window: Page): Promise<number> => (await window.locator('.panes').boundingBox())?.width ?? 0;
@@ -69,4 +70,26 @@ test('should move the window by the tab bar but not by the tabs', async () => {
     const lights = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.getWindowButtonPosition());
     expect(lights).toEqual({ x: 14, y: 12 });
   }
+});
+
+test('should show no scrollbar in the tab bar, with one tab or many', async () => {
+  launched = await launchApp();
+  const { window } = launched;
+  // What a scrollbar takes from the bar's width and height, and what the bar hides below its edge.
+  const sizes = () =>
+    window.locator('.tab-bar').evaluate((bar: HTMLElement) => ({
+      vertical: bar.offsetWidth - bar.clientWidth,
+      horizontal: bar.offsetHeight - bar.clientHeight,
+      hidden: bar.scrollHeight - bar.clientHeight,
+    }));
+  const attach = async (name: string): Promise<void> =>
+    test.info().attach(name, { body: await window.locator('.title-bar').screenshot(), contentType: 'image/png' });
+
+  await attach('one tab');
+  expect.soft(await sizes()).toEqual({ vertical: 0, horizontal: 0, hidden: 0 });
+
+  for (let count = 1; count < MANY_TABS; count++) await window.getByTestId('new-draft').click();
+  await expect(window.getByTestId('draft-tab')).toHaveCount(MANY_TABS);
+  await attach('many tabs');
+  expect.soft(await sizes()).toEqual({ vertical: 0, horizontal: 0, hidden: 0 });
 });

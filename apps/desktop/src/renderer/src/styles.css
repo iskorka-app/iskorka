@@ -514,7 +514,10 @@ body,
   align-items: stretch;
   min-width: 0;
   padding-right: 8px;
-  overflow-x: auto;
+  /* Tabs that do not fit scroll sideways, by a trackpad or Shift and the
+     wheel. No scrollbar: Windows and Linux would take its height from the tabs. */
+  overflow: auto hidden;
+  scrollbar-width: none;
   -webkit-app-region: drag;
 }
 
@@ -640,8 +643,6 @@ body,
 }
 
 .tab-active {
-  /* One step lower than the bar: the tab joins the editor below it. */
-  margin-bottom: -1px;
   background: var(--bg);
   color: var(--fg);
 }
