@@ -1,5 +1,5 @@
 import type { MenuCommand } from '../../../shared/ipc.ts';
-import { COMMANDS, chordOf, parseChord } from '../../../shared/keybindings.ts';
+import { COMMANDS, chordsOf, parseChord } from '../../../shared/keybindings.ts';
 import type { Keybindings } from '../../../shared/keybindings.ts';
 import { monaco } from './monaco.ts';
 
@@ -68,8 +68,10 @@ export function applyEditorKeybindings(keybindings: Keybindings, run: (command: 
   }
   const rules: monaco.editor.IKeybindingRule[] = EDITOR_FORMAT_KEYS.map((keybinding) => ({ keybinding, command: '-editor.action.formatDocument' }));
   for (const { id } of COMMANDS) {
-    const keybinding = editorKeybindingOf(chordOf(id, keybindings));
-    if (keybinding !== null) rules.push({ keybinding, command: `iskorka.${id}`, when: 'editorTextFocus' });
+    for (const chord of chordsOf(id, keybindings, window.iskorka.platform)) {
+      const keybinding = editorKeybindingOf(chord);
+      if (keybinding !== null) rules.push({ keybinding, command: `iskorka.${id}`, when: 'editorTextFocus' });
+    }
   }
   return monaco.editor.addKeybindingRules(rules);
 }

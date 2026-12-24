@@ -207,3 +207,10 @@ export function draftTitle(draft: StoredDraft): string {
   if (!firstLine) return UNTITLED;
   return firstLine.length > TITLE_MAX_LENGTH ? `${firstLine.slice(0, TITLE_MAX_LENGTH - 1)}…` : firstLine;
 }
+
+/** The open draft `step` places from the active one in the order of the tabs, around the ends; null when there is none to go to. */
+export function neighbourDraftId({ open, activeId }: Pick<DraftsState, 'open' | 'activeId'>, step: 1 | -1): string | null {
+  const index = open.findIndex((draft) => draft.id === activeId);
+  if (index === -1) return null;
+  return open[(index + step + open.length) % open.length]?.id ?? null;
+}

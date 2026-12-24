@@ -937,6 +937,12 @@ body,
   text-align: center;
 }
 
+.shortcut-second {
+  margin-left: 8px;
+  color: var(--muted-text);
+  font-size: 12px;
+}
+
 .shortcut-recording {
   outline: 2px solid var(--accent);
 }

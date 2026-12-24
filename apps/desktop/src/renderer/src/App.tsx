@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 import type { AppInfo, MenuCommand } from '../../shared/ipc.ts';
-import { chordOf, displayChord } from '../../shared/keybindings.ts';
-import { draftTitle, environmentOf, environmentsFor, fileNameOf, folderOf, isGleamEnvironment, languageOf, runsInPage, suggestedFileName } from '../../shared/drafts.ts';
-import type { StoredDraft } from '../../shared/drafts.ts';
+import { GO_TO_DRAFT_COMMANDS, chordOf, displayChord, isGoToDraftCommand } from '../../shared/keybindings.ts';
+import { draftTitle, environmentOf, environmentsFor, fileNameOf, folderOf, isGleamEnvironment, languageOf, neighbourDraftId, runsInPage, suggestedFileName } from '../../shared/drafts.ts';
+import type { DraftsState, StoredDraft } from '../../shared/drafts.ts';
 import { DEFAULT_OUTPUT_SHARE, DEFAULT_SETTINGS } from '../../shared/settings.ts';
 import { snippetLanguageOf } from '../../shared/snippets.ts';
 import { DraftSession } from './drafts/DraftSession.tsx';
@@ -350,6 +350,16 @@ export function App() {
     [current, settleUnsaved],
   );
 
+  // Read from the latest state: a held key can press again before React renders the last switch.
+  const goToDraft = useCallback(
+    (find: (state: DraftsState) => string | null | undefined) => {
+      const latest = current();
+      const id = latest ? find(latest) : null;
+      if (id && id !== latest?.activeId) activate(id);
+    },
+    [activate, current],
+  );
+
   // One place runs the commands, whether the menu sent one or the editor
   // caught its chord (editor/keybindings.ts).
   const runCommand = useCallback(
@@ -359,6 +369,10 @@ export function App() {
       else if (command === 'stop') active?.stop();
       else if (command === 'new-draft') create();
       else if (command === 'reopen-draft') reopen();
+      else if (command === 'next-draft') goToDraft((open) => neighbourDraftId(open, 1));
+      else if (command === 'previous-draft') goToDraft((open) => neighbourDraftId(open, -1));
+      else if (command === 'go-to-last-draft') goToDraft(({ open }) => open.at(-1)?.id);
+      else if (isGoToDraftCommand(command)) goToDraft(({ open }) => open[GO_TO_DRAFT_COMMANDS.indexOf(command)]?.id);
       else if (command === 'open-settings') openSettings();
       else if (command === 'open-about') openAbout();
       else if (command === 'toggle-logpoint') editorControlsRef.current?.toggleLogpointAtCursor();
@@ -375,7 +389,7 @@ export function App() {
         if (shown) void saveDraft(shown, command === 'save-as');
       }
     },
-    [activeId, chooseFolderFor, closeTab, create, current, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory, shown.wordWrap, updateSettings],
+    [activeId, chooseFolderFor, closeTab, create, current, goToDraft, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory, shown.wordWrap, updateSettings],
   );
   const runCommandRef = useRef(runCommand);
   runCommandRef.current = runCommand;
@@ -386,7 +400,7 @@ export function App() {
     return () => editorKeys.dispose();
   }, [keybindings]);
   const platform = window.iskorka.platform;
-  const shortcutLabel = (command: MenuCommand): string => displayChord(chordOf(command, keybindings), platform);
+  const shortcutLabel = (command: MenuCommand): string => displayChord(chordOf(command, keybindings, platform), platform);
 
   return (
     <div

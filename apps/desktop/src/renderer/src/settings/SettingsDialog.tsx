@@ -2,7 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 
 import type { MenuCommand } from '../../../shared/ipc.ts';
-import { COMMANDS, chordOf, chordOfKeyPress, commandOfChord, displayChord, fixedShortcut, needsModifier, withChord } from '../../../shared/keybindings.ts';
+import {
+  COMMANDS,
+  chordOf,
+  chordOfKeyPress,
+  commandOfChord,
+  defaultChordOf,
+  displayChord,
+  fixedShortcut,
+  needsModifier,
+  secondChordOf,
+  withChord,
+  withChordTaken,
+} from '../../../shared/keybindings.ts';
 import type { CommandInfo } from '../../../shared/keybindings.ts';
 
 import {
@@ -493,17 +505,17 @@ function KeybindingsSection({ settings, onChange }: SectionProps) {
 
   const assign = (command: MenuCommand, chord: string) => {
     setRecording(null);
-    const owner = commandOfChord(chord, keybindings);
+    const owner = commandOfChord(chord, keybindings, platform);
     if (owner && owner.id !== command) {
       setNotice({ kind: 'taken', command, chord, owner });
       return;
     }
     setNotice(null);
-    onChange({ keybindings: withChord(keybindings, command, chord) });
+    onChange({ keybindings: withChord(keybindings, command, chord, platform) });
   };
-  const take = (command: MenuCommand, chord: string, owner: CommandInfo) => {
+  const take = (command: MenuCommand, chord: string) => {
     setNotice(null);
-    onChange({ keybindings: withChord(withChord(keybindings, owner.id, ''), command, chord) });
+    onChange({ keybindings: withChordTaken(keybindings, command, chord, platform) });
   };
   const record = (command: MenuCommand) => (event: KeyboardEvent<HTMLButtonElement>) => {
     if (recording !== command) return;
@@ -533,9 +545,16 @@ function KeybindingsSection({ settings, onChange }: SectionProps) {
     <>
       <fieldset className="shortcuts">
         <legend>Keyboard shortcuts</legend>
-        {COMMANDS.map(({ id, label, defaultChord }) => (
+        {COMMANDS.map(({ id, label }) => (
           <div key={id} className="shortcut-row" data-testid={`shortcut-row-${id}`}>
-            <span>{label}</span>
+            <span>
+              {label}
+              {secondChordOf(id, keybindings, platform) ? (
+                <span className="shortcut-second" data-testid={`shortcut-second-${id}`}>
+                  also {shown(secondChordOf(id, keybindings, platform))}
+                </span>
+              ) : null}
+            </span>
             <button
               type="button"
               className={recording === id ? 'shortcut shortcut-recording' : 'shortcut'}
@@ -549,10 +568,10 @@ function KeybindingsSection({ settings, onChange }: SectionProps) {
               onKeyUp={(event) => recording === id && event.preventDefault()}
               onBlur={() => setRecording((current) => (current === id ? null : current))}
             >
-              {recording === id ? 'Press keys…' : shown(chordOf(id, keybindings)) || '—'}
+              {recording === id ? 'Press keys…' : shown(chordOf(id, keybindings, platform)) || '—'}
             </button>
             {Object.hasOwn(keybindings, id) ? (
-              <button type="button" data-testid={`shortcut-reset-${id}`} onClick={() => assign(id, defaultChord)}>
+              <button type="button" data-testid={`shortcut-reset-${id}`} onClick={() => assign(id, defaultChordOf(id, platform))}>
                 Reset
               </button>
             ) : (
@@ -561,7 +580,7 @@ function KeybindingsSection({ settings, onChange }: SectionProps) {
             {notice?.command === id && notice.kind === 'taken' ? (
               <span className="shortcut-notice" role="alert" data-testid="shortcut-taken">
                 {shown(notice.chord)} is the shortcut of {notice.owner.label}.
-                <button type="button" data-testid="shortcut-take" onClick={() => take(id, notice.chord, notice.owner)}>
+                <button type="button" data-testid="shortcut-take" onClick={() => take(id, notice.chord)}>
                   Take It
                 </button>
                 <button type="button" data-testid="shortcut-keep" onClick={() => setNotice(null)}>

@@ -60,12 +60,19 @@ export const SHORTCUT_RECORDING_CHANNEL = 'menu:recording-shortcut';
 /** Main → renderer: an application menu command. */
 export const MENU_COMMAND_CHANNEL = 'menu:command';
 
+/** Shows the draft at a place in the tab strip, counted from 1. */
+export type GoToDraftCommand = `go-to-draft-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
+
 export type MenuCommand =
   | 'run'
   | 'stop'
   | 'new-draft'
   | 'close-draft'
   | 'reopen-draft'
+  | 'next-draft'
+  | 'previous-draft'
+  | GoToDraftCommand
+  | 'go-to-last-draft'
   | 'open-settings'
   | 'toggle-logpoint'
   | 'clear-logpoints'

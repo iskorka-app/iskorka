@@ -3,7 +3,7 @@ import type { MenuItemConstructorOptions } from 'electron';
 
 import { MENU_COMMAND_CHANNEL } from '../shared/ipc.ts';
 import type { MenuCommand } from '../shared/ipc.ts';
-import { COMMANDS, acceleratorOf, chordOf } from '../shared/keybindings.ts';
+import { COMMANDS, GO_TO_DRAFT_COMMANDS, acceleratorOf, chordOf, secondChordOf } from '../shared/keybindings.ts';
 import type { Keybindings } from '../shared/keybindings.ts';
 
 // The single app window gets the command even when it is not focused.
@@ -17,6 +17,14 @@ type ShortcutOf = (id: MenuCommand) => string | undefined;
 function command(id: MenuCommand, shortcutOf: ShortcutOf, label = COMMANDS.find((info) => info.id === id)?.label ?? id): MenuItemConstructorOptions {
   const accelerator = shortcutOf(id);
   return { id, label, ...(accelerator ? { accelerator } : {}), click: sendCommand(id) };
+}
+
+/** A menu item has one accelerator, so a command's second chord sits on a hidden twin of its item. */
+function secondChordItems(ids: readonly MenuCommand[], secondShortcutOf: ShortcutOf): MenuItemConstructorOptions[] {
+  return ids.flatMap((id) => {
+    const accelerator = secondShortcutOf(id);
+    return accelerator ? [{ id: `${id}-second-chord`, label: id, accelerator, visible: false, click: sendCommand(id) }] : [];
+  });
 }
 
 // Electron's appMenu role has no Settings item, so the macOS app menu is spelled out.
@@ -113,7 +121,9 @@ export interface ApplicationMenuState {
 // the menu stays silent. Either way a command runs once.
 export function installApplicationMenu({ recent, updates, keybindings, wordWrap, recording }: ApplicationMenuState): void {
   const isMac = process.platform === 'darwin';
-  const shortcutOf: ShortcutOf = (id) => (recording ? undefined : acceleratorOf(chordOf(id, keybindings)));
+  const { platform } = process;
+  const shortcutOf: ShortcutOf = (id) => (recording ? undefined : acceleratorOf(chordOf(id, keybindings, platform)));
+  const secondShortcutOf: ShortcutOf = (id) => (recording ? undefined : acceleratorOf(secondChordOf(id, keybindings, platform)));
   const settings = command('open-settings', shortcutOf, isMac ? 'Settings…' : 'Settings');
   const about: MenuItemConstructorOptions = { id: 'open-about', label: `About ${app.name}`, click: sendCommand('open-about') };
   const checkForUpdates: MenuItemConstructorOptions = { id: 'check-for-updates', label: 'Check for Updates…', enabled: updates.enabled, click: updates.check };
@@ -154,6 +164,14 @@ export function installApplicationMenu({ recent, updates, keybindings, wordWrap,
     {
       label: 'View',
       submenu: [
+        command('next-draft', shortcutOf),
+        command('previous-draft', shortcutOf),
+        ...secondChordItems(['next-draft', 'previous-draft'], secondShortcutOf),
+        {
+          label: 'Go to Draft',
+          submenu: [...GO_TO_DRAFT_COMMANDS.map((id) => command(id, shortcutOf)), { type: 'separator' }, command('go-to-last-draft', shortcutOf)],
+        },
+        { type: 'separator' },
         { ...command('toggle-word-wrap', shortcutOf), type: 'checkbox', checked: wordWrap },
         { type: 'separator' },
         ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as const]),

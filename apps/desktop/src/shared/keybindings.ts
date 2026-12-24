@@ -4,13 +4,34 @@
 // (only on macOS, where it is the Control key beside Command), Alt, Shift,
 // then the key. An empty chord means no shortcut.
 
-import type { MenuCommand } from './ipc.ts';
+import type { GoToDraftCommand, MenuCommand } from './ipc.ts';
 
-export interface CommandInfo {
+interface DefaultChords {
+  defaultChord: string;
+  /** Another chord that runs the command as long as the user has not given it one of their own. */
+  secondChord?: string;
+}
+
+export interface CommandInfo extends DefaultChords {
   id: MenuCommand;
   label: string;
-  defaultChord: string;
+  /** The defaults on macOS, where they differ. */
+  mac?: DefaultChords;
 }
+
+/** The commands that show a draft by its place, in order: the first one is `GO_TO_DRAFT_COMMANDS[0]`. */
+export const GO_TO_DRAFT_COMMANDS: readonly GoToDraftCommand[] = [
+  'go-to-draft-1',
+  'go-to-draft-2',
+  'go-to-draft-3',
+  'go-to-draft-4',
+  'go-to-draft-5',
+  'go-to-draft-6',
+  'go-to-draft-7',
+  'go-to-draft-8',
+];
+
+export const isGoToDraftCommand = (command: MenuCommand): command is GoToDraftCommand => (GO_TO_DRAFT_COMMANDS as readonly MenuCommand[]).includes(command);
 
 export const COMMANDS: readonly CommandInfo[] = [
   { id: 'run', label: 'Run', defaultChord: 'CmdOrCtrl+R' },
@@ -18,6 +39,22 @@ export const COMMANDS: readonly CommandInfo[] = [
   { id: 'new-draft', label: 'New Draft', defaultChord: 'CmdOrCtrl+T' },
   { id: 'reopen-draft', label: 'Reopen Closed Draft', defaultChord: 'CmdOrCtrl+Shift+T' },
   { id: 'close-draft', label: 'Close Draft', defaultChord: 'CmdOrCtrl+W' },
+  {
+    id: 'next-draft',
+    label: 'Next Draft',
+    defaultChord: 'CmdOrCtrl+Tab',
+    secondChord: 'CmdOrCtrl+PageDown',
+    mac: { defaultChord: 'Ctrl+Tab', secondChord: 'CmdOrCtrl+Shift+]' },
+  },
+  {
+    id: 'previous-draft',
+    label: 'Previous Draft',
+    defaultChord: 'CmdOrCtrl+Shift+Tab',
+    secondChord: 'CmdOrCtrl+PageUp',
+    mac: { defaultChord: 'Ctrl+Shift+Tab', secondChord: 'CmdOrCtrl+Shift+[' },
+  },
+  ...GO_TO_DRAFT_COMMANDS.map((id, index): CommandInfo => ({ id, label: `Go to Draft ${index + 1}`, defaultChord: `CmdOrCtrl+${index + 1}` })),
+  { id: 'go-to-last-draft', label: 'Go to Last Draft', defaultChord: 'CmdOrCtrl+9' },
   { id: 'open-file', label: 'Open…', defaultChord: 'CmdOrCtrl+O' },
   { id: 'save', label: 'Save', defaultChord: 'CmdOrCtrl+S' },
   { id: 'save-as', label: 'Save As…', defaultChord: 'CmdOrCtrl+Shift+S' },
@@ -149,13 +186,39 @@ export function displayChord(chord: string, platform: string): string {
   return [parsed.cmdOrCtrl && 'Ctrl', parsed.alt && 'Alt', parsed.shift && 'Shift', parsed.key].filter(Boolean).join('+');
 }
 
-export function chordOf(command: MenuCommand, keybindings: Keybindings): string {
-  return keybindings[command] ?? COMMANDS.find((info) => info.id === command)?.defaultChord ?? '';
+const infoOf = (command: MenuCommand): CommandInfo | undefined => COMMANDS.find((info) => info.id === command);
+
+const defaultsOf = (info: CommandInfo, platform: string): DefaultChords => (platform === 'darwin' && info.mac ? info.mac : info);
+
+/** A default chord, unless the user gave it to a command. */
+const unlessTaken = (chord: string, keybindings: Keybindings): string => (Object.values(keybindings).includes(chord) ? '' : chord);
+
+/** The command's own default, whatever the user has changed. */
+export function defaultChordOf(command: MenuCommand, platform: string): string {
+  const info = infoOf(command);
+  return info ? defaultsOf(info, platform).defaultChord : '';
+}
+
+/** The command's shortcut now. A default the user gave to another command is no longer this one's. */
+export function chordOf(command: MenuCommand, keybindings: Keybindings, platform: string): string {
+  return keybindings[command] ?? unlessTaken(defaultChordOf(command, platform), keybindings);
+}
+
+/** The second default of a command the user has not changed; '' if there is none. */
+export function secondChordOf(command: MenuCommand, keybindings: Keybindings, platform: string): string {
+  const info = infoOf(command);
+  if (!info || keybindings[command] !== undefined) return '';
+  return unlessTaken(defaultsOf(info, platform).secondChord ?? '', keybindings);
+}
+
+/** Every chord that runs the command now, the one the menu shows first. */
+export function chordsOf(command: MenuCommand, keybindings: Keybindings, platform: string): string[] {
+  return [chordOf(command, keybindings, platform), secondChordOf(command, keybindings, platform)].filter(Boolean);
 }
 
 /** The command a chord runs now, if any. */
-export function commandOfChord(chord: string, keybindings: Keybindings): CommandInfo | undefined {
-  return chord ? COMMANDS.find((info) => chordOf(info.id, keybindings) === chord) : undefined;
+export function commandOfChord(chord: string, keybindings: Keybindings, platform: string): CommandInfo | undefined {
+  return COMMANDS.find((info) => chordsOf(info.id, keybindings, platform).includes(chord));
 }
 
 /** Keeps the chords of known commands; anything else (a command of another version, a broken chord) is dropped, not fatal. */
@@ -165,9 +228,16 @@ export function keybindingsFrom(value: unknown): Keybindings {
 }
 
 /** `command` gets `chord`; a chord equal to the default is not kept. */
-export function withChord(keybindings: Keybindings, command: MenuCommand, chord: string): Keybindings {
+export function withChord(keybindings: Keybindings, command: MenuCommand, chord: string, platform: string): Keybindings {
   const { [command]: _replaced, ...rest } = keybindings;
-  return chord === chordOf(command, {}) ? rest : { ...rest, [command]: chord };
+  return chord === defaultChordOf(command, platform) ? rest : { ...rest, [command]: chord };
+}
+
+/** `command` takes `chord` from the command that has it, which is left without that chord (and keeps its other one, if any). */
+export function withChordTaken(keybindings: Keybindings, command: MenuCommand, chord: string, platform: string): Keybindings {
+  const owner = commandOfChord(chord, keybindings, platform);
+  const freed = owner && owner.id !== command && chordOf(owner.id, keybindings, platform) === chord ? withChord(keybindings, owner.id, '', platform) : keybindings;
+  return withChord(freed, command, chord, platform);
 }
 
 /** Shortcuts the app or the system keeps (the Edit and Window menus, quitting); no command can take them. */
