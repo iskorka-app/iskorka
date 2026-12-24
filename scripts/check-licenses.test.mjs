@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { checkDev, checkProd } from './check-licenses.mjs';
+import { checkDev, checkProd, pnpmFailure } from './check-licenses.mjs';
 
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const scriptPath = path.join(scriptsDir, 'check-licenses.mjs');
@@ -88,5 +88,26 @@ describe('command line', () => {
     const result = runCli(fixture('licenses-gpl.json'), fixture('licenses-empty.txt'));
     assert.equal(result.status, 1);
     assert.match(result.stderr, /"name":"fake-gpl"/);
+  });
+});
+
+describe('pnpmFailure', () => {
+  const failed = (stdout) => Object.assign(new Error('Command failed: pnpm licenses list'), { stdout });
+
+  it('should say how to restore packages missing from the pnpm store', () => {
+    const report = { error: { code: 'ERR_PNPM_MISSING_PACKAGE_INDEX_FILE', message: "Failed to find package index file for a@1.0.0, please consider running 'pnpm install'" } };
+    const { message } = pnpmFailure(failed(JSON.stringify(report)));
+    assert.match(message, /Failed to find package index file for a@1\.0\.0/);
+    assert.match(message, /^ {2}pnpm install --frozen-lockfile --force$/m);
+  });
+
+  it("should give pnpm's own reason for any other failure", () => {
+    const { message } = pnpmFailure(failed(JSON.stringify({ error: { code: 'ERR_PNPM_OTHER', message: 'no lockfile' } })));
+    assert.match(message, /no lockfile/);
+    assert.doesNotMatch(message, /--force/);
+  });
+
+  it('should keep the original error when pnpm gave no reason', () => {
+    for (const error of [failed('not json'), failed(''), failed('null'), new Error('spawn pnpm ENOENT')]) assert.equal(pnpmFailure(error), error);
   });
 });

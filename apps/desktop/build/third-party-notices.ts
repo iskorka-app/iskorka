@@ -20,6 +20,19 @@ const GENERATOR = '../../scripts/generate-third-party-notices.mjs';
 
 const execFileAsync = promisify(execFile);
 
+/** The generator's reason from its JSON log, as plain lines: pnpm cuts a long line at the terminal's width. */
+function failureReason(stderr: string): string {
+  const messages = stderr.split('\n').flatMap((line) => {
+    try {
+      const { message } = JSON.parse(line) as { message?: string };
+      return message ? [message] : [];
+    } catch {
+      return [];
+    }
+  });
+  return messages.length > 0 ? messages.join('\n') : stderr;
+}
+
 export function thirdPartyNotices(): Plugin {
   // The config is bundled before it runs, so paths come from the resolved root, not from this file.
   let appRoot = process.cwd();
@@ -41,7 +54,7 @@ export function thirdPartyNotices(): Plugin {
       } catch (error) {
         // The generator logs why it failed on stderr; the build shows that, not only the exit code.
         const stderr = typeof error === 'object' && error !== null && 'stderr' in error ? String(error.stderr) : '';
-        throw new Error(`cannot write the third-party notices${stderr ? `:\n${stderr}` : ''}`, { cause: error });
+        throw new Error(`cannot write the third-party notices${stderr ? `:\n${failureReason(stderr)}` : ''}`, { cause: error });
       }
       written = true;
     },

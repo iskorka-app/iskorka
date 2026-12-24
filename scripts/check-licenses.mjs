@@ -4,7 +4,7 @@
  * Script: Check dependency licenses against the project license policy.
  *
  * Created: 2026-11-23
- * Last updated: 2026-12-22 (exports checkAllowlist for the Rust crates inside gleam)
+ * Last updated: 2026-12-24 (says why pnpm failed and how to restore its store)
  * Status: active
  * Owner/author: Claude (agent) for Iskorka
  *
@@ -115,6 +115,37 @@ function parseArgs(argv) {
   return options;
 }
 
+/** pnpm's code for a package that is installed here but gone from its store, e.g. after `pnpm store prune`. */
+const MISSING_FROM_STORE = 'ERR_PNPM_MISSING_PACKAGE_INDEX_FILE';
+
+/**
+ * The error to report for a failed `pnpm --json`: pnpm writes its reason to
+ * stdout, which the error of the child process does not show.
+ */
+export function pnpmFailure(error) {
+  let reason;
+  try {
+    reason = JSON.parse(error.stdout)?.error;
+  } catch {
+    // Not a JSON answer: the child process's own error is all there is.
+    return error;
+  }
+  if (!reason?.message) return error;
+  const lines = [reason.message];
+  // A plain `pnpm install` finds node_modules up to date and restores nothing.
+  if (reason.code === MISSING_FROM_STORE) lines.push('The pnpm store has lost installed packages. To restore them:', '  pnpm install --frozen-lockfile --force');
+  return new Error(lines.join('\n'), { cause: error });
+}
+
+function runPnpm(args) {
+  try {
+    // pnpm is pnpm.cmd on Windows, which Node starts only through a shell.
+    return execFileSync('pnpm', args, { encoding: 'utf8', shell: process.platform === 'win32' });
+  } catch (error) {
+    throw pnpmFailure(error);
+  }
+}
+
 /**
  * The packages of one scope (prod or dev) with their licenses, from pnpm or
  * from a saved report. `filter` narrows the workspace to the projects pnpm's
@@ -125,8 +156,7 @@ export function readLicensesReport(scope, inputPath, { filter } = {}) {
   const args = [...(filter ? ['--filter', filter] : []), 'licenses', 'list', `--${scope}`, '--json'];
   const raw = inputPath
     ? fs.readFileSync(inputPath, 'utf8')
-    : // pnpm is pnpm.cmd on Windows, which Node starts only through a shell.
-      execFileSync('pnpm', args, { encoding: 'utf8', shell: process.platform === 'win32' });
+    : runPnpm(args);
   if (raw.trim().startsWith(NO_PACKAGES_MARKER)) return [];
   const byLicense = JSON.parse(raw);
   return Object.entries(byLicense).flatMap(([license, packages]) =>
