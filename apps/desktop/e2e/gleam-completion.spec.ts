@@ -127,3 +127,42 @@ test('should show the signature of the call being typed, with the argument at th
   await expect(signature).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("should keep the list, its docs, types and signatures off the output beside the code", async ({}, testInfo) => {
+  // A long line, so each of them opens near the output and has the most reason to reach over it.
+  const start = 'let a_rather_long_name_to_the_left = ';
+  const { window: page, errors } = await launchGleam(`import gleam/list\n\n${start}list.fold_until([1, 2], 0, fn(a, _) { list.Stop(a) })\n`);
+  const editor = page.getByTestId('code-editor');
+  const rightOf = async (selector: string): Promise<number> => {
+    const boxes = await page.locator(selector).filter({ visible: true }).evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect().right));
+    if (boxes.length === 0) throw new Error(`${selector} is not shown`);
+    return Math.max(...boxes);
+  };
+  const { edge, start: left } = await editor.evaluate((pane) => ({ edge: pane.getBoundingClientRect().right, start: pane.getBoundingClientRect().left }));
+
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await editor.locator('.view-line').filter({ hasText: 'fold_until' }).getByText('fold_until').first().hover({ force: true });
+    await expect(page.locator('.monaco-hover').filter({ hasText: 'ContinueOrStop' }).first()).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  expect(await rightOf('.monaco-hover')).toBeLessThanOrEqual(edge);
+  // Nor over the activity bar on the other side.
+  expect(await page.locator('.monaco-hover').filter({ visible: true }).first().evaluate((hover) => hover.getBoundingClientRect().left)).toBeGreaterThanOrEqual(left);
+  await testInfo.attach('hover', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.mouse.move(0, 0);
+
+  await typeAtEnd(page, `${start}list.`);
+  await expect(suggestion(page, 'list.append').first()).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+I' : 'Control+I');
+  await expect(page.locator('.suggest-details').first()).toBeVisible();
+  await expect.poll(() => rightOf('.suggest-widget')).toBeLessThanOrEqual(edge);
+  await expect.poll(() => rightOf('.suggest-details-container')).toBeLessThanOrEqual(edge);
+  await testInfo.attach('list and docs', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('fold_until([1, 2], ');
+  await expect(page.locator('.parameter-hints-widget.visible')).toBeVisible();
+  await expect.poll(() => rightOf('.parameter-hints-widget')).toBeLessThanOrEqual(edge);
+  await testInfo.attach('signature', { body: await page.screenshot(), contentType: 'image/png' });
+  expect(errors).toEqual([]);
+});

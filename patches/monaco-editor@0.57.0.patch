@@ -1,0 +1,90 @@
+diff --git a/esm/vs/editor/browser/viewParts/contentWidgets/contentWidgets.js b/esm/vs/editor/browser/viewParts/contentWidgets/contentWidgets.js
+index 777019eb1a3d8ef5d848ec344e792888cb0aa46d..a06d8533de05fb0fa438a1ed95ac5db45dd95e73 100644
+--- a/esm/vs/editor/browser/viewParts/contentWidgets/contentWidgets.js
++++ b/esm/vs/editor/browser/viewParts/contentWidgets/contentWidgets.js
+@@ -188,10 +188,9 @@ class Widget {
+         }
+     }
+     _getMaxWidth() {
+-        const elDocument = this.domNode.domNode.ownerDocument;
+-        const elWindow = elDocument.defaultView;
++        // Iskorka: inside the editor, not the window: what is beside the code stays visible.
+         return (this.allowEditorOverflow
+-            ? elWindow?.innerWidth || elDocument.documentElement.offsetWidth || elDocument.body.offsetWidth
++            ? this._contentLeft + this._contentWidth
+             : this._contentWidth);
+     }
+     setPosition(primaryAnchor, secondaryAnchor, preference, affinity) {
+@@ -262,7 +261,9 @@ class Widget {
+         const elWindow = elDocument.defaultView;
+         const absoluteAboveTop = domNodePosition.top + aboveTop - (elWindow?.scrollY ?? 0);
+         const absoluteBelowTop = domNodePosition.top + belowTop - (elWindow?.scrollY ?? 0);
+-        const windowSize = getClientArea(elDocument.body);
++        // Iskorka: inside the editor, not the window: what is beside the code stays visible.
++        const clientArea = getClientArea(elDocument.body);
++        const windowSize = clientArea.with(Math.min(clientArea.width, domNodePosition.left + domNodePosition.width));
+         const [left, absoluteAboveLeft] = this._layoutHorizontalSegmentInPage(windowSize, domNodePosition, anchor.left - ctx.scrollLeft + this._contentLeft, width);
+         // Leave some clearance to the top/bottom
+         const TOP_PADDING = 22;
+diff --git a/esm/vs/editor/contrib/hover/browser/contentHoverWidget.js b/esm/vs/editor/contrib/hover/browser/contentHoverWidget.js
+index 2f56dcc750aaec10175cc5d36a076c83408cd661..e472acd5abb077bd16f597b5fe24a45369d16f97 100644
+--- a/esm/vs/editor/contrib/hover/browser/contentHoverWidget.js
++++ b/esm/vs/editor/contrib/hover/browser/contentHoverWidget.js
+@@ -185,7 +185,8 @@ let ContentHoverWidget = class ContentHoverWidget extends ResizableContentWidget
+             ? 0
+             : this._contentWidth);
+         if (overflowing || this._hover.containerDomNode.clientWidth < initialWidth) {
+-            const bodyBoxWidth = getClientArea(this._hover.containerDomNode.ownerDocument.body).width;
++            // Iskorka: inside the editor, not the window: what is beside the code stays visible.
++            const bodyBoxWidth = Math.min(getClientArea(this._hover.containerDomNode.ownerDocument.body).width, this._editor.getLayoutInfo().width);
+             const horizontalPadding = 14;
+             return bodyBoxWidth - horizontalPadding;
+         }
+@@ -241,7 +242,9 @@ let ContentHoverWidget = class ContentHoverWidget extends ResizableContentWidget
+     }
+     _updateMaxDimensions() {
+         const height = Math.max(this._editor.getLayoutInfo().height / 4, 250, ContentHoverWidget_1._lastDimensions.height);
+-        const width = Math.max(this._editor.getLayoutInfo().width * 0.66, 750, ContentHoverWidget_1._lastDimensions.width);
++        // Iskorka: no wider than the code, so it covers nothing on either side of it (15 is its clearance on the right).
++        const layoutInfo = this._editor.getLayoutInfo();
++        const width = Math.min(Math.max(layoutInfo.width * 0.66, 750, ContentHoverWidget_1._lastDimensions.width), layoutInfo.width - layoutInfo.contentLeft - 15);
+         this._resizableNode.maxSize = new Dimension(width, height);
+         this._setHoverWidgetMaxDimensions(width, height);
+     }
+diff --git a/esm/vs/editor/contrib/suggest/browser/suggestWidget.js b/esm/vs/editor/contrib/suggest/browser/suggestWidget.js
+index e903c705e143aee258e01f4d292de12dd41256eb..0aa9398d7a9015eb9c6de7e0df39e9cb4f3cfd5e 100644
+--- a/esm/vs/editor/contrib/suggest/browser/suggestWidget.js
++++ b/esm/vs/editor/contrib/suggest/browser/suggestWidget.js
+@@ -726,7 +726,8 @@ let SuggestWidget = class SuggestWidget {
+         else {
+             // showing items
+             // width math
+-            const maxWidth = bodyBox.width - info.borderHeight - 2 * info.horizontalPadding;
++            // Iskorka: inside the editor, not the window: what is beside the code stays visible.
++            const maxWidth = Math.min(bodyBox.width, this.editor.getLayoutInfo().width) - info.borderHeight - 2 * info.horizontalPadding;
+             if (width > maxWidth) {
+                 width = maxWidth;
+             }
+diff --git a/esm/vs/editor/contrib/suggest/browser/suggestWidgetDetails.js b/esm/vs/editor/contrib/suggest/browser/suggestWidgetDetails.js
+index c59881f95ef4745ef7ef2cc3bee1589294e5794f..4b16b09f3c3334e2624d6cb0380542bb5ad7a463 100644
+--- a/esm/vs/editor/contrib/suggest/browser/suggestWidgetDetails.js
++++ b/esm/vs/editor/contrib/suggest/browser/suggestWidgetDetails.js
+@@ -1,4 +1,4 @@
+-import { Dimension, $, append, show, clearNode, hide, size, getClientArea } from '../../../../base/browser/dom.js';
++import { Dimension, $, append, show, clearNode, hide, size, getClientArea, getDomNodePagePosition } from '../../../../base/browser/dom.js';
+ import { ResizableHTMLElement } from '../../../../base/browser/ui/resizable/resizable.js';
+ import { DomScrollableElement } from '../../../../base/browser/ui/scrollbar/scrollableElement.js';
+ import { Codicon } from '../../../../base/common/codicons.js';
+@@ -310,7 +310,11 @@ class SuggestDetailsOverlay {
+         this._placeAtAnchor(this._anchorBox, this._userSize ?? this.widget.size, preferAlignAtTop);
+     }
+     _placeAtAnchor(anchorBox, size, preferAlignAtTop) {
+-        const bodyBox = getClientArea(this.getDomNode().ownerDocument.body);
++        // Iskorka: inside the editor, not the window: what is beside the code stays visible.
++        const clientArea = getClientArea(this.getDomNode().ownerDocument.body);
++        const editorNode = this._editor?.getDomNode();
++        const editorBox = editorNode && getDomNodePagePosition(editorNode);
++        const bodyBox = editorBox ? clientArea.with(Math.min(clientArea.width, editorBox.left + editorBox.width)) : clientArea;
+         const info = this.widget.getLayoutInfo();
+         const defaultMinSize = new Dimension(220, 2 * info.lineHeight);
+         const defaultTop = anchorBox.top;
