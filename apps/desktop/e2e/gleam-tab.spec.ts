@@ -34,7 +34,8 @@ const gleamCompilers = (app: ElectronApplication): Promise<number> =>
   app.evaluate(({ app: electronApp }) => electronApp.getAppMetrics().filter((metric) => metric.name === 'iskorka-gleam-compiler').length);
 
 async function replaceCode(window: Page, code: string): Promise<void> {
-  await window.getByTestId('code-editor').locator('.view-lines').click();
+  // The start of the first line: the completion list of the code typed before can cover the middle of the editor.
+  await window.getByTestId('code-editor').locator('.view-lines').click({ position: { x: 4, y: 4 } });
   await window.keyboard.press('ControlOrMeta+A');
   await window.keyboard.type(code);
 }
