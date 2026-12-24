@@ -1,5 +1,5 @@
 import { MessageChannelMain, WebContentsView, net, session } from 'electron';
-import type { BaseWindow, MessagePortMain, WebContents } from 'electron';
+import type { BrowserWindow, MessagePortMain, WebContents } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -89,7 +89,7 @@ export interface RunnerPage {
   readonly view: WebContentsView;
   readonly contents: WebContents;
   /** Shows the page over this part of the window (the web view panel), or hides it with null. */
-  place: (window: BaseWindow, bounds: ViewBounds | null) => void;
+  place: (window: BrowserWindow, bounds: ViewBounds | null) => void;
   /** Stops whatever runs in the page and loads a fresh document unless it is one already. */
   reset: () => Promise<void>;
   /** A fresh document connected to the engine host through the returned port. */
@@ -177,9 +177,9 @@ export function createRunnerPage(key: string, options: RunnerFiles & { preloadPa
   });
 
   let destroyed = false;
-  let shownIn: BaseWindow | undefined;
+  let shownIn: BrowserWindow | undefined;
   /** Where the panel wants the page; it goes there once the top document has loaded. */
-  let wanted: { window: BaseWindow; bounds: ViewBounds } | undefined;
+  let wanted: { window: BrowserWindow; bounds: ViewBounds } | undefined;
   let topReady = false;
 
   const show = (): void => {
@@ -193,7 +193,12 @@ export function createRunnerPage(key: string, options: RunnerFiles & { preloadPa
     view.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) });
   };
   const hide = (): void => {
-    if (shownIn && !shownIn.isDestroyed()) shownIn.contentView.removeChildView(view);
+    if (shownIn && !shownIn.isDestroyed()) {
+      const hadKeyboard = contents.isFocused();
+      shownIn.contentView.removeChildView(view);
+      // Otherwise nothing has the keyboard once the page is gone (another tab shown by a shortcut, say).
+      if (hadKeyboard) shownIn.webContents.focus();
+    }
     shownIn = undefined;
   };
 
