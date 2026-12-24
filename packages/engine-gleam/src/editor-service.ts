@@ -98,6 +98,8 @@ const MODULE_KIND = 9;
 const TAB_MODULE = 'main';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+/** The line at the cursor, up to it. */
+const lineBefore = ({ source, position }: EditorQuery): string => source.split('\n')[position.line]?.slice(0, position.character) ?? '';
 const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
 function positionOf(value: unknown): EditorPosition | undefined {
@@ -196,8 +198,7 @@ export class GleamEditorService {
   }
 
   async complete(query: EditorQuery): Promise<EditorCompletion[]> {
-    const { source, position } = query;
-    if (ENDS_IN_NEW_NAME.test(source.split('\n')[position.line]?.slice(0, position.character) ?? '')) return [];
+    if (ENDS_IN_NEW_NAME.test(lineBefore(query))) return [];
     const answer = await this.#ask('textDocument/completion', query);
     if (!answer || !Array.isArray(answer.result)) return [];
     return answer.result
@@ -214,6 +215,8 @@ export class GleamEditorService {
 
   /** The function whose arguments are being typed at a place; null outside a call. */
   async signature(query: EditorQuery): Promise<EditorSignature | null> {
+    // Right after a call the server still answers with it.
+    if (lineBefore(query).endsWith(')')) return null;
     const answer = await this.#ask('textDocument/signatureHelp', query);
     return answer && signatureOf(answer.result);
   }

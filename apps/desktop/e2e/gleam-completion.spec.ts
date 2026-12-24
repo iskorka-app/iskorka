@@ -122,5 +122,8 @@ test('should show the signature of the call being typed, with the argument at th
   await testInfo.attach('signature', { body: await page.screenshot(), contentType: 'image/png' });
   await page.keyboard.type('2');
   await expect(outputLine(page, 2)).toHaveText('3', { timeout: 15_000 });
+  // The call is closed: nothing covers the lines below any more.
+  await page.keyboard.type(')');
+  await expect(signature).toHaveCount(0);
   expect(errors).toEqual([]);
 });

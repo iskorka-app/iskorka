@@ -159,6 +159,7 @@ describe('types in a Gleam tab', () => {
     expect(signature?.label).toMatch(/^int\.add\(/);
     expect(signature?.parameters).toHaveLength(2);
     expect(await service.signature(queryAt('let a = 1\na|@'))).toBeNull();
+    expect(await service.signature(queryAt('import gleam/int\nint.add(1, 2)|@'))).toBeNull();
   });
 });
 
