@@ -44,6 +44,16 @@ test("should complete a stdlib module's functions as they are typed, and run the
   await expect(suggestion(page, 'list.append').first()).toBeVisible({ timeout: 15_000 });
   await page.keyboard.type('rev');
   await expect(suggestion(page, 'list.reverse').first()).toBeVisible();
+  // The selected row's text, its matched part too, in the theme's own text colour: Monaco's are made for a dark selection.
+  const selected = page.locator('.suggest-widget .monaco-list-row.focused .monaco-highlighted-label .highlight').first();
+  const textColour = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--fg').trim());
+  await expect.poll(() => selected.evaluate((part, colour) => {
+    const sample = document.body.appendChild(document.createElement('span'));
+    sample.style.color = colour;
+    const same = getComputedStyle(sample).color === getComputedStyle(part).color;
+    sample.remove();
+    return same;
+  }, textColour)).toBe(true);
   await testInfo.attach('completion', { body: await page.screenshot(), contentType: 'image/png' });
   await page.keyboard.press('Enter');
   await page.keyboard.type('([1, 2');

@@ -46,6 +46,10 @@ function monacoTheme({ kind, palette: p }: ThemeDefinition): monaco.editor.IStan
       'editorSuggestWidget.background': p.surface,
       'editorSuggestWidget.border': p.border,
       'editorSuggestWidget.selectedBackground': p.selection,
+      // Monaco's own are white and pale blue, for a selection darker than the themes'.
+      'editorSuggestWidget.selectedForeground': p.foreground,
+      'editorSuggestWidget.selectedIconForeground': p.foreground,
+      'editorSuggestWidget.focusHighlightForeground': p.foreground,
       'editorError.foreground': p.error,
       'editorWarning.foreground': p.warning,
       'editor.wordHighlightBackground': p.hover,
