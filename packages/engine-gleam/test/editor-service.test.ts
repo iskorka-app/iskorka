@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CompileTarget } from '../src/compiler.ts';
 import { GleamEditorService } from '../src/editor-service.ts';
-import type { EditorCompletion } from '../src/editor-service.ts';
+import type { EditorCompletion, EditorQuery } from '../src/editor-service.ts';
 import { hostGleamPath } from '../src/native-gleam.ts';
 import { vendorPaths } from '../src/vendor.ts';
 import { writeStdlibPackage } from './helpers/stdlib-package.ts';
@@ -59,9 +59,14 @@ function writeStore(profile: string): void {
   execFileSync(hostGleamPath(), ['build', '--target', 'javascript'], { cwd: store, stdio: 'pipe' });
 }
 
-async function complete(service: GleamEditorService, marked: string, target: CompileTarget = 'javascript', tab = 'tab'): Promise<EditorCompletion[]> {
+/** A query at `|@` in the code. */
+function queryAt(marked: string): EditorQuery {
   const before = marked.slice(0, marked.indexOf('|@')).split('\n');
-  return service.complete({ tab, source: marked.replace('|@', ''), position: { line: before.length - 1, character: before.at(-1)?.length ?? 0 }, target });
+  return { tab: 'tab', source: marked.replace('|@', ''), position: { line: before.length - 1, character: before.at(-1)?.length ?? 0 }, target: 'javascript' };
+}
+
+async function complete(service: GleamEditorService, marked: string, target: CompileTarget = 'javascript', tab = 'tab'): Promise<EditorCompletion[]> {
+  return service.complete({ ...queryAt(marked), tab, target });
 }
 
 const labels = (completions: EditorCompletion[]): string[] => completions.map(({ label }) => label);
@@ -119,6 +124,33 @@ describe('completion in a Gleam tab', () => {
     expect(labels(await complete(service, 'pub type Fruit {\n  Pear\n}\nPe|@', 'javascript', 'first'))).toContain('Pear');
 
     expect(labels(await complete(service, 'let a = 1\nPe|@\nlet = 2', 'javascript', 'second'))).not.toContain('Pear');
+  });
+});
+
+describe('types in a Gleam tab', () => {
+  it("should tell a function's type and docs, on the tab's own line", async () => {
+    const hover = await serviceIn(newProfile()).hover(queryAt('let a = [1]\nimport gleam/list\nlist.m|@ap(a, fn(x) { x })'));
+
+    expect(hover?.text).toContain('fn(List(Int), fn(Int) -> Int) -> List(Int)');
+    expect(hover?.text).toContain('Returns a new list');
+    expect(hover?.range).toEqual({ start: { line: 2, character: 0 }, end: { line: 2, character: 8 } });
+  });
+
+  it('should tell the type of a variable, and nothing where there is no name', async () => {
+    const service = serviceIn(newProfile());
+
+    expect((await service.hover(queryAt('let nam|@es = ["a"]\nnames')))?.text).toContain('List(String)');
+    expect(await service.hover(queryAt('let a = 1\n|@\n'))).toBeNull();
+  });
+
+  it('should tell which argument of a call not closed yet is being typed', async () => {
+    const service = serviceIn(newProfile());
+
+    const signature = await service.signature(queryAt('import gleam/int\nint.add(1, |@'));
+    expect(signature).toMatchObject({ activeParameter: 1, documentation: expect.stringContaining('Adds two integers') });
+    expect(signature?.label).toMatch(/^int\.add\(/);
+    expect(signature?.parameters).toHaveLength(2);
+    expect(await service.signature(queryAt('let a = 1\na|@'))).toBeNull();
   });
 });
 

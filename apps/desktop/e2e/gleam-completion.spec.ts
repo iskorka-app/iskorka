@@ -76,3 +76,41 @@ test('should offer the modules after import and after a slash', async () => {
   await expect(suggestion(page, 'gleam/dict').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('should show the type and docs of a function on hover, with a link to its docs that opens in the browser', async ({}, testInfo) => {
+  const { app, window: page, errors } = await launchGleam('import gleam/list\nlet names = ["a", "b"]\nlist.reverse(names)');
+  await expect(outputLine(page, 3)).toHaveText('["b", "a"]', { timeout: 15_000 });
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (url) => {
+      (globalThis as { openedUrl?: string }).openedUrl = url;
+    };
+  });
+  const line = page.getByTestId('code-editor').locator('.view-line').filter({ hasText: 'list.reverse' });
+  const hover = page.locator('.monaco-hover').filter({ hasText: 'fn(List(String)) -> List(String)' });
+
+  // The pointer has to move onto the word for the editor to see it rest there.
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await line.getByText('reverse').first().hover({ force: true });
+    await expect(hover.first()).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+  await expect(hover.first()).toContainText('Creates a new list from a given list containing the same elements but in the opposite order');
+  await testInfo.attach('hover', { body: await page.screenshot(), contentType: 'image/png' });
+  await hover.first().getByText('HexDocs').click();
+  await expect.poll(() => app.evaluate(() => (globalThis as { openedUrl?: string }).openedUrl)).toContain('hexdocs.pm');
+  expect(errors).toEqual([]);
+});
+
+test('should show the signature of the call being typed, with the argument at the cursor marked', async ({}, testInfo) => {
+  const { window: page, errors } = await launchGleam('import gleam/int\n');
+
+  await typeAtEnd(page, 'int.add(');
+  const signature = page.locator('.parameter-hints-widget.visible');
+  await expect(signature).toContainText('int.add(', { timeout: 15_000 });
+  await page.keyboard.type('1, ');
+  await expect(signature.locator('.parameter.active')).toHaveText(/Int$/);
+  await testInfo.attach('signature', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.keyboard.type('2');
+  await expect(outputLine(page, 2)).toHaveText('3', { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});

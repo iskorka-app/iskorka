@@ -25,6 +25,7 @@ const KINDS: Readonly<Record<number, monaco.languages.CompletionItemKind>> = {
   21: CompletionItemKind.Constant,
 };
 
+const SIGNATURE_TRIGGERS = ['(', ',', ':'];
 const NAME_TRIGGER = '.';
 /** What asks for names in an import only: elsewhere they are a space, a division and a block. */
 const IMPORT_TRIGGERS = [' ', '/', '{'];
@@ -48,13 +49,13 @@ const itemOf = (completion: EditorCompletion, word: monaco.IRange): monaco.langu
   ...(completion.sortText === undefined ? {} : { sortText: completion.sortText }),
 });
 
-/** Gives Gleam tabs completion; `environmentOf` says where a draft runs. */
+/** Gives Gleam tabs completion, types on hover and the signature of the call being typed; `environmentOf` says where a draft runs. */
 export function registerGleamEditor(environmentOf: (draftId: string) => Environment | null): monaco.IDisposable {
   const requestAt = (model: monaco.editor.ITextModel, position: monaco.Position): GleamEditorRequest => {
     const draftId = draftIdOfModel(model);
     return { draftId, source: model.getValue(), position: { line: position.lineNumber - 1, character: position.column - 1 }, target: gleamTargetOf(environmentOf(draftId)) };
   };
-  return monaco.languages.registerCompletionItemProvider('gleam', {
+  const completions = monaco.languages.registerCompletionItemProvider('gleam', {
     triggerCharacters: [NAME_TRIGGER, ...IMPORT_TRIGGERS],
     provideCompletionItems: async (model, position, { triggerCharacter }) => {
       if (triggerCharacter !== undefined && IMPORT_TRIGGERS.includes(triggerCharacter) && !IMPORT_LINE.test(model.getLineContent(position.lineNumber))) return { suggestions: [] };
@@ -64,4 +65,31 @@ export function registerGleamEditor(environmentOf: (draftId: string) => Environm
       return { suggestions: completions.map((completion) => itemOf(completion, word)) };
     },
   });
+  const hovers = monaco.languages.registerHoverProvider('gleam', {
+    provideHover: async (model, position) => {
+      const hover = await window.iskorka.hoverGleam(requestAt(model, position));
+      return hover && { contents: [{ value: hover.text }], ...(hover.range ? { range: rangeOf(hover.range) } : {}) };
+    },
+  });
+  const signatures = monaco.languages.registerSignatureHelpProvider('gleam', {
+    signatureHelpTriggerCharacters: SIGNATURE_TRIGGERS,
+    provideSignatureHelp: async (model, position) => {
+      const signature = await window.iskorka.gleamSignature(requestAt(model, position));
+      if (!signature) return null;
+      const { label, documentation, parameters, activeParameter } = signature;
+      return {
+        value: { signatures: [{ label, parameters: parameters.map((span) => ({ label: span })), ...(documentation === undefined ? {} : { documentation: { value: documentation } }) }], activeSignature: 0, activeParameter },
+        dispose: () => undefined,
+      };
+    },
+  });
+  // Docs link to HexDocs; the window itself opens nothing.
+  const links = monaco.editor.registerLinkOpener({
+    open: (link) => {
+      if (link.scheme !== 'https') return false;
+      window.iskorka.openLink(link.toString(true));
+      return true;
+    },
+  });
+  return { dispose: () => [completions, hovers, signatures, links].forEach((registered) => registered.dispose()) };
 }

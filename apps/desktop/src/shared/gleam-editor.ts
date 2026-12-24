@@ -10,7 +10,12 @@ import type { Environment } from './drafts.ts';
 /** Renderer → main: what can be typed at a place in a Gleam tab (payload: GleamEditorRequest). */
 export const GLEAM_EDITOR_COMPLETE_CHANNEL = 'gleam-editor:complete';
 
-export type { EditorCompletion, EditorRange } from '@iskorka/engine-gleam/editor-service';
+/** Renderer → main: the type and docs of the name at a place (payload: GleamEditorRequest). */
+export const GLEAM_EDITOR_HOVER_CHANNEL = 'gleam-editor:hover';
+/** Renderer → main: the function whose arguments are typed at a place (payload: GleamEditorRequest). */
+export const GLEAM_EDITOR_SIGNATURE_CHANNEL = 'gleam-editor:signature';
+
+export type { EditorCompletion, EditorHover, EditorRange, EditorSignature } from '@iskorka/engine-gleam/editor-service';
 
 /** A place in a tab's code, both as the language server counts: from 0, in UTF-16 code units. */
 export interface GleamEditorRequest {

@@ -9,7 +9,7 @@ import type { PrettierConfig } from './formatting.ts';
 import type { Snippet, SnippetFields, SnippetsExportResult, SnippetsImportResult, SnippetsResult } from './snippets.ts';
 import type { InstalledPackage, PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from './packages.ts';
 import type { GleamPackage, GleamPackagesProgress, GleamPackagesResult, GleamSearchResult, GleamVersionsResult } from './gleam-packages.ts';
-import type { EditorCompletion, GleamEditorRequest } from './gleam-editor.ts';
+import type { EditorCompletion, EditorHover, EditorSignature, GleamEditorRequest } from './gleam-editor.ts';
 import type { Settings } from './settings.ts';
 import type { UpdateNotice } from './updates.ts';
 import type { MainErrorNotice } from './main-errors.ts';
@@ -219,6 +219,10 @@ export interface IskorkaApi {
   onGleamPackagesChange: (listener: (installed: GleamPackage[]) => void) => () => void;
   /** What can be typed at a place in a Gleam tab: names in reach, a module's functions, modules to import. */
   completeGleam: (request: GleamEditorRequest) => Promise<EditorCompletion[]>;
+  /** The type and docs of the name at a place in a Gleam tab. */
+  hoverGleam: (request: GleamEditorRequest) => Promise<EditorHover | null>;
+  /** The function whose arguments are typed at a place in a Gleam tab. */
+  gleamSignature: (request: GleamEditorRequest) => Promise<EditorSignature | null>;
   /** The step the Gleam package store is at, in any window's change or a rebuild; null once it is done. */
   onGleamPackagesProgress: (listener: (progress: GleamPackagesProgress | null) => void) => () => void;
   /** Typings of the package a draft imports, from the package store or a node_modules above its working folder. */

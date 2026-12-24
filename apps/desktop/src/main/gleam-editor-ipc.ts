@@ -1,11 +1,11 @@
 import { ipcMain } from 'electron';
 import type { WebFrameMain } from 'electron';
 
-import type { EditorCompletion, EditorQuery, GleamEditorService } from '@iskorka/engine-gleam/editor-service';
+import type { EditorCompletion, EditorHover, EditorQuery, EditorSignature, GleamEditorService } from '@iskorka/engine-gleam/editor-service';
 
 import { isDraftId } from '../shared/drafts.ts';
 import { MAX_FILE_LENGTH } from '../shared/files.ts';
-import { GLEAM_EDITOR_COMPLETE_CHANNEL } from '../shared/gleam-editor.ts';
+import { GLEAM_EDITOR_COMPLETE_CHANNEL, GLEAM_EDITOR_HOVER_CHANNEL, GLEAM_EDITOR_SIGNATURE_CHANNEL } from '../shared/gleam-editor.ts';
 
 const isIndex = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0;
 
@@ -20,9 +20,15 @@ export function editorQuery(value: unknown): EditorQuery | undefined {
 }
 
 export function registerGleamEditorIpc(editor: GleamEditorService, isTrustedSender: (frame: WebFrameMain | null) => boolean): void {
-  ipcMain.handle(GLEAM_EDITOR_COMPLETE_CHANNEL, (event, request: unknown): Promise<EditorCompletion[]> => {
-    if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${GLEAM_EDITOR_COMPLETE_CHANNEL}`);
-    const query = editorQuery(request);
-    return query ? editor.complete(query) : Promise.resolve([]);
-  });
+  /** Answers a channel with what `ask` finds, or `none` for a request that is not one. */
+  const answer = <T>(channel: string, ask: (query: EditorQuery) => Promise<T>, none: T): void => {
+    ipcMain.handle(channel, (event, request: unknown): Promise<T> => {
+      if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${channel}`);
+      const query = editorQuery(request);
+      return query ? ask(query) : Promise.resolve(none);
+    });
+  };
+  answer<EditorCompletion[]>(GLEAM_EDITOR_COMPLETE_CHANNEL, (query) => editor.complete(query), []);
+  answer<EditorHover | null>(GLEAM_EDITOR_HOVER_CHANNEL, (query) => editor.hover(query), null);
+  answer<EditorSignature | null>(GLEAM_EDITOR_SIGNATURE_CHANNEL, (query) => editor.signature(query), null);
 }

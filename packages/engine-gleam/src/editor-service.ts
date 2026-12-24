@@ -53,6 +53,22 @@ export interface EditorEdit {
   text: string;
 }
 
+/** What a name is: its type and docs, as markdown. */
+export interface EditorHover {
+  text: string;
+  range?: EditorRange;
+}
+
+/** The function whose call is being typed. */
+export interface EditorSignature {
+  /** `int.add(Int, Int) -> Int` */
+  label: string;
+  documentation?: string;
+  /** Each parameter's place in the label. */
+  parameters: Array<[start: number, end: number]>;
+  activeParameter: number;
+}
+
 export interface GleamEditorOptions {
   /** The native gleam. */
   gleam: string;
@@ -127,6 +143,31 @@ function completionOf(item: unknown, module: EditorModule): EditorCompletion | u
   };
 }
 
+function hoverOf(value: unknown, module: EditorModule): EditorHover | null {
+  if (!isObject(value)) return null;
+  const { contents } = value;
+  const text = textOf(isObject(contents) ? contents.value : contents);
+  if (text === undefined) return null;
+  const range = rangeOf(value.range, module);
+  return { text, ...(range ? { range } : {}) };
+}
+
+const isSpan = (value: unknown): value is [number, number] => Array.isArray(value) && value.length === 2 && value.every((offset) => typeof offset === 'number');
+
+function signatureOf(value: unknown): EditorSignature | null {
+  if (!isObject(value) || !Array.isArray(value.signatures)) return null;
+  const signature: unknown = value.signatures[0];
+  if (!isObject(signature) || typeof signature.label !== 'string') return null;
+  const { label, documentation, parameters } = signature;
+  const docs = textOf(isObject(documentation) ? documentation.value : documentation);
+  return {
+    label,
+    parameters: Array.isArray(parameters) ? parameters.map((parameter: unknown) => (isObject(parameter) ? parameter.label : undefined)).filter(isSpan) : [],
+    activeParameter: typeof value.activeParameter === 'number' ? value.activeParameter : 0,
+    ...(docs === undefined ? {} : { documentation: docs }),
+  };
+}
+
 /** Whether a completion brings in a module of the BEAM: its name after `import`, or an import added with it. */
 const importsBeamModule = ({ label, kind, module, edits }: EditorCompletion): boolean =>
   (kind === MODULE_KIND && BEAM_ONLY_MODULE.test(label)) || (edits.length > 0 && module !== undefined && BEAM_ONLY_MODULE.test(module));
@@ -159,6 +200,18 @@ export class GleamEditorService {
       .map((item) => completionOf(item, answer.module))
       .filter((completion) => completion !== undefined)
       .filter((completion) => (query.target === 'erlang' || !importsBeamModule(completion)) && !(answer.module.isScript && completion.label === TAB_MODULE));
+  }
+
+  /** The type and docs of the name at a place; null when there is none. */
+  async hover(query: EditorQuery): Promise<EditorHover | null> {
+    const answer = await this.#ask('textDocument/hover', query);
+    return answer && hoverOf(answer.result, answer.module);
+  }
+
+  /** The function whose arguments are being typed at a place; null outside a call. */
+  async signature(query: EditorQuery): Promise<EditorSignature | null> {
+    const answer = await this.#ask('textDocument/signatureHelp', query);
+    return answer && signatureOf(answer.result);
   }
 
   /** The installed packages changed, or a change failed half way: the next request has them as they are now. */
