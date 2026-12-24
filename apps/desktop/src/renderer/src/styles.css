@@ -518,12 +518,19 @@ body,
   flex: 1;
   align-items: stretch;
   min-width: 0;
-  padding-right: 8px;
-  /* Tabs that do not fit scroll sideways, by a trackpad or Shift and the
-     wheel. No scrollbar: Windows and Linux would take its height from the tabs. */
+  /* Stays empty however many tabs there are, to drag the window by. */
+  padding-right: 32px;
+  -webkit-app-region: drag;
+}
+
+/* Tabs that do not fit scroll sideways; the new tab button stays beside them.
+   No scrollbar: Windows and Linux would take its height from the tabs. */
+.tab-strip {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
   overflow: auto hidden;
   scrollbar-width: none;
-  -webkit-app-region: drag;
 }
 
 .environment-picker {
@@ -632,8 +639,10 @@ body,
 .tab {
   display: flex;
   align-items: center;
-  min-width: 0;
+  /* A short title is always whole; a long one gives up width down to 150px, then the strip scrolls. */
+  min-width: calc-size(max-content, min(size, 150px));
   max-width: 220px;
+  box-sizing: border-box;
   border-right: 1px solid var(--border);
   color: var(--muted);
   -webkit-app-region: no-drag;
@@ -708,6 +717,7 @@ body,
 }
 
 .tab-new {
+  flex: none;
   margin: 4px;
   border-radius: 4px;
   font-size: 16px;
@@ -716,6 +726,9 @@ body,
 }
 
 .tab-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

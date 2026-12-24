@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, RefObject } from 'react';
 
 import { ENVIRONMENT_LABELS, draftTitle, environmentOf, folderOf } from '../../../shared/drafts.ts';
 import type { StoredDraft } from '../../../shared/drafts.ts';
@@ -88,21 +88,53 @@ function Tab({ draft, active, runStatus, unsaved, onActivate, onClose, onRename 
   );
 }
 
+/** The strip shows the whole active tab: at launch, after a switch, in a narrower window and when the tab's title grows. */
+function useActiveTabInSight(strip: RefObject<HTMLDivElement | null>, activeId: string | null): void {
+  useEffect(() => {
+    const element = strip.current;
+    const activeTab = element?.querySelector('[data-active="true"]');
+    if (!element || !activeTab) return undefined;
+    // The first sizes are reported at once, before the next paint: that is the switch itself.
+    const observer = new ResizeObserver(() => activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    observer.observe(element);
+    observer.observe(activeTab);
+    return () => observer.disconnect();
+  }, [strip, activeId]);
+}
+
+/** A mouse with one wheel scrolls the strip too. Sideways scrolling (a trackpad, Shift and the wheel) is the browser's own. */
+function useWheelScrollsSideways(strip: RefObject<HTMLDivElement | null>): void {
+  useEffect(() => {
+    const element = strip.current;
+    if (!element) return undefined;
+    const onWheel = (event: WheelEvent): void => {
+      if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) element.scrollLeft += event.deltaY;
+    };
+    element.addEventListener('wheel', onWheel, { passive: true });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, [strip]);
+}
+
 export function TabBar({ drafts, activeId, runStatuses, isUnsaved, onActivate, onClose, onCreate, onRename }: TabBarProps) {
+  const strip = useRef<HTMLDivElement>(null);
+  useActiveTabInSight(strip, activeId);
+  useWheelScrollsSideways(strip);
   return (
-    <nav className="tab-bar" role="tablist">
-      {drafts.map((draft) => (
-        <Tab
-          key={draft.id}
-          draft={draft}
-          active={draft.id === activeId}
-          runStatus={runStatuses[draft.id]}
-          unsaved={isUnsaved(draft)}
-          onActivate={() => onActivate(draft.id)}
-          onClose={() => onClose(draft.id)}
-          onRename={(title) => onRename(draft.id, title)}
-        />
-      ))}
+    <nav className="tab-bar">
+      <div className="tab-strip" role="tablist" aria-label="Drafts" ref={strip}>
+        {drafts.map((draft) => (
+          <Tab
+            key={draft.id}
+            draft={draft}
+            active={draft.id === activeId}
+            runStatus={runStatuses[draft.id]}
+            unsaved={isUnsaved(draft)}
+            onActivate={() => onActivate(draft.id)}
+            onClose={() => onClose(draft.id)}
+            onRename={(title) => onRename(draft.id, title)}
+          />
+        ))}
+      </div>
       <button type="button" className="tab-new" data-testid="new-draft" aria-label="New draft" onClick={onCreate}>
         +
       </button>

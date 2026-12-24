@@ -77,7 +77,7 @@ test('should show no scrollbar in the tab bar, with one tab or many', async () =
   const { window } = launched;
   // What a scrollbar takes from the bar's width and height, and what the bar hides below its edge.
   const sizes = () =>
-    window.locator('.tab-bar').evaluate((bar: HTMLElement) => ({
+    window.getByRole('tablist', { name: 'Drafts' }).evaluate((bar: HTMLElement) => ({
       vertical: bar.offsetWidth - bar.clientWidth,
       horizontal: bar.offsetHeight - bar.clientHeight,
       hidden: bar.scrollHeight - bar.clientHeight,
