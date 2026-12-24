@@ -37,7 +37,10 @@ const outputLine = (window: Page, line: number) => window.locator(`[data-testid=
 const activeTab = (window: Page) => window.locator('[data-testid="draft-tab"][data-active="true"]');
 
 test('should stop and run the draft again from the activity bar, with the status on its tab', async ({}, testInfo) => {
-  launched = await launchApp();
+  // Without the loop guard, which ends such a run by itself after a second: a slow machine gets to Stop later than that.
+  profile = mkdtempSync(path.join(os.tmpdir(), 'iskorka-e2e-activity-'));
+  writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ version: 2, loopGuardMode: 'off' }));
+  launched = await launchApp({ userDataDirectory: profile });
   const { window, errors } = launched;
   await window.getByTestId('code-editor').locator('.view-lines').click();
   await window.keyboard.type('for(;;){}');
