@@ -58,6 +58,20 @@ The two targets write a value the same where only the way they store it differs:
 
 Click a list, a record or another value with parts to open it in the inspector.
 
+## Completion and types
+
+The editor knows the code of a Gleam tab, on both targets:
+
+- **Names after a dot:** `list.` lists what the module has, each with its type and docs; `user.` lists the fields of a record.
+- **Names in reach:** your variables, functions and types, and those of modules you have not imported yet. Picking `dict.new` also adds `import gleam/dict`; one Undo takes both back.
+- **Imports:** `import ` lists the modules of the standard library and of the installed packages, and `import gleam/list.{` what the module has. On JavaScript, `gleam/erlang/…` and `gleam/otp/…` are not offered, as calling them does not compile there.
+- **Types:** rest the pointer on a name to see its type and docs, with a link to HexDocs.
+- **Calls:** inside the parentheses of a call you see its arguments, the one you are typing marked.
+
+An installed package shows up as soon as it is installed. All this comes from the language server of the `gleam` the app carries: it runs on your computer, needs no Elixir and never uses the network. It works on code that is not finished; while a line elsewhere in the tab cannot be read at all, some names and types may be missing.
+
+The server reads its own copy of the packages, `gleam-editor` in the app's profile. Your folders and files are left alone.
+
 ## Errors and warnings
 
 The compiler's errors and warnings are underlined on your lines. The text under an error is the compiler's own. Two warnings are left out because the script makes them so:

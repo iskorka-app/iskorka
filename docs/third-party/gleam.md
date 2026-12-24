@@ -2,7 +2,7 @@
 
 Gleam tabs run on vendored files: `packages/engine-gleam/vendor/`, and `Resources/gleam/` in the built app. `scripts/vendor-gleam.mjs` puts them there and checks every download against a pinned sha256. The license texts are in the same place, in `licences/`, and go into the build.
 
-The official `gleam` executable, which installs Hex packages for Gleam tabs, is not in git: there is one per platform, ~25 MB each. `scripts/fetch-gleam.mjs` downloads the release archive of a platform, checks it against the sha256 pinned in `vendor/manifest.json` (`nativeGleam`, written by `scripts/vendor-gleam.mjs` with the compiler of the same version) and unpacks it into `packages/engine-gleam/native/<platform>-<arch>/`. Every app build puts its own platform's in `Resources/gleam-bin/` (`apps/desktop/build/after-pack.mjs`).
+The official `gleam` executable, which installs Hex packages for Gleam tabs and is their language server (`gleam lsp`), is not in git: there is one per platform, ~25 MB each. `scripts/fetch-gleam.mjs` downloads the release archive of a platform, checks it against the sha256 pinned in `vendor/manifest.json` (`nativeGleam`, written by `scripts/vendor-gleam.mjs` with the compiler of the same version) and unpacks it into `packages/engine-gleam/native/<platform>-<arch>/`. Every app build puts its own platform's in `Resources/gleam-bin/` (`apps/desktop/build/after-pack.mjs`).
 
 | What | Version | Source | License | File in `licences/` |
 |---|---|---|---|---|
