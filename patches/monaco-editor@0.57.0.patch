@@ -1,5 +1,5 @@
 diff --git a/esm/vs/editor/browser/viewParts/contentWidgets/contentWidgets.js b/esm/vs/editor/browser/viewParts/contentWidgets/contentWidgets.js
-index 777019eb1a3d8ef5d848ec344e792888cb0aa46d..a06d8533de05fb0fa438a1ed95ac5db45dd95e73 100644
+index 777019eb1a3d8ef5d848ec344e792888cb0aa46d..7a05835b9891f3352f117bca4e0f14a0b0466383 100644
 --- a/esm/vs/editor/browser/viewParts/contentWidgets/contentWidgets.js
 +++ b/esm/vs/editor/browser/viewParts/contentWidgets/contentWidgets.js
 @@ -188,10 +188,9 @@ class Widget {
@@ -15,7 +15,17 @@ index 777019eb1a3d8ef5d848ec344e792888cb0aa46d..a06d8533de05fb0fa438a1ed95ac5db4
              : this._contentWidth);
      }
      setPosition(primaryAnchor, secondaryAnchor, preference, affinity) {
-@@ -262,7 +261,9 @@ class Widget {
+@@ -237,7 +236,8 @@ class Widget {
+         const LEFT_PADDING = 15;
+         const RIGHT_PADDING = 15;
+         // Initially, the limits are defined as the dom node limits
+-        const MIN_LIMIT = Math.max(LEFT_PADDING, domNodePosition.left - width);
++        // Iskorka: nor over what is to the left of the editor.
++        const MIN_LIMIT = Math.max(LEFT_PADDING, domNodePosition.left);
+         const MAX_LIMIT = Math.min(domNodePosition.left + domNodePosition.width + width, windowSize.width - RIGHT_PADDING);
+         const elDocument = this._viewDomNode.domNode.ownerDocument;
+         const elWindow = elDocument.defaultView;
+@@ -262,7 +262,9 @@ class Widget {
          const elWindow = elDocument.defaultView;
          const absoluteAboveTop = domNodePosition.top + aboveTop - (elWindow?.scrollY ?? 0);
          const absoluteBelowTop = domNodePosition.top + belowTop - (elWindow?.scrollY ?? 0);

@@ -91,6 +91,11 @@ body,
   min-height: 0;
 }
 
+/* Monaco sets its widest width without its border and padding: in narrow code it would reach over the output. */
+.code-editor .parameter-hints-widget {
+  box-sizing: border-box;
+}
+
 /* Inline mode: output without a line sits under the editor instead of in the pane. */
 .output-footer {
   max-height: 30vh;

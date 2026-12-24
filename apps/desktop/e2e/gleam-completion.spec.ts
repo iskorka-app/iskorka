@@ -128,41 +128,79 @@ test('should show the signature of the call being typed, with the argument at th
   expect(errors).toEqual([]);
 });
 
-test("should keep the list, its docs, types and signatures off the output beside the code", async ({}, testInfo) => {
-  // A long line, so each of them opens near the output and has the most reason to reach over it.
-  const start = 'let a_rather_long_name_to_the_left = ';
-  const { window: page, errors } = await launchGleam(`import gleam/list\n\n${start}list.fold_until([1, 2], 0, fn(a, _) { list.Stop(a) })\n`);
-  const editor = page.getByTestId('code-editor');
-  const rightOf = async (selector: string): Promise<number> => {
-    const boxes = await page.locator(selector).filter({ visible: true }).evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect().right));
-    if (boxes.length === 0) throw new Error(`${selector} is not shown`);
-    return Math.max(...boxes);
-  };
-  const { edge, start: left } = await editor.evaluate((pane) => ({ edge: pane.getBoundingClientRect().right, start: pane.getBoundingClientRect().left }));
+test("should show the run's error on hover together with the type", async () => {
+  const { window: page, errors } = await launchGleam('import gleam/list\nlist.reverse(1)');
+  await expect(outputLine(page, 2).getByTestId('line-error')).toContainText('Type mismatch', { timeout: 15_000 });
 
   await expect(async () => {
     await page.mouse.move(0, 0);
-    await editor.locator('.view-line').filter({ hasText: 'fold_until' }).getByText('fold_until').first().hover({ force: true });
-    await expect(page.locator('.monaco-hover').filter({ hasText: 'ContinueOrStop' }).first()).toBeVisible({ timeout: 2000 });
+    await page.getByTestId('code-editor').locator('.view-line').filter({ hasText: 'list.reverse' }).getByText('reverse').first().hover({ force: true });
+    await expect(page.locator('.monaco-hover').filter({ hasText: 'Type mismatch' }).filter({ hasText: 'HexDocs' }).first()).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 15_000 });
-  expect(await rightOf('.monaco-hover')).toBeLessThanOrEqual(edge);
-  // Nor over the activity bar on the other side.
-  expect(await page.locator('.monaco-hover').filter({ visible: true }).first().evaluate((hover) => hover.getBoundingClientRect().left)).toBeGreaterThanOrEqual(left);
-  await testInfo.attach('hover', { body: await page.screenshot(), contentType: 'image/png' });
-  await page.mouse.move(0, 0);
-
-  await typeAtEnd(page, `${start}list.`);
-  await expect(suggestion(page, 'list.append').first()).toBeVisible({ timeout: 15_000 });
-  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+I' : 'Control+I');
-  await expect(page.locator('.suggest-details').first()).toBeVisible();
-  await expect.poll(() => rightOf('.suggest-widget')).toBeLessThanOrEqual(edge);
-  await expect.poll(() => rightOf('.suggest-details-container')).toBeLessThanOrEqual(edge);
-  await testInfo.attach('list and docs', { body: await page.screenshot(), contentType: 'image/png' });
-
-  await page.keyboard.press('Escape');
-  await page.keyboard.type('fold_until([1, 2], ');
-  await expect(page.locator('.parameter-hints-widget.visible')).toBeVisible();
-  await expect.poll(() => rightOf('.parameter-hints-widget')).toBeLessThanOrEqual(edge);
-  await testInfo.attach('signature', { body: await page.screenshot(), contentType: 'image/png' });
   expect(errors).toEqual([]);
 });
+
+test('should start a new line on Enter when the list has only what is typed already', async () => {
+  const { window: page, errors } = await launchGleam('');
+
+  await typeAtEnd(page, 'import gleam/list');
+  await expect(suggestion(page, 'gleam/list').first()).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('1 + 1');
+
+  await expect(outputLine(page, 2)).toHaveText('2', { timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+/** How far the pane splitter is dragged for code at its narrowest: past the left edge of the window. */
+const NARROWEST = 0;
+
+for (const width of ['as it opens', 'at its narrowest'] as const) {
+  test(`should keep the list, its docs, types and signatures inside the code, ${width}`, async ({}, testInfo) => {
+    // A long line, so each of them opens near the output and has the most reason to reach over it.
+    const start = 'let a_rather_long_name_to_the_left = ';
+    const { window: page, errors } = await launchGleam(`import gleam/list\n\nlist.fold_until([1, 2], 0, fn(a, _) { list.Stop(a) })\n`);
+    const editor = page.getByTestId('code-editor');
+    if (width === 'at its narrowest') {
+      const splitter = await page.locator('.pane-splitter').first().boundingBox();
+      if (!splitter) throw new Error('no splitter between the code and the output');
+      const y = splitter.y + splitter.height / 2;
+      await page.mouse.move(splitter.x + splitter.width / 2, y);
+      await page.mouse.down();
+      await page.mouse.move(NARROWEST, y, { steps: 5 });
+      await page.mouse.up();
+    }
+    const code = await editor.evaluate((pane) => ({ left: pane.getBoundingClientRect().left, right: pane.getBoundingClientRect().right }));
+    const expectInside = (selector: string): Promise<void> =>
+      expect(async () => {
+        const boxes = await page.locator(selector).filter({ visible: true }).evaluateAll((parts) => parts.map((part) => ({ left: part.getBoundingClientRect().left, right: part.getBoundingClientRect().right })));
+        expect(boxes.length).toBeGreaterThan(0);
+        expect(Math.min(...boxes.map(({ left }) => left))).toBeGreaterThanOrEqual(code.left);
+        expect(Math.max(...boxes.map(({ right }) => right))).toBeLessThanOrEqual(code.right);
+      }).toPass({ timeout: 5000 });
+
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await editor.locator('.view-line').filter({ hasText: 'fold_until' }).getByText('fold_until').first().hover({ force: true });
+      await expect(page.locator('.monaco-hover').filter({ hasText: 'ContinueOrStop' }).first()).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
+    await expectInside('.monaco-hover');
+    await testInfo.attach('hover', { body: await page.screenshot(), contentType: 'image/png' });
+    await page.mouse.move(0, 0);
+
+    await typeAtEnd(page, `${start}list.`);
+    await expect(suggestion(page, 'list.append').first()).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+I' : 'Control+I');
+    await expect(page.locator('.suggest-details').first()).toBeVisible();
+    await expectInside('.suggest-widget');
+    await expectInside('.suggest-details-container');
+    await testInfo.attach('list and docs', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('fold_until([1, 2], ');
+    await expect(page.locator('.parameter-hints-widget.visible')).toBeVisible();
+    await expectInside('.parameter-hints-widget');
+    await testInfo.attach('signature', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+}

@@ -43,7 +43,8 @@ const itemOf = (completion: EditorCompletion, word: monaco.IRange): monaco.langu
   kind: KINDS[completion.kind] ?? CompletionItemKind.Text,
   insertText: completion.text,
   range: completion.range ? rangeOf(completion.range) : word,
-  additionalTextEdits: completion.edits.map(({ range, text }) => ({ range: rangeOf(range), text })),
+  // Absent, not empty: with any, Enter always takes the suggestion, even one that is typed in full already.
+  ...(completion.edits.length === 0 ? {} : { additionalTextEdits: completion.edits.map(({ range, text }) => ({ range: rangeOf(range), text })) }),
   ...(completion.detail === undefined ? {} : { detail: completion.detail }),
   ...(completion.documentation === undefined ? {} : { documentation: { value: completion.documentation } }),
   ...(completion.sortText === undefined ? {} : { sortText: completion.sortText }),
