@@ -15,6 +15,7 @@
     "./record-labels": "./src/record-labels.ts",
     "./run-worker": "./src/run-worker.ts",
     "./native-gleam": "./src/native-gleam.ts",
+    "./editor-service": "./src/editor-service.ts",
     "./built-packages": "./src/built-packages.ts",
     "./beam-packages": "./src/beam-packages.ts"
   },

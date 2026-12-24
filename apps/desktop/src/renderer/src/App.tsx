@@ -20,6 +20,7 @@ import { CodeEditor } from './editor/CodeEditor.tsx';
 import type { CodeEditorControls } from './editor/CodeEditor.tsx';
 import { FormatNotice } from './editor/FormatNotice.tsx';
 import { formatWithPrettier, prettierOptionsOf } from './editor/prettier.ts';
+import { registerGleamEditor } from './editor/gleam-editor.ts';
 import { insertSnippet, registerSnippetCompletions } from './editor/snippets.ts';
 import { applyEditorKeybindings } from './editor/keybindings.ts';
 import type { monaco } from './editor/monaco.ts';
@@ -120,6 +121,16 @@ export function App() {
   useEffect(() => {
     const completions = registerSnippetCompletions(() => snippetsRef.current);
     return () => completions.dispose();
+  }, []);
+  // Names, types and docs in Gleam tabs; a tab's target says which modules it can use.
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+  useEffect(() => {
+    const gleamEditor = registerGleamEditor((draftId) => {
+      const draft = draftsRef.current.current()?.open.find(({ id }) => id === draftId);
+      return draft ? environmentOf(draft) : null;
+    });
+    return () => gleamEditor.dispose();
   }, []);
   const [newSnippet, setNewSnippet] = useState<NewSnippet | null>(null);
   const [hasSelection, setHasSelection] = useState(false);

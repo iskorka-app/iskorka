@@ -1,5 +1,5 @@
 // First: its error listeners must be in place before any other module runs.
-import { guardedOn, markStarted, registerMainErrorsIpc, reportMainError } from './main-errors.ts';
+import { guardedOn, logMainError, markStarted, registerMainErrorsIpc, reportMainError } from './main-errors.ts';
 
 import { BrowserWindow, Menu, app, clipboard, dialog, ipcMain, nativeTheme, net, protocol, session } from 'electron';
 import type { WebContents, WebFrameMain } from 'electron';
@@ -7,11 +7,12 @@ import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { GleamEditorService } from '@iskorka/engine-gleam/editor-service';
 import { vendorLayout, vendoredPackageVersions } from '@iskorka/engine-gleam/vendor';
 import type { VendorManifest } from '@iskorka/engine-gleam/vendor';
 import { readPackageTypes } from '@iskorka/engine-js/package-types';
 
-import { DRAFT_ID_PATTERN, DRAFTS_LOAD_CHANNEL, DRAFTS_SAVE_CHANNEL, DRAFTS_SAVE_NOW_CHANNEL, MAX_PATH_LENGTH, isCodeFile, isEnvironment } from '../shared/drafts.ts';
+import { DRAFTS_LOAD_CHANNEL, DRAFTS_SAVE_CHANNEL, DRAFTS_SAVE_NOW_CHANNEL, MAX_PATH_LENGTH, isCodeFile, isDraftId, isEnvironment } from '../shared/drafts.ts';
 import {
   CONFIRM_UNSAVED_CHANNEL,
   FILE_OPEN_CHANNEL,
@@ -109,15 +110,18 @@ import {
   broadcastEnvironment,
   connectEngineHost,
   disconnectEngineHost,
+  gleamEditorRoot,
   gleamExecutable,
   gleamPackagesRoot,
   gleamVendorRoot,
   killAllEngineHosts,
   placeRunnerPage,
+  onLastGleamHostGone,
   reloadGleamPackages,
 } from './engine-hosts.ts';
 import { GleamPackageStore } from './gleam-packages.ts';
 import type { ErlangToolchain } from './gleam-packages.ts';
+import { registerGleamEditorIpc } from './gleam-editor-ipc.ts';
 import { registerGleamPackagesIpc } from './gleam-packages-ipc.ts';
 import { HEX_API, HexSearch } from './hex-search.ts';
 import type { BeamLaunchAnswer } from './engine-hosts.ts';
@@ -232,10 +236,6 @@ function reportSaveFailure(contents: WebContents, result: SaveResult): SaveResul
 
 function isHexColor(value: unknown): value is string {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
-}
-
-function isDraftId(value: unknown): value is string {
-  return typeof value === 'string' && DRAFT_ID_PATTERN.test(value);
 }
 
 /** A chosen working folder that still exists; anything else falls back to the draft's own folder. */
@@ -492,6 +492,7 @@ function beamRunnerSources(): string {
 /** Finds and builds what Elixir tabs run on; set at startup. */
 let beamService: BeamService | null = null;
 let gleamPackageStore: GleamPackageStore | null = null;
+let gleamEditor: GleamEditorService | null = null;
 
 /** Why an Elixir tab has no runner, in the words the tab shows. */
 function beamUnavailable(status: BeamStatus): string {
@@ -833,6 +834,16 @@ void app.whenReady().then(() => {
   registerEnvironmentIpc(environment, installer);
   registerPackagesIpc(installer, draftsStore);
   const gleamManifest: VendorManifest = JSON.parse(readFileSync(vendorLayout(gleamVendorRoot()).manifest, 'utf8'));
+  const editorService = new GleamEditorService({
+    gleam: gleamExecutable(),
+    folder: gleamEditorRoot(),
+    packages: gleamPackagesRoot(),
+    vendor: vendorLayout(gleamVendorRoot()),
+    onProblem: (message) => logMainError(new Error(message), 'gleam:editor'),
+  });
+  gleamEditor = editorService;
+  onLastGleamHostGone(() => void editorService.stop());
+  registerGleamEditorIpc(editorService, isTrustedSender);
   const gleamPackages = new GleamPackageStore({
     root: gleamPackagesRoot(),
     gleam: gleamExecutable(),
@@ -840,7 +851,11 @@ void app.whenReady().then(() => {
     environment: () => environment.load().then(() => environment.variables()),
     ...gleamLocalPackages(),
     erlang: readyErlangToolchain,
-    onProgress: (progress) => sendToAllWindows(GLEAM_PACKAGES_PROGRESS_CHANNEL, progress),
+    onProgress: (progress) => {
+      // Over, with or without success: the editor reads the packages as they are now.
+      if (progress === null) void editorService.packagesChanged();
+      sendToAllWindows(GLEAM_PACKAGES_PROGRESS_CHANNEL, progress);
+    },
   });
   gleamPackageStore = gleamPackages;
   // A build the last quit cut short is done again; Gleam tabs that ran without it run again.
@@ -865,6 +880,7 @@ app.on('will-quit', () => {
   killAllEngineHosts();
   packageInstaller?.stop();
   gleamPackageStore?.stop();
+  void gleamEditor?.stop();
 });
 
 app.on('window-all-closed', () => {

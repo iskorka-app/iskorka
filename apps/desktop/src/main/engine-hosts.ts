@@ -63,6 +63,9 @@ export const gleamExecutable = (): string =>
 /** The Hex packages of Gleam tabs: a Gleam project in the profile (main/gleam-packages.ts). */
 export const gleamPackagesRoot = (): string => path.join(app.getPath('userData'), GLEAM_PACKAGES_DIRECTORY);
 
+/** The language server's project: beside the packages, whose relative paths it shares (engine-gleam, editor-project.ts). */
+export const gleamEditorRoot = (): string => path.join(app.getPath('userData'), 'gleam-editor');
+
 interface GleamCompilerProcess {
   process: UtilityProcess;
   /** The Gleam hosts with a port to it. */
@@ -102,6 +105,12 @@ export function reloadGleamPackages(): Promise<void> {
 
 /** The hosts of Gleam tabs: if a compiler that worked dies, each gets a port to a new one. */
 const gleamHosts = new Set<UtilityProcess>();
+let lastGleamHostGone = (): void => undefined;
+
+/** Calls `listener` whenever the last Gleam tab's host has ended: what serves only Gleam tabs may end too. */
+export function onLastGleamHostGone(listener: () => void): void {
+  lastGleamHostGone = listener;
+}
 
 function startGleamCompiler(): GleamCompilerProcess {
   const compilerProcess = utilityProcess.fork(gleamCompilerHostPath, [], { serviceName: 'iskorka-gleam-compiler' });
@@ -418,6 +427,7 @@ function attachGleamCompiler({ process: host, onExit }: EngineHost): Electron.Me
   onExit.push(() => {
     gleamHosts.delete(host);
     releaseGleamCompiler(host);
+    if (gleamHosts.size === 0) lastGleamHostGone();
   });
   host.on('message', (request: CompilerRequest) => {
     if (request.type === 'compiler-request') sendGleamCompilerPort(host);

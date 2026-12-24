@@ -194,6 +194,7 @@ export function normalizeLogpoints(lines: Iterable<number>): number[] {
 
 /** Draft ids name working directories, so they are restricted to a safe alphabet. */
 export const DRAFT_ID_PATTERN = /^[a-z0-9-]{1,64}$/;
+export const isDraftId = (value: unknown): value is string => typeof value === 'string' && DRAFT_ID_PATTERN.test(value);
 
 const TITLE_MAX_LENGTH = 30;
 export const UNTITLED = 'Untitled';

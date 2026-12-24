@@ -86,6 +86,8 @@ const sameLines = (a: readonly number[], b: readonly number[]): boolean => a.len
 // JSX in both JS languages, so .tsx and .jsx; Elixir is .exs, Gleam .gleam.
 const MODEL_EXTENSIONS: Readonly<Record<Language, string>> = { typescript: 'tsx', javascript: 'jsx', elixir: 'exs', gleam: 'gleam' };
 const modelUri = (draftId: string, language: Language) => monaco.Uri.parse(`file:///drafts/${draftId}.${MODEL_EXTENSIONS[language]}`);
+/** The draft a model shows, from the URI `modelUri` gave it. */
+export const draftIdOfModel = (model: monaco.editor.ITextModel): string => model.uri.path.replace(/^\/drafts\//, '').replace(/\.[a-z]+$/, '');
 
 /** Elixir and Gleam models need none of the JS typings: no React types to load, no package imports to look up. */
 const NO_PACKAGE_TYPINGS: PackageTypingsTracker = { refresh: () => undefined, dispose: () => undefined };

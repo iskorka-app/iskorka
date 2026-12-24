@@ -19,6 +19,8 @@ import {
 } from '../shared/snippets.ts';
 import type { Snippet, SnippetsExportResult, SnippetsImportResult, SnippetsResult } from '../shared/snippets.ts';
 import type { PrettierConfig } from '../shared/formatting.ts';
+import { GLEAM_EDITOR_COMPLETE_CHANNEL } from '../shared/gleam-editor.ts';
+import type { EditorCompletion } from '../shared/gleam-editor.ts';
 import {
   APP_INFO_CHANNEL,
   APP_MENU_CHANNEL,
@@ -193,6 +195,7 @@ const api: IskorkaApi = {
   removeGleamPackages: (names) => ipcRenderer.invoke(GLEAM_PACKAGES_REMOVE_CHANNEL, names) as Promise<GleamPackagesResult>,
   searchGleamPackages: (text) => ipcRenderer.invoke(GLEAM_PACKAGES_SEARCH_CHANNEL, text) as Promise<GleamSearchResult>,
   gleamPackageVersions: (name) => ipcRenderer.invoke(GLEAM_PACKAGES_VERSIONS_CHANNEL, name) as Promise<GleamVersionsResult>,
+  completeGleam: (request) => ipcRenderer.invoke(GLEAM_EDITOR_COMPLETE_CHANNEL, request) as Promise<EditorCompletion[]>,
   onGleamPackagesChange: (listener) => {
     const handler = (_event: IpcRendererEvent, installed: GleamPackage[]): void => listener(installed);
     ipcRenderer.on(GLEAM_PACKAGES_CHANGED_CHANNEL, handler);

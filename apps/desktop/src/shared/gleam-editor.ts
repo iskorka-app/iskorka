@@ -1,0 +1,24 @@
+import type { CompileTarget } from '@iskorka/engine-gleam/compiler';
+import type { EditorPosition } from '@iskorka/engine-gleam/editor-service';
+
+import type { Environment } from './drafts.ts';
+
+// What the editor of a Gleam tab asks about its code: the renderer asks main,
+// main asks the language server of the app's gleam. No answer is an empty
+// one; errors in the code are the run's to show.
+
+/** Renderer → main: what can be typed at a place in a Gleam tab (payload: GleamEditorRequest). */
+export const GLEAM_EDITOR_COMPLETE_CHANNEL = 'gleam-editor:complete';
+
+export type { EditorCompletion, EditorRange } from '@iskorka/engine-gleam/editor-service';
+
+/** A place in a tab's code, both as the language server counts: from 0, in UTF-16 code units. */
+export interface GleamEditorRequest {
+  draftId: string;
+  source: string;
+  position: EditorPosition;
+  target: CompileTarget;
+}
+
+/** The target of a Gleam tab; JavaScript for one that has none. */
+export const gleamTargetOf = (environment: Environment | null): CompileTarget => (environment === 'gleam-beam' ? 'erlang' : 'javascript');

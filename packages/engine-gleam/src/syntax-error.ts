@@ -2,6 +2,7 @@ import type { SerializedError } from '@iskorka/engine-js/worker-messages';
 
 import type { CompileResult } from './compiler.ts';
 import { parseCompilerReport, reportText } from './diagnostics.ts';
+import { DEFINITION, ITEM_START } from './item-lines.ts';
 import type { ScriptParser } from './script-parser.ts';
 
 // Code the script parser cannot read (found in the manual check of Gleam,
@@ -21,10 +22,6 @@ export interface SyntaxProbe {
   lastLine: number;
 }
 
-/** A line that may start a top-level item: not indented, and not going on with the line before. */
-const ITEM_START = /^[^\s})\]|.,]/;
-/** What starts a definition rather than a script line. */
-const DEFINITION = /^(?:pub\b|import\b|type\b|const\b|@|fn\s+[a-z_])/;
 /** Blank lines and comments before an item. */
 const LEADING_SPACE = /^(?:\s|\/\/.*)*/;
 /** Each candidate start costs a parse of the code before it. */
