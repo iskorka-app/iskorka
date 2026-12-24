@@ -61,6 +61,15 @@ describe('Gleam code that does not parse', () => {
     expect(error).toMatchObject({ line: 1, column: 12 });
   });
 
+  it('should say what is missing after a dot, which the compiler reads on past', async () => {
+    const field = await syntaxError('import gleam/list\nlet users = [1]\nusers |> list.map(fn(u) { u. })');
+    expect(field).toMatchObject({ line: 3, message: 'A name is missing after `u.`' });
+
+    expect(await syntaxError('import gleam/list\nlist.')).toMatchObject({ line: 2, message: 'A name is missing after `list.`' });
+    expect(await syntaxError('import gleam/list\nlist.\nlet a = 1')).toMatchObject({ line: 2, message: 'A name is missing after `list.`' });
+    expect(await syntaxError('fn f(x) {\n  x.\n}\nf(1)', 'erlang')).toMatchObject({ line: 2, message: 'A name is missing after `x.`' });
+  });
+
   it('should keep its own words where the compiler points past the end of the tab', async () => {
     const error = await syntaxError('let a = [1, 2');
     expect(error).toMatchObject({ kind: 'syntax', name: 'Gleam', message: 'The code ends before it is complete', line: 1 });

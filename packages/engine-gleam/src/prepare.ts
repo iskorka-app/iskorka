@@ -28,12 +28,19 @@ export interface PrepareOptions {
   logpoints?: readonly number[];
 }
 
+/** `u.` with no name after the dot, where the parser stops; the compiler reads on past it and says nothing of it. */
+function missingName(source: string, offset: number): string | undefined {
+  const before = source[offset] === '.' ? /[a-z_]\w*$/.exec(source.slice(0, offset))?.[0] : undefined;
+  return before && `A name is missing after \`${before}.\``;
+}
+
 function parseError(source: string, offset: number | null): SerializedError {
   const at = offset ?? source.length;
   const before = source.slice(0, at);
   const line = before.split('\n').length;
   const column = at - (before.lastIndexOf('\n') + 1);
-  return { kind: 'syntax', name: 'Gleam', message: offset === null ? 'The code ends before it is complete' : 'Gleam cannot read the code from here', line, column };
+  const message = offset === null ? 'The code ends before it is complete' : (missingName(source, offset) ?? 'The code cannot be read from here');
+  return { kind: 'syntax', name: 'Gleam', message, line, column };
 }
 
 /** The compiler died: that says nothing about the code, so it is not the code's error. */
