@@ -112,6 +112,17 @@ test("should carry a native gleam that runs, of the vendored compiler's version"
   expect(execFileSync(gleam, ['--version'], { encoding: 'utf8' }).trim()).toBe(`gleam ${version}`);
 });
 
+// The language server is that gleam too, and its project is made of the vendored sources.
+test('should complete names in a Gleam tab with the gleam it carries', async () => {
+  const { window: page, errors } = await launchPackaged('import gleam/list\n', 'gleam-js');
+  const labels = await page.evaluate(async () => {
+    const completions = await window.iskorka.completeGleam({ draftId: 'any', source: 'import gleam/list\nlist.', position: { line: 1, character: 5 }, target: 'javascript' });
+    return completions.map(({ label }) => label);
+  });
+  expect(labels).toContain('list.map');
+  expect(errors).toEqual([]);
+});
+
 // The one test where an install from hex.pm reaches a value in a tab: the
 // gleam the app carries adds the package to the profile's store, builds it,
 // and the tab runs again with it.

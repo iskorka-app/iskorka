@@ -19,6 +19,7 @@ const perf = { record: createPerfRecorder(APP_PERF_RUN, process.env[RUN_ID_ENV] 
 const DOCUMENT_END_KEY = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
 
 const EDIT_SAMPLES = 5;
+const COMPLETION_SAMPLES = 10;
 const STARTUP_REPETITIONS = 3;
 /** Edits for the compiler's memory: as many runs as a few minutes of typing. */
 const MEMORY_EDITS = 100;
@@ -101,6 +102,54 @@ for (const lineCount of [20, 300]) {
     perf.record({ name: `edit to value, ${lineCount}-line Gleam tab`, unit: 'ms', samples, budget: 100 });
   });
 }
+
+/** From the key that asks for names to the list on screen, on the page's own clock. */
+async function measureKeyToList(page: Page, key: string): Promise<number> {
+  await page.evaluate(() => {
+    const probe = window as Window & { keyToList?: Promise<number> };
+    probe.keyToList = new Promise((resolve) => {
+      window.addEventListener(
+        'keydown',
+        () => {
+          const pressedAt = performance.now();
+          const look = (): void => {
+            if (document.querySelector('.suggest-widget.visible .monaco-list-row')) resolve(performance.now() - pressedAt);
+            else requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+        },
+        { capture: true, once: true },
+      );
+    });
+  });
+  await page.keyboard.press(key);
+  return page.evaluate(() => (window as Window & { keyToList?: Promise<number> }).keyToList ?? Promise.reject(new Error('no key was pressed')));
+}
+
+// `list.` answers with one module's names, a bare letter with every name of
+// every module: the longest list there is. The first request also starts the
+// language server, so it is a measure of its own. Most of the time is the
+// editor's: the request takes 12 ms after the dot and 26 ms for a letter, and
+// a JS tab's list after `Math.` takes 115 ms (Apple Silicon, 2026-12-24).
+test('completion list in a Gleam tab', async () => {
+  const { window } = await launchIn(seedGleam(gleamDrafts(1, 'import gleam/list\n')));
+  await window.getByTestId('code-editor').locator('.view-lines').click();
+  await window.keyboard.press(DOCUMENT_END_KEY);
+  const measured: Record<'first' | 'module' | 'letter', number[]> = { first: [], module: [], letter: [] };
+  for (let sample = 0; sample <= COMPLETION_SAMPLES; sample += 1) {
+    await window.keyboard.type('list');
+    await window.keyboard.press('Escape');
+    measured[sample === 0 ? 'first' : 'module'].push(await measureKeyToList(window, '.'));
+    await window.keyboard.press('Escape');
+    await window.keyboard.press('Enter');
+    measured.letter.push(await measureKeyToList(window, 'l'));
+    await window.keyboard.press('Escape');
+    await window.keyboard.press('Enter');
+  }
+  perf.record({ name: 'first completion list, Gleam tab', unit: 'ms', samples: measured.first, budget: 1000, note: 'starts the language server' });
+  perf.record({ name: 'dot to completion list, Gleam tab', unit: 'ms', samples: measured.module, budget: 200 });
+  perf.record({ name: 'letter to completion list, Gleam tab', unit: 'ms', samples: measured.letter, budget: 350, note: 'every name of every module' });
+});
 
 test('Stop of endless recursion in a Gleam tab', async () => {
   const { window } = await launchIn(seedGleam(gleamDrafts(1, 'fn forever(n) { forever(n + 1) }\nforever(0)')));
