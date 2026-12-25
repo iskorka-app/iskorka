@@ -76,7 +76,8 @@ E2E and perf start the app in an invisible window: transparent, never focused, w
 1. Raise `version` in `apps/desktop/package.json`.
 2. Run the `release` workflow. It builds every platform, starts each packaged app under test and puts the files into a draft release whose tag will point at the built commit.
 3. Write the release notes and publish the draft. Publishing creates the tag; the install script and the apps' update checks see only published releases.
-4. Run the `update-check` workflow with the previous version. It installs that version on Windows and Linux and checks that it updates itself to the new one.
+4. Update the site where the release changes what it says: the features and their pictures in `apps/site/public/features.html`, and what is no longer Soon. A push to main publishes it ([apps/site](apps/site/README.md)).
+5. Run the `update-check` workflow with the previous version. It installs that version on Windows and Linux and checks that it updates itself to the new one.
 
 ## npm packages
 
