@@ -6,7 +6,8 @@
  * Last updated: 2026-11-30 (the carousel's videos: load, size, bar as long as the video, plays, advances; nothing
  *   plays or loads under reduced motion; the server answers Range requests like a real host. Then the Features page
  *   too, and links between the pages; then the Features page's recordings; then the link preview tags and og.png;
- *   2026-12-16: pages by their addresses without .html, a canonical link, the old features.html address still opens)
+ *   2026-12-16: pages by their addresses without .html, a canonical link, the old features.html address still opens;
+ *   2026-12-25: the line with the latest release)
  * Status: active
  *
  * Purpose:
@@ -15,7 +16,8 @@
  *   decoded, the install command right and not cut off, every link to the site's files loads, none to a .html
  *   address (/features, not features.html), and every #part exists, and the link preview: og:url and og:image on the
  *   install command's domain, og:url without .html and the same as the canonical link, og.png a PNG of the declared
- *   1200 x 630, the large card. Then, on the landing, clicks Copy and checks the whole command was copied (into a stub: no clipboard is touched)
+ *   1200 x 630, the large card. The line with the latest release is either empty and hidden, as in the repository, or
+ *   filled by stamp-release.mjs, with its link leading to the version it names, and the same on both pages. Then, on the landing, clicks Copy and checks the whole command was copied (into a stub: no clipboard is touched)
  *   and that install.sh is served. Then the carousel: each video loads at 1200 x 934 with its poster, each of its
  *   sources (MP4 and WebM) on its own too, its language's bar lasts as long as it does, the active one plays, a
  *   click starts another while the bar holds under the pointer, and the end of the bar moves to the next slide.
@@ -76,6 +78,7 @@ const TYPES = {
   '.webm': 'video/webm',
 };
 const INSTALL_COMMAND = /^curl -fsSL https:\/\/[a-z0-9.-]+\/install\.sh \| sh$/;
+const RELEASE_LINE = /^Version (\d+\.\d+\.\d+), [A-Z][a-z]+ \d{1,2}, \d{4}\. What’s new$/;
 const SLIDE = { width: 1200, height: 934 };
 // The size of og.png, the size link previews ask for.
 const PREVIEW = { width: 1200, height: 630 };
@@ -224,6 +227,22 @@ async function previewProblems(page, command) {
   return found;
 }
 
+/** The latest release's line: empty and hidden, or shown with a link to the notes of the version it names. */
+async function releaseLine(page) {
+  const lines = await page.evaluate(() => [...document.querySelectorAll('[data-latest-release]')].map((line) => ({
+    text: line.textContent, shown: line.checkVisibility(), href: line.querySelector('a')?.href,
+  })));
+  if (lines.length !== 1) return { found: [`${lines.length} lines for the latest release, not 1`] };
+  const [{ text, shown, href }] = lines;
+  if (!text) return { text, found: shown ? ['the empty line for the latest release is not hidden'] : [] };
+  const version = RELEASE_LINE.exec(text)?.[1];
+  const found = [];
+  if (!version) found.push(`the latest release's line looks wrong: ${JSON.stringify(text)}`);
+  if (!shown) found.push('the latest release is filled in but hidden');
+  if (version && href !== `https://github.com/iskorka-app/iskorka/releases/tag/v${version}`) found.push(`"What’s new" of ${version} leads to ${href}`);
+  return { text, found };
+}
+
 const browser = await chromium.launch(process.env.SHELL_EXE ? { executablePath: process.env.SHELL_EXE } : {});
 try {
   const tab = await browser.newPage({ viewport: { width: WIDTHS[0], height: 900 } });
@@ -232,6 +251,7 @@ try {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { window.copiedText = text; } } });
   });
   watch(tab);
+  const releaseLines = [];
   for (const page of PAGES) {
     await tab.goto(`${origin}/${page.path}`);
     await tab.evaluate(() => document.fonts.ready);
@@ -264,10 +284,14 @@ try {
     const command = (await tab.locator('#install-command').textContent()) ?? '';
     if (!INSTALL_COMMAND.test(command)) problems.push(`install command on ${page.name} looks wrong: ${command}`);
     for (const problem of await previewProblems(tab, command)) problems.push(`link preview of ${page.name}: ${problem}`);
+    const release = await releaseLine(tab);
+    for (const problem of release.found) problems.push(`${page.name}: ${problem}`);
+    releaseLines.push(release.text);
     const links = await brokenLinks(tab);
     for (const link of links) problems.push(`broken link on ${page.name}: ${link}`);
-    log('page_checked', { page: page.name, fonts, brokenLinks: links });
+    log('page_checked', { page: page.name, fonts, brokenLinks: links, release: release.text });
   }
+  if (new Set(releaseLines).size !== 1) problems.push(`the pages name different releases: ${JSON.stringify(releaseLines)}`);
   // Links to the old .html address are already out there, so it still has to open.
   const oldAddress = await tab.evaluate(async () => (await fetch('/features.html')).status);
   if (oldAddress !== 200) problems.push(`/features.html answers ${oldAddress}`);

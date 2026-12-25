@@ -1,15 +1,17 @@
 name: site
 
 # The website (apps/site/public) on GitHub Pages, at iskorka.app: on every push
-# to main that changes it, checked in headless Chromium first, then published
-# as is. The domain is set in the repository's Pages settings, not by a CNAME
-# file: a workflow deploy ignores one.
+# to main that changes it, and after a release (site-release.yml). The latest
+# release's version and date are written into the pages, then they are checked
+# in headless Chromium and published. The domain is set in the repository's
+# Pages settings, not by a CNAME file: a workflow deploy ignores one.
 on:
   push:
     branches: [main]
     paths:
       - apps/site/public/**
       - apps/site/scripts/check.mjs
+      - apps/site/scripts/stamp-release.mjs
       - .github/workflows/site.yml
   workflow_dispatch:
 
@@ -35,6 +37,11 @@ jobs:
       # The check borrows Playwright from the desktop app.
       - run: pnpm install --frozen-lockfile
       - run: pnpm --dir apps/desktop exec playwright install --with-deps --only-shell chromium
+      # Before the check, so what is checked is what is published. If the release
+      # cannot be read, the run stops and the site stays as it was.
+      - run: node apps/site/scripts/stamp-release.mjs apps/site/public
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: node apps/site/scripts/check.mjs apps/desktop "$RUNNER_TEMP/site-shots"
       - uses: actions/upload-artifact@v7
         if: always()

@@ -3,7 +3,7 @@
  * Script: serve the static site locally, never cached.
  *
  * Created: 2026-12-02
- * Last updated: 2026-12-16 (addresses without .html, as on GitHub Pages)
+ * Last updated: 2026-12-25 (another folder as the second argument, for a copy with the release line filled)
  * Status: active
  *
  * Purpose:
@@ -23,6 +23,7 @@
  * Inputs:
  *   - apps/site/public
  *   - the port, as the first argument (default 23471); check it is free first
+ *   - the folder to serve, as the second argument (default apps/site/public)
  * Outputs:
  *   - a line with the address on stdout, then one line per failed request
  * Side effects:
@@ -59,7 +60,7 @@ const TYPES = {
 };
 
 const port = Number(process.argv[2] ?? DEFAULT_PORT);
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const root = path.resolve(process.argv[3] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public'));
 
 /**
  * The file a path names inside root, or undefined when it points outside (a sibling folder named public-x too). Like

@@ -2,7 +2,8 @@
 
 The website of Iskorka, served at iskorka.app: the landing page, the Features page and the install script.
 
-It is plain files with no dependencies and no build step. The folder has no `package.json` on purpose: it is not a
+It is plain files with no dependencies. The one thing filled in when it is published is the latest release's version
+and date (see Hosting). The folder has no `package.json` on purpose: it is not a
 pnpm workspace package and does not touch the lockfile.
 
 ## What is here
@@ -22,6 +23,7 @@ pnpm workspace package and does not touch the lockfile.
 | `cards/banner.html` | The README banner's source, light and dark: the landing's hero with its screenshot; not served |
 | `scripts/render-cards.mjs` | Renders the cards: `public/og.png`, and the banners into `.github/` at the repository root |
 | `scripts/serve.mjs` | Local preview server, nothing cached |
+| `scripts/stamp-release.mjs` | Writes the latest release's version and date into the pages; the site workflow runs it |
 | `scripts/check.mjs` | Headless check of the page |
 | `public/install.sh` | Installs the macOS app from the latest GitHub release |
 | `scripts/check-install.sh` | Checks `install.sh` against a fake app and a fake release |
@@ -42,6 +44,14 @@ old ones; a hard reload does not even refetch the recordings, which load only on
 
 Stop the server with Ctrl+C when done.
 
+The line with the latest release is empty and hidden in `public/`. To see it, fill it in a copy and serve the copy:
+
+```bash
+rm -rf /tmp/site-preview && cp -R apps/site/public /tmp/site-preview
+node apps/site/scripts/stamp-release.mjs /tmp/site-preview
+node apps/site/scripts/serve.mjs 23471 /tmp/site-preview
+```
+
 ## Check it
 
 ```bash
@@ -53,7 +63,8 @@ It serves `public/` on a port the OS picks, `/features` as `features.html` like 
 scroll and no page error, that every image decodes, that the install command is right and not cut off, and that
 every link to the site's files loads, links to a page by its address without `.html`, and every `#part` it points to
 exists. The link preview tags must point at the domain of the install command, `og:url` must be the page's address
-without `.html` and match its canonical link, and `og.png` must be a PNG of the size they declare. Then it clicks Copy and checks the
+without `.html` and match its canonical link, and `og.png` must be a PNG of the size they declare. The line with the
+latest release must be empty and hidden, or name a version, link to its notes and read the same on both pages. Then it clicks Copy and checks the
 whole command was copied, into a stub, so no clipboard is touched, and that `install.sh` is served. Then the
 carousel: every video and each of its sources loads at 1200 × 934 with its poster, its bar lasts as long as the
 video, the active one plays, a click starts another one, and the end of a bar moves on to the next slide. Then the
@@ -168,7 +179,12 @@ social preview again. GitHub caches README pictures for a while, so a retaken ba
 ## Hosting
 
 GitHub Pages, from `.github/workflows/site.yml`: every push to main that changes `public/` runs the check (see Check it) in
-headless Chromium on Linux, then publishes `public/` as is. Run it by hand from the Actions tab to publish again.
+headless Chromium on Linux, then publishes `public/`. Run it by hand from the Actions tab to publish again.
+
+- Before the check it runs `stamp-release.mjs`, which fills the pages' `data-latest-release` line from the latest
+  published release. Do not type a version there: in the repository the line stays empty. If GitHub does not answer,
+  the run fails and the site stays as it was.
+- Publishing a release starts it too, through `.github/workflows/site-release.yml`.
 
 - The domain is set in the repository's Pages settings (a workflow deploy ignores a `CNAME` file), and the
   organization's Pages settings verify it.

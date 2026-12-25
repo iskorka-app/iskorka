@@ -1,0 +1,22 @@
+name: site-release
+
+# Publishes the website again when a release is published, so its pages show
+# the new version. It starts the site workflow on main instead of deploying
+# itself: this event runs on the release's tag, whose commit may hold an older
+# site, and only main may deploy to GitHub Pages. By hand it does the same.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: gh workflow run site.yml --ref main -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
