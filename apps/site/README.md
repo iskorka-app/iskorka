@@ -128,7 +128,8 @@ no other uses of the word under the caret:
 - the Features page: every row from a window 800 px wide at 2×, so code reads at one size down the page, cut below
   the last line, value or panel worth showing, saved 1200 px wide. The window is 560 px high; the inspector, the
   loop guard and Browser dock their panel at the bottom, so they use 400–420 px and no picture is much taller than
-  its text. The Browser shot draws its page in, like the carousel's. Gleam is two windows, one per target. Six
+  its text. The Browser shot draws its page in, like the carousel's. Gleam is two windows, one per target; its
+  completion list is opened with the caret inside a name of finished code, so the line keeps its value. Six
   themes as 520 × 230 windows, 800 px wide. The Elixir and Gleam · BEAM shots need Elixir installed;
 - the Features page's recordings: eight rows show the shot being made,
   code typed, panels clicked, values arriving (`//?`, logpoints, the inspector, errors, async, the loop guard,
