@@ -100,7 +100,7 @@
     },
     "glexer": {
       "path": "packages/engine-gleam/glance-fork/glexer.patch",
-      "sha256": "09b967b0d3f3975def8165d6a50169382e1f9875fcbacd2cad1b274a7209e55d"
+      "sha256": "ded368ccd94e9794ab8ab539c889744f56aa89329a4132c84fc728d8fe8f006d"
     }
   },
   "files": {
