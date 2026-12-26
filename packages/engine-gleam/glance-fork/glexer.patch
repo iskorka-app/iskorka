@@ -1,15 +1,16 @@
 diff -ruN a/src/glexer.gleam b/src/glexer.gleam
---- a/src/glexer.gleam	2026-12-26 22:00:47
-+++ b/src/glexer.gleam	2026-12-26 22:00:47
-@@ -1,3 +1,7 @@
+--- a/src/glexer.gleam	2026-12-26 23:42:13
++++ b/src/glexer.gleam	2026-12-26 23:42:13
+@@ -1,3 +1,8 @@
 +// Modified by Iskorka (2026-12-26) from glexer 2.5.0 (MIT,
 +// https://github.com/DanielleMaywood/glexer): `->` and `-.` right after a name or a
-+// number are read as one token, not as a minus and what follows it.
++// number are read as one token, not as a minus and what follows it; and a
++// minus right after a binary, octal or hexadecimal number is an operator.
 +
  import gleam/int
  import gleam/list
  import gleam/option.{type Option, None, Some}
-@@ -535,6 +539,9 @@
+@@ -535,6 +540,9 @@
    lexer: Lexer,
  ) -> Result(#(Lexer, Option(#(Token, Position))), Nil) {
    case lexer.source {
@@ -19,3 +20,27 @@ diff -ruN a/src/glexer.gleam b/src/glexer.gleam
      "-" <> source -> {
        let #(lexer, token) = token(lexer, token.Minus, source, 1)
  
+@@ -616,6 +624,7 @@
+ 
+     _ -> {
+       let content = slice_bytes(lexer.original_source, start, slice_size)
++      let lexer = Lexer(..lexer, mode: CheckForMinus)
+       #(lexer, Some(#(token.Int(content), Position(byte_offset: start))))
+     }
+   }
+@@ -641,6 +650,7 @@
+ 
+     _ -> {
+       let content = slice_bytes(lexer.original_source, start, slice_size)
++      let lexer = Lexer(..lexer, mode: CheckForMinus)
+       #(lexer, Some(#(token.Int(content), Position(byte_offset: start))))
+     }
+   }
+@@ -680,6 +690,7 @@
+ 
+     _ -> {
+       let content = slice_bytes(lexer.original_source, start, slice_size)
++      let lexer = Lexer(..lexer, mode: CheckForMinus)
+       #(lexer, Some(#(token.Int(content), Position(byte_offset: start))))
+     }
+   }

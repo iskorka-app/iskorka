@@ -1193,7 +1193,16 @@ function lex_hexadecimal(loop$lexer, loop$start, loop$slice_size) {
       loop$slice_size = slice_size + 1;
     } else {
       let content = slice_bytes(lexer.original_source, start, slice_size);
-      return [lexer, new Some([new $token.Int(content), new Position(start)])];
+      let lexer$1 = new Lexer(
+        lexer.original_source,
+        lexer.source,
+        lexer.byte_offset,
+        lexer.preserve_whitespace,
+        lexer.preserve_comments,
+        LexerMode$CheckForMinus$const,
+        lexer.newlines,
+      );
+      return [lexer$1, new Some([new $token.Int(content), new Position(start)])];
     }
   }
 }
@@ -1261,7 +1270,16 @@ function lex_octal(loop$lexer, loop$start, loop$slice_size) {
       loop$slice_size = slice_size + 1;
     } else {
       let content = slice_bytes(lexer.original_source, start, slice_size);
-      return [lexer, new Some([new $token.Int(content), new Position(start)])];
+      let lexer$1 = new Lexer(
+        lexer.original_source,
+        lexer.source,
+        lexer.byte_offset,
+        lexer.preserve_whitespace,
+        lexer.preserve_comments,
+        LexerMode$CheckForMinus$const,
+        lexer.newlines,
+      );
+      return [lexer$1, new Some([new $token.Int(content), new Position(start)])];
     }
   }
 }
@@ -1293,7 +1311,16 @@ function lex_binary(loop$lexer, loop$start, loop$slice_size) {
       loop$slice_size = slice_size + 1;
     } else {
       let content = slice_bytes(lexer.original_source, start, slice_size);
-      return [lexer, new Some([new $token.Int(content), new Position(start)])];
+      let lexer$1 = new Lexer(
+        lexer.original_source,
+        lexer.source,
+        lexer.byte_offset,
+        lexer.preserve_whitespace,
+        lexer.preserve_comments,
+        LexerMode$CheckForMinus$const,
+        lexer.newlines,
+      );
+      return [lexer$1, new Some([new $token.Int(content), new Position(start)])];
     }
   }
 }

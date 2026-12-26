@@ -60,9 +60,10 @@ test('should run a draft switched to Gleam, with values by line, and start the c
 });
 
 test('should run code written without spaces around its arrows and minuses', async () => {
-  const { window, errors } = await launchGleam('let x = 2.5\ncase x { 1.0->0.0 y->y-.1.0 }\ncase 1 { 1->"one" _->"other" }');
+  const { window, errors } = await launchGleam('let x = 2.5\ncase x { 1.0->0.0 y->y-.1.0 }\ncase 1 { 1->"one" _->"other" }\nlet n = 0xF-1\nn');
   await expect(outputLine(window, 2)).toHaveText('1.5', { timeout: 15_000 });
   await expect(outputLine(window, 3)).toHaveText('"one"');
+  await expect(outputLine(window, 5)).toHaveText('14');
   expect(errors).toEqual([]);
 });
 

@@ -94,6 +94,12 @@ describe('Gleam script parser', () => {
     'a-1',
     'a-b',
     'a--1',
+    '0xF-1',
+    '0xf-0x1',
+    '0b11-1',
+    '0o7-1',
+    '0xF-.1',
+    '-0xF-1',
   ])('should read %s, written without spaces, as with them', (source) => {
     expect(texts(source)).toEqual([source]);
   });
