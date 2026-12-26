@@ -50,7 +50,12 @@ export function registerGleamFormatIpc({ gleam, vendor }: GleamFormatOptions, is
   ipcMain.handle(GLEAM_FORMAT_CHANNEL, async (event, source: unknown): Promise<GleamFormatResult> => {
     if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${GLEAM_FORMAT_CHANNEL}`);
     if (typeof source !== 'string' || source.length > MAX_FILE_LENGTH) return { ok: false, error: 'the code is too long' };
-    parser ??= loadScriptParser(vendor);
-    return formatGleam(source, { gleam, parser: await parser });
+    try {
+      parser ??= loadScriptParser(vendor);
+      return await formatGleam(source, { gleam, parser: await parser });
+    } catch (error) {
+      parser = undefined;
+      return { ok: false, error: `the Gleam parser did not load (${error instanceof Error ? error.message : String(error)})` };
+    }
   });
 }

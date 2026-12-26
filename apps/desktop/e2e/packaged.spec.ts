@@ -112,6 +112,14 @@ test("should carry a native gleam that runs, of the vendored compiler's version"
   expect(execFileSync(gleam, ['--version'], { encoding: 'utf8' }).trim()).toBe(`gleam ${version}`);
 });
 
+// The formatter is that gleam and the script parser of the resources.
+test('should format a Gleam script with the gleam it carries', async () => {
+  const { window: page, errors } = await launchPackaged('let a=1', 'gleam-js');
+  const formatted = await page.evaluate(() => window.iskorka.formatGleam('let a=1 //?\nfn f(){a}'));
+  expect(formatted).toEqual({ ok: true, code: 'let a = 1 //?\n\nfn f() {\n  a\n}\n' });
+  expect(errors).toEqual([]);
+});
+
 // The language server is that gleam too, and its project is made of the vendored sources.
 test('should complete names in a Gleam tab with the gleam it carries', async () => {
   const { window: page, errors } = await launchPackaged('import gleam/list\n', 'gleam-js');
