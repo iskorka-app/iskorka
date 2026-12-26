@@ -72,7 +72,7 @@ export interface Settings {
   showWebView: boolean;
   /** Height of the web view as a share of the output pane, set with its splitter. */
   webViewShare: number;
-  /** Prettier formats the code before each save. */
+  /** The code is formatted before each save: JS by Prettier, Gleam by gleam format. */
   formatOnSave: boolean;
   // Prettier's options for code without a Prettier config file of its own;
   // a config file found from the working folder upward replaces them all.

@@ -2,10 +2,15 @@ import { ipcMain } from 'electron';
 import type { WebFrameMain } from 'electron';
 
 import type { EditorCompletion, EditorHover, EditorQuery, EditorSignature, GleamEditorService } from '@iskorka/engine-gleam/editor-service';
+import { formatGleam } from '@iskorka/engine-gleam/format';
+import { loadScriptParser } from '@iskorka/engine-gleam/script-parser';
+import type { ScriptParser } from '@iskorka/engine-gleam/script-parser';
+import type { VendorLayout } from '@iskorka/engine-gleam/vendor';
 
 import { isDraftId } from '../shared/drafts.ts';
 import { MAX_FILE_LENGTH } from '../shared/files.ts';
-import { GLEAM_EDITOR_COMPLETE_CHANNEL, GLEAM_EDITOR_HOVER_CHANNEL, GLEAM_EDITOR_SIGNATURE_CHANNEL } from '../shared/gleam-editor.ts';
+import { GLEAM_EDITOR_COMPLETE_CHANNEL, GLEAM_EDITOR_HOVER_CHANNEL, GLEAM_EDITOR_SIGNATURE_CHANNEL, GLEAM_FORMAT_CHANNEL } from '../shared/gleam-editor.ts';
+import type { GleamFormatResult } from '../shared/gleam-editor.ts';
 
 const isIndex = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0;
 
@@ -31,4 +36,21 @@ export function registerGleamEditorIpc(editor: GleamEditorService, isTrustedSend
   answer<EditorCompletion[]>(GLEAM_EDITOR_COMPLETE_CHANNEL, (query) => editor.complete(query), []);
   answer<EditorHover | null>(GLEAM_EDITOR_HOVER_CHANNEL, (query) => editor.hover(query), null);
   answer<EditorSignature | null>(GLEAM_EDITOR_SIGNATURE_CHANNEL, (query) => editor.signature(query), null);
+}
+
+export interface GleamFormatOptions {
+  /** The native gleam. */
+  gleam: string;
+  vendor: VendorLayout;
+}
+
+export function registerGleamFormatIpc({ gleam, vendor }: GleamFormatOptions, isTrustedSender: (frame: WebFrameMain | null) => boolean): void {
+  /** Loads with the first format. */
+  let parser: Promise<ScriptParser> | undefined;
+  ipcMain.handle(GLEAM_FORMAT_CHANNEL, async (event, source: unknown): Promise<GleamFormatResult> => {
+    if (!isTrustedSender(event.senderFrame)) throw new Error(`untrusted IPC sender for ${GLEAM_FORMAT_CHANNEL}`);
+    if (typeof source !== 'string' || source.length > MAX_FILE_LENGTH) return { ok: false, error: 'the code is too long' };
+    parser ??= loadScriptParser(vendor);
+    return formatGleam(source, { gleam, parser: await parser });
+  });
 }

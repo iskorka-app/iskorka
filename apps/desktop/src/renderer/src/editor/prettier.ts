@@ -5,7 +5,7 @@ import PrettierWorker from './prettier.worker.ts?worker';
 
 // Formatting with Prettier, done by prettier.worker.ts.
 
-/** Prettier formats the JS engine's languages; Elixir and Gleam tabs have no formatter. */
+/** Prettier formats the JS engine's languages; Gleam has its own formatter (main runs it), Elixir none here. */
 export type FormattedLanguage = Exclude<Language, 'elixir' | 'gleam'>;
 
 export interface FormatRequest {

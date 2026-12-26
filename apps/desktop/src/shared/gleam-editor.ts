@@ -1,5 +1,6 @@
 import type { CompileTarget } from '@iskorka/engine-gleam/compiler';
 import type { EditorPosition } from '@iskorka/engine-gleam/editor-service';
+import type { FormatResult } from '@iskorka/engine-gleam/format';
 
 import type { Environment } from './drafts.ts';
 
@@ -15,6 +16,10 @@ export const GLEAM_EDITOR_HOVER_CHANNEL = 'gleam-editor:hover';
 /** Renderer → main: the function whose arguments are typed at a place (payload: GleamEditorRequest). */
 export const GLEAM_EDITOR_SIGNATURE_CHANNEL = 'gleam-editor:signature';
 
+/** Renderer → main: a Gleam tab's code as `gleam format` writes it (payload: the code). */
+export const GLEAM_FORMAT_CHANNEL = 'gleam-editor:format';
+
+export type GleamFormatResult = FormatResult;
 export type { EditorCompletion, EditorHover, EditorRange, EditorSignature } from '@iskorka/engine-gleam/editor-service';
 
 /** A place in a tab's code, both as the language server counts: from 0, in UTF-16 code units. */

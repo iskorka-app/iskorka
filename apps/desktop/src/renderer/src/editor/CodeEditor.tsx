@@ -210,21 +210,22 @@ export function CodeEditor({ drafts, activeId, onChange, onLogpointsChange, onEd
     });
     onEditorReadyRef.current(editor);
     const models = modelsRef.current;
-    // Format Document (Edit menu, Shift+Alt+F, the context menu) formats with Prettier.
+    // Format Document (Edit menu, Shift+Alt+F, the context menu) formats JS tabs with Prettier and Gleam tabs with gleam format.
     const draftIdOf = (model: monaco.editor.ITextModel): string | undefined =>
       [...models].find(([, entry]) => entry.model === model)?.[0];
-    const formatter = monaco.languages.registerDocumentFormattingEditProvider(['typescript', 'javascript'], {
-      displayName: 'Prettier',
-      provideDocumentFormattingEdits: async (model, _options, token) => {
-        const draftId = draftIdOf(model);
-        if (!draftId) return [];
-        const formatted = await formatCodeRef.current(draftId, model.getValue());
-        if (formatted === null || token.isCancellationRequested) return [];
-        return [{ range: model.getFullModelRange(), text: formatted }];
-      },
-    });
+    const provideDocumentFormattingEdits: monaco.languages.DocumentFormattingEditProvider['provideDocumentFormattingEdits'] = async (model, _options, token) => {
+      const draftId = draftIdOf(model);
+      if (!draftId) return [];
+      const formatted = await formatCodeRef.current(draftId, model.getValue());
+      if (formatted === null || token.isCancellationRequested) return [];
+      return [{ range: model.getFullModelRange(), text: formatted }];
+    };
+    const formatters = [
+      monaco.languages.registerDocumentFormattingEditProvider(['typescript', 'javascript'], { displayName: 'Prettier', provideDocumentFormattingEdits }),
+      monaco.languages.registerDocumentFormattingEditProvider('gleam', { displayName: 'gleam format', provideDocumentFormattingEdits }),
+    ];
     return () => {
-      formatter.dispose();
+      for (const formatter of formatters) formatter.dispose();
       onEditorReadyRef.current(null);
       editor.dispose();
       for (const { model, packageTypings } of models.values()) {

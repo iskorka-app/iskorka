@@ -2,6 +2,7 @@ import type { CompileTarget } from './compiler.ts';
 import { ModuleBuilder } from './line-map.ts';
 import type { LineMap } from './line-map.ts';
 import type { ScriptItem, Span } from './script-parser.ts';
+import { scanSource } from './source-scan.ts';
 
 // Script mode: the tab's statements go into a
 // generated `pub fn main`, its imports, types, constants and functions stay
@@ -68,7 +69,8 @@ export interface WrapOptions {
 }
 
 const STATEMENT_KINDS: ReadonlySet<string> = new Set(['let', 'let-assert', 'use', 'assert', 'expression']);
-const isStatement = (item: ScriptItem): boolean => STATEMENT_KINDS.has(item.kind);
+/** Whether an item is a statement, which a script's main holds, rather than a definition. */
+export const isStatement = (item: ScriptItem): boolean => STATEMENT_KINDS.has(item.kind);
 
 const PROBE_EXTERNALS: Readonly<Record<CompileTarget, string>> = {
   javascript: `@external(javascript, "${PROBE_MODULE}", "at")`,
@@ -80,39 +82,8 @@ const MAIN_CLOSING = '\n}\n';
 /** The body of a generated main with no statements: Gleam has no empty function bodies. */
 const EMPTY_MAIN_BODY = '\n  Nil';
 
-interface Comment {
-  line: number;
-  /** Where its `//` starts. */
-  start: number;
-  /** A `//?`: show the value before it. */
-  magic: boolean;
-}
-
-/**
- * The source's comments, found by scanning it as Gleam lexes it: a `//`
- * inside a string literal is no comment, and `///` is a doc comment, not `//?`.
- */
-function commentsOf(source: string): Comment[] {
-  const comments: Comment[] = [];
-  let line = 1;
-  for (let index = 0; index < source.length; index += 1) {
-    const char = source[index];
-    if (char === '\n') line += 1;
-    else if (char === '"') {
-      for (index += 1; index < source.length && source[index] !== '"'; index += 1) {
-        if (source[index] === '\\') index += 1;
-        else if (source[index] === '\n') line += 1;
-      }
-    } else if (char === '/' && source[index + 1] === '/') {
-      comments.push({ line, start: index, magic: source[index + 2] === '?' });
-      while (index + 1 < source.length && source[index + 1] !== '\n') index += 1;
-    }
-  }
-  return comments;
-}
-
 /** Lines with a `//?` comment. */
-export const magicCommentLines = (source: string): number[] => commentsOf(source).flatMap((comment) => (comment.magic ? [comment.line] : []));
+export const magicCommentLines = (source: string): number[] => scanSource(source).comments.flatMap((comment) => (comment.magic ? [comment.line] : []));
 
 interface Wrap {
   value: Span;
@@ -137,7 +108,7 @@ export function wrapScript(source: string, parsed: { items: readonly ScriptItem[
   // A user probe goes on the statement that ends right where the line's code
   // does — before its comment — as in a JS tab: `list.map(xs, fn(x) { x * 2 }) //?`
   // shows the list, not each `x * 2`. Of statements ending there, the outermost.
-  const comments = commentsOf(source);
+  const { comments } = scanSource(source);
   const lineStarts = [0, ...[...source.matchAll(/\n/g)].map((match) => (match.index ?? 0) + 1)];
   const codeEnd = (line: number): number => {
     const start = lineStarts[line - 1] ?? source.length;

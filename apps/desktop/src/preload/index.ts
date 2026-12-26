@@ -19,8 +19,8 @@ import {
 } from '../shared/snippets.ts';
 import type { Snippet, SnippetsExportResult, SnippetsImportResult, SnippetsResult } from '../shared/snippets.ts';
 import type { PrettierConfig } from '../shared/formatting.ts';
-import { GLEAM_EDITOR_COMPLETE_CHANNEL, GLEAM_EDITOR_HOVER_CHANNEL, GLEAM_EDITOR_SIGNATURE_CHANNEL } from '../shared/gleam-editor.ts';
-import type { EditorCompletion, EditorHover, EditorSignature } from '../shared/gleam-editor.ts';
+import { GLEAM_EDITOR_COMPLETE_CHANNEL, GLEAM_EDITOR_HOVER_CHANNEL, GLEAM_EDITOR_SIGNATURE_CHANNEL, GLEAM_FORMAT_CHANNEL } from '../shared/gleam-editor.ts';
+import type { EditorCompletion, EditorHover, EditorSignature, GleamFormatResult } from '../shared/gleam-editor.ts';
 import {
   APP_INFO_CHANNEL,
   APP_MENU_CHANNEL,
@@ -198,6 +198,7 @@ const api: IskorkaApi = {
   completeGleam: (request) => ipcRenderer.invoke(GLEAM_EDITOR_COMPLETE_CHANNEL, request) as Promise<EditorCompletion[]>,
   hoverGleam: (request) => ipcRenderer.invoke(GLEAM_EDITOR_HOVER_CHANNEL, request) as Promise<EditorHover | null>,
   gleamSignature: (request) => ipcRenderer.invoke(GLEAM_EDITOR_SIGNATURE_CHANNEL, request) as Promise<EditorSignature | null>,
+  formatGleam: (code) => ipcRenderer.invoke(GLEAM_FORMAT_CHANNEL, code) as Promise<GleamFormatResult>,
   onGleamPackagesChange: (listener) => {
     const handler = (_event: IpcRendererEvent, installed: GleamPackage[]): void => listener(installed);
     ipcRenderer.on(GLEAM_PACKAGES_CHANGED_CHANNEL, handler);

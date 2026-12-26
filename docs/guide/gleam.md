@@ -72,6 +72,14 @@ An installed package shows up as soon as it is installed. All this comes from th
 
 The server reads its own copy of the packages, `gleam-editor` in the app's profile. Your folders and files are left alone.
 
+## Formatting
+
+**Edit → Format Document** (⇧⌥F; Shift+Alt+F on Windows and Linux) formats a Gleam tab with `gleam format`, of the `gleam` the app carries. Settings → Formatting → **Format on save** does it before each save. `gleam format` has no options: those in the settings are Prettier's, for JavaScript and TypeScript tabs.
+
+- **A script** keeps its order: statements and definitions stay where they are.
+- **A `//?`** stays at the end of its line. Any other comment at the end of a line moves to the line below, as `gleam format` does in every file.
+- **Code with a syntax error** stays as it is, and a line above the editor says why.
+
 ## Errors and warnings
 
 The compiler's errors and warnings are underlined on your lines. The text under an error is the compiler's own. Two warnings are left out because the script makes them so:
@@ -108,7 +116,6 @@ The packages live in the app's profile, in `gleam-packages`: a Gleam project who
 - **A script's `let`s live inside the generated `main`.** A function of the tab cannot see them: `let x = 1` followed by `fn f() { x }` is an "Unknown variable" error. The tab says so under the error. Pass the value as an argument.
 - **A private `fn main` in a script** clashes with the generated one: "Duplicate definition". Make it `pub fn main` to run the tab as a module, or rename it.
 - **Output with no line of its own** goes to the line of the last top-level statement that started. The output of a top-level `use` or `assert` line shows on the statement before it.
-- **Format Document does nothing** in a Gleam tab: the compiler the app carries has no formatter.
 
 ## On JavaScript and on the BEAM
 

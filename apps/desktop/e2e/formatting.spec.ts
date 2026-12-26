@@ -7,7 +7,7 @@ import path from 'node:path';
 import { clickMenuItem, launchApp, openSettings } from './app.ts';
 import type { LaunchedApp } from './app.ts';
 
-// Prettier: Edit → Format Document, Shift+Alt+F, format on save, the
+// Prettier, and gleam format in Gleam tabs: Edit → Format Document, Shift+Alt+F, format on save, the
 // Formatting settings, and a Prettier config file above the code.
 
 let launched: LaunchedApp | undefined;
@@ -26,7 +26,7 @@ interface Setup {
 }
 
 /** A profile with the given drafts and settings, and an empty project folder beside it. */
-function setup(drafts: Array<{ id: string; code: string; logpoints?: number[] }> = [], settings?: Record<string, unknown>): Setup {
+function setup(drafts: Array<{ id: string; code: string; logpoints?: number[]; environment?: string }> = [], settings?: Record<string, unknown>): Setup {
   root = mkdtempSync(path.join(os.tmpdir(), 'iskorka-e2e-format-'));
   const profile = path.join(root, 'profile');
   const project = path.join(root, 'project');
@@ -166,5 +166,49 @@ test('should not run a Prettier config that is code, and leave the code as it is
   await expect(activeTab(window)).toHaveAttribute('data-unsaved', 'false');
   await window.getByTestId('format-notice-dismiss').click();
   await expect(window.getByTestId('format-notice')).toHaveCount(0);
+  expect(launched.errors).toEqual([]);
+});
+
+const UNFORMATTED_GLEAM = 'import gleam/list\nlet xs=[1,2] //?\npub fn double(x){x*2}\nxs|>list.map(double)';
+const FORMATTED_GLEAM = 'import gleam/list\n\nlet xs = [1, 2] //?\n\npub fn double(x) {\n  x * 2\n}\n\nxs |> list.map(double)\n';
+
+test('should format a Gleam script, keep what its lines show and undo in one step', async ({}, testInfo) => {
+  const { profile } = setup([{ id: 'gleam', code: UNFORMATTED_GLEAM, environment: 'gleam-js' }]);
+  launched = await launchApp({ userDataDirectory: profile });
+  const { app, window } = launched;
+  await expect(outputLine(window, 2)).toHaveText('[1, 2]', { timeout: 15_000 });
+  await testInfo.attach('before', { body: await window.screenshot(), contentType: 'image/png' });
+
+  await clickMenuItem(app, 'format-document');
+  await expect.poll(() => storedDraft(profile).code).toBe(FORMATTED_GLEAM);
+  await expect(outputLine(window, 3)).toHaveText('[1, 2]');
+  await expect(outputLine(window, 9)).toHaveText('[2, 4]');
+  await testInfo.attach('formatted', { body: await window.screenshot(), contentType: 'image/png' });
+
+  await editorLines(window).click();
+  await window.keyboard.press('ControlOrMeta+Z');
+  await expect.poll(() => storedDraft(profile).code).toBe(UNFORMATTED_GLEAM);
+  expect(launched.errors).toEqual([]);
+});
+
+test('should format a Gleam file on save, and save one with a syntax error as it is', async ({}, testInfo) => {
+  const { profile, project } = setup([], { formatOnSave: true });
+  const script = path.join(project, 'main.gleam');
+  writeFileSync(script, 'let a=1\na');
+  launched = await launchApp({ userDataDirectory: profile });
+  const { app, window } = launched;
+  await openFile(app, script);
+  await expect(outputLine(window, 2)).toHaveText('1', { timeout: 15_000 });
+
+  await typeAtEnd(window, '+2');
+  await clickMenuItem(app, 'save');
+  await expect.poll(() => readFileSync(script, 'utf8')).toBe('let a = 1\na + 2\n');
+  await expect(outputLine(window, 2)).toHaveText('3');
+
+  await typeAtEnd(window, 'let = 2');
+  await clickMenuItem(app, 'save');
+  await expect.poll(() => readFileSync(script, 'utf8').replaceAll('\r\n', '\n')).toBe('let a = 1\na + 2\nlet = 2');
+  await expect(window.getByTestId('format-notice')).toContainText('Not formatted: Syntax error: I was not expecting this (line 3)');
+  await testInfo.attach('not formatted', { body: await window.screenshot(), contentType: 'image/png' });
   expect(launched.errors).toEqual([]);
 });

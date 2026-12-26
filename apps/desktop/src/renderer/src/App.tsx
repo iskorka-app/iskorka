@@ -20,6 +20,7 @@ import { CodeEditor } from './editor/CodeEditor.tsx';
 import type { CodeEditorControls } from './editor/CodeEditor.tsx';
 import { FormatNotice } from './editor/FormatNotice.tsx';
 import { formatWithPrettier, prettierOptionsOf } from './editor/prettier.ts';
+import type { FormatResult } from './editor/prettier.ts';
 import { registerGleamEditor } from './editor/gleam-editor.ts';
 import { insertSnippet, registerSnippetCompletions } from './editor/snippets.ts';
 import { applyEditorKeybindings } from './editor/keybindings.ts';
@@ -217,27 +218,30 @@ export function App() {
     [markSaved],
   );
 
-  // Prettier: the code's own config file if it has one, else
-  // the Formatting settings. Why code was not formatted shows above the
-  // editor until the next edit or format of that draft.
+  // Gleam code goes to gleam format, JS to Prettier: with the code's own
+  // config file if it has one, else the Formatting settings. Why code was not
+  // formatted shows above the editor until the next edit or format of that draft.
   const [formatNotice, setFormatNotice] = useState<{ draftId: string; text: string; detail?: string } | null>(null);
   const formatCode = useCallback(
     async (draftId: string, code: string): Promise<string | null> => {
       const draft = current()?.open.find((candidate) => candidate.id === draftId);
       const appSettings = settingsRef.current;
       const language = draft ? languageOf(draft) : null;
-      // Elixir and Gleam have no formatter here (Gleam's is not in compiler-wasm): their code stays as it is, quietly.
-      if (!draft || !appSettings || language === null || language === 'elixir' || language === 'gleam') return null;
+      // Elixir has no formatter here: its code stays as it is, quietly.
+      if (!draft || !appSettings || language === null || language === 'elixir') return null;
+      const settle = (result: FormatResult): string | null => {
+        setFormatNotice(result.ok ? (notice) => (notice?.draftId === draftId ? null : notice) : { draftId, text: `Not formatted: ${result.error}` });
+        return result.ok ? result.code : null;
+      };
       try {
+        if (language === 'gleam') return settle(await window.iskorka.formatGleam(code));
         const folder = draft.file ? folderOf(draft.file) : (draft.workingDirectory ?? null);
         const config = await window.iskorka.prettierConfig(draft.id, folder, draft.file ? fileNameOf(draft.file) : suggestedFileName(draft));
         if (config.kind === 'unreadable') {
           setFormatNotice({ draftId, text: `Not formatted: ${config.reason}`, detail: config.file });
           return null;
         }
-        const result = await formatWithPrettier(code, language, config.kind === 'file' ? config.options : prettierOptionsOf(appSettings));
-        setFormatNotice(result.ok ? (notice) => (notice?.draftId === draftId ? null : notice) : { draftId, text: `Not formatted: ${result.error}` });
-        return result.ok ? result.code : null;
+        return settle(await formatWithPrettier(code, language, config.kind === 'file' ? config.options : prettierOptionsOf(appSettings)));
       } catch (error) {
         console.error('cannot format', error);
         return null;

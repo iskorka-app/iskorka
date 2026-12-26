@@ -402,18 +402,18 @@ function RunSection({ settings, onChange }: SectionProps) {
   );
 }
 
-// Prettier: the options apply to code without a Prettier
-// config file of its own, as in Prettier itself.
+// The options are Prettier's and apply to code without a Prettier config file
+// of its own, as in Prettier itself; gleam format has none.
 function FormattingSection({ settings, onChange }: SectionProps) {
   return (
     <>
       <fieldset>
-        <legend>Prettier</legend>
+        <legend>Format</legend>
         <Checkbox label="Format on save" checked={settings.formatOnSave} testId="format-on-save" onChange={(formatOnSave) => onChange({ formatOnSave })} />
-        <span className="settings-hint">Edit → Format Document formats the code at any time.</span>
+        <span className="settings-hint">Edit → Format Document formats the code at any time: JavaScript and TypeScript with Prettier, Gleam with gleam format.</span>
       </fieldset>
       <fieldset className="settings-grid">
-        <legend>Options</legend>
+        <legend>Prettier options</legend>
         <LimitInput
           label="Line width"
           value={settings.formatPrintWidth}

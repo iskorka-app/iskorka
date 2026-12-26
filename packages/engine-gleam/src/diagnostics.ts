@@ -23,7 +23,8 @@ export interface ReportItem {
 }
 
 const ITEM_START = /^(error|warning): /m;
-const LOCATION = /┌─ \/src\/main\.gleam:(\d+):(\d+)/;
+/** A place in the module compiled, or in the code `gleam format` reads. */
+const LOCATION = /┌─ (?:\/src\/main\.gleam|<stdin>):(\d+):(\d+)/;
 const CARETS = /^\s*│\s*\^+\s*(.*)$/;
 /** A line of the quoted code: `  │`, `12 │ …`, `  ┌─ …`. */
 const QUOTE = /^\s*(\d+\s*)?[│┌]/;

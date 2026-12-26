@@ -121,7 +121,7 @@ import {
 } from './engine-hosts.ts';
 import { GleamPackageStore } from './gleam-packages.ts';
 import type { ErlangToolchain } from './gleam-packages.ts';
-import { registerGleamEditorIpc } from './gleam-editor-ipc.ts';
+import { registerGleamEditorIpc, registerGleamFormatIpc } from './gleam-editor-ipc.ts';
 import { registerGleamPackagesIpc } from './gleam-packages-ipc.ts';
 import { HEX_API, HexSearch } from './hex-search.ts';
 import type { BeamLaunchAnswer } from './engine-hosts.ts';
@@ -844,6 +844,7 @@ void app.whenReady().then(() => {
   gleamEditor = editorService;
   onLastGleamHostGone(() => void editorService.stop());
   registerGleamEditorIpc(editorService, isTrustedSender);
+  registerGleamFormatIpc({ gleam: gleamExecutable(), vendor: vendorLayout(gleamVendorRoot()) }, isTrustedSender);
   const gleamPackages = new GleamPackageStore({
     root: gleamPackagesRoot(),
     gleam: gleamExecutable(),
