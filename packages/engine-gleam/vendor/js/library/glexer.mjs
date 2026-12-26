@@ -1459,7 +1459,11 @@ function lex_digits(loop$lexer, loop$start, loop$slice_size) {
 
 function check_for_minus(lexer) {
   let $ = lexer.source;
-  if ($.charCodeAt(0) === 45) {
+  if ($.startsWith("->")) {
+    return new Error(undefined);
+  } else if ($.startsWith("-.")) {
+    return new Error(undefined);
+  } else if ($.charCodeAt(0) === 45) {
     let source = $.slice(1);
     let $1 = token(lexer, $token.Token$Minus$const, source, 1);
     let lexer$1 = $1[0];

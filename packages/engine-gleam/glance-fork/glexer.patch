@@ -1,0 +1,21 @@
+diff -ruN a/src/glexer.gleam b/src/glexer.gleam
+--- a/src/glexer.gleam	2026-12-26 22:00:47
++++ b/src/glexer.gleam	2026-12-26 22:00:47
+@@ -1,3 +1,7 @@
++// Modified by Iskorka (2026-12-26) from glexer 2.5.0 (MIT,
++// https://github.com/lpil/glexer): `->` and `-.` right after a name or a
++// number are read as one token, not as a minus and what follows it.
++
+ import gleam/int
+ import gleam/list
+ import gleam/option.{type Option, None, Some}
+@@ -535,6 +539,9 @@
+   lexer: Lexer,
+ ) -> Result(#(Lexer, Option(#(Token, Position))), Nil) {
+   case lexer.source {
++    // `1->2` and `x-.y`: tokens of their own, which the normal mode reads.
++    "->" <> _ | "-." <> _ -> Error(Nil)
++
+     "-" <> source -> {
+       let #(lexer, token) = token(lexer, token.Minus, source, 1)
+ 

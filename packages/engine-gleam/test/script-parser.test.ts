@@ -78,6 +78,26 @@ describe('Gleam script parser', () => {
     expect(parser.parse(source).ok).toBe(true);
   });
 
+  it.each([
+    'case a { 1->2 }',
+    'case a { x->2 }',
+    'case a { 1.0->2 }',
+    'case a { 0xF->2 }',
+    'case a { 1.0e3->2 }',
+    'case a { 1.->2 }',
+    'case a { _->2 }',
+    'case a { Some(x)->x None->2 }',
+    'fn(a: Int)->Int { a }',
+    'x-.y',
+    '1.0-.2.0',
+    '1-1',
+    'a-1',
+    'a-b',
+    'a--1',
+  ])('should read %s, written without spaces, as with them', (source) => {
+    expect(texts(source)).toEqual([source]);
+  });
+
   it('should parse every module of the stdlib as a script', () => {
     const modules = readdirSync(vendorPaths.stdlibSources, { recursive: true }).filter((file) => String(file).endsWith('.gleam'));
     expect(modules.length).toBeGreaterThan(15);

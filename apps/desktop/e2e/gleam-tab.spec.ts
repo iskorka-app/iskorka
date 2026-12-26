@@ -59,6 +59,13 @@ test('should run a draft switched to Gleam, with values by line, and start the c
   expect(errors).toEqual([]);
 });
 
+test('should run code written without spaces around its arrows and minuses', async () => {
+  const { window, errors } = await launchGleam('let x = 2.5\ncase x { 1.0->0.0 y->y-.1.0 }\ncase 1 { 1->"one" _->"other" }');
+  await expect(outputLine(window, 2)).toHaveText('1.5', { timeout: 15_000 });
+  await expect(outputLine(window, 3)).toHaveText('"one"');
+  expect(errors).toEqual([]);
+});
+
 test("should show io.println's output on its line and a compiler error on the line it points at", async () => {
   const { window, errors } = await launchGleam('import gleam/io\nio.println("hello")\n20 + 22');
   await expect(outputLine(window, 2)).toHaveText('hello', { timeout: 15_000 });

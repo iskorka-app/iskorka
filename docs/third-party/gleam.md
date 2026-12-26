@@ -13,7 +13,7 @@ The official `gleam` executable, which installs Hex packages for Gleam tabs and 
 | JS prelude (`prelude.mjs`) | 1.18.1 | `compiler-core/templates` | Apache-2.0 | `gleam-LICENCE` |
 | gleam_stdlib: sources, compiler cache, JS | 1.3.2 | Hex | Apache-2.0 | `gleam_stdlib-LICENCE` |
 | glance (our fork, `packages/engine-gleam/glance-fork/`) | 7.0.0 | Hex | Apache-2.0 | `glance-LICENCE` |
-| glexer | 2.5.0 | Hex | MIT, © 2023 Danielle Maywood | `glexer-LICENSE` |
+| glexer (with our patch, `packages/engine-gleam/glance-fork/`) | 2.5.0 | Hex | MIT, © 2023 Danielle Maywood | `glexer-LICENSE` |
 | splitter | 1.3.0 | Hex | Apache-2.0 (in `gleam.toml`; the package has no license file) | `splitter-LICENCE` — the standard Apache-2.0 text |
 | gleam_erlang (BEAM tabs only) | 1.3.0 | Hex | Apache-2.0 | `gleam_erlang-LICENSE` |
 | gleam_otp (BEAM tabs only) | 1.3.0 | Hex | Apache-2.0 | `gleam_otp-LICENCE` |
@@ -39,7 +39,7 @@ None of the components has a NOTICE file.
 
 The full list, with the texts, is `gleam-licences.html`. There is no copyleft stronger than MPL-2.0. MPL-2.0 works per file: the binary may be distributed as long as it says where the sources are. `scripts/check-gleam-licenses.mjs` reads the SBOM of every archive the app takes on each CI run and release: a crate outside the allowlist fails it unless `scripts/license-policy.json` (`crates`) names the crate with its exact license and why it is fine.
 
-**The glance fork** is a modified work under Apache-2.0. The changes are in `glance-fork/glance.patch`; a notice about them sits at the top of the modified `glance.gleam` (Apache-2.0 §4(b)).
+**The glance fork** is a modified work under Apache-2.0. The changes are in `glance-fork/glance.patch`; a notice about them sits at the top of the modified `glance.gleam` (Apache-2.0 §4(b)). The lexer under it, glexer (MIT), has a small change of ours too: `glance-fork/glexer.patch`, with a notice at the top of `glexer.gleam`.
 
 The first table is also what the app's Settings → About says about each file in `licences/`, and the crates table is its note on `gleam-licences.html`: `scripts/generate-third-party-notices.mjs` reads them on every build and fails on a file the table does not list.
 

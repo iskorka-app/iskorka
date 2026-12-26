@@ -50,6 +50,12 @@ describe('formatting a script', () => {
     expect(await formatted(source)).toBe('let a = 1 //?\nlist.map([a], fn(x) {\n  x * 2 //? each\n}) //?\n//? on its own\na\n');
   });
 
+  it('should put the spaces in code written without them', async () => {
+    const source = 'let x=1.5\ncase x{1.0->x-.0.5 y->y-.x} //?';
+
+    expect(await formatted(source)).toBe('let x = 1.5\ncase x {\n  1.0 -> x -. 0.5\n  y -> y -. x\n} //?\n');
+  });
+
   it('should put other comments where gleam format does', async () => {
     expect(await formatted('let a=1 // one\n\n\n\n// two\na\n// end')).toBe('let a = 1\n// one\n\n// two\na\n// end\n');
   });

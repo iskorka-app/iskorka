@@ -4,7 +4,7 @@
  * Script: Vendor the Gleam compiler, its prelude, the stdlib with a build cache, and glance.
  *
  * Created: 2026-11-25
- * Last updated: 2026-12-22 (lists the crates gleam-licences.html leaves out, from the release's SBOMs)
+ * Last updated: 2026-12-26 (patches glexer as well as glance)
  * Status: active
  * Owner/author: Claude (agent) for Iskorka
  *
@@ -12,7 +12,7 @@
  *   Put in packages/engine-gleam/vendor/ everything a Gleam tab needs with
  *   no network and no Gleam installed: compiler-wasm, the JavaScript prelude,
  *   gleam_stdlib's sources, its compiled JavaScript and the compiler's cache
- *   of it, the patched glance parser (with glexer and splitter) compiled
+ *   of it, the patched glance parser (with patched glexer, and splitter) compiled
  *   alongside, their licences, and a manifest with the sha256 of every file.
  *   For the BEAM target: the stdlib, gleam_erlang
  *   and gleam_otp as Gleam sources with the compiler's Erlang-target cache,
@@ -36,6 +36,7 @@
  * When to use:
  *   When the pinned Gleam or gleam_stdlib version changes: update the
  *   versions and sha256 below, run it, commit packages/engine-gleam/vendor/.
+ *   Also when a patch in packages/engine-gleam/glance-fork/ changes.
  *
  * When not to use:
  *   Not in CI and not at app build time: the vendored files are committed so
@@ -51,7 +52,8 @@
  *   - repo.hex.pm: gleam_stdlib-1.3.2.tar, glance-7.0.0.tar,
  *     glexer-2.5.0.tar, splitter-1.3.0.tar, gleam_erlang-1.3.0.tar,
  *     gleam_otp-1.3.0.tar
- *   - packages/engine-gleam/glance-fork/glance.patch (in the repository)
+ *   - packages/engine-gleam/glance-fork/glance.patch and glexer.patch (in the
+ *     repository)
  *
  * Outputs:
  *   - packages/engine-gleam/vendor/ (replaced as a whole):
@@ -92,8 +94,8 @@
  *   Safe to rerun. The same inputs give the same files except in
  *   stdlib/cache/: the compiler writes hash maps into the .cache (and some
  *   .cache_meta) files in no fixed order, so their bytes change from build
- *   to build while saying the same. Run it only when a version changes, and
- *   commit what it writes as one set.
+ *   to build while saying the same. Run it only when a version or a patch
+ *   changes, and commit what it writes as one set.
  *
  * Resume:
  *   Not applicable: a run takes seconds; rerun it.
@@ -175,7 +177,7 @@ function otherCratesText(crates) {
   ].join('\n');
 }
 
-/** Hex packages whose sources go into the build, glance's after its patch. */
+/** Hex packages whose sources go into the build, glance's and glexer's after their patches. */
 const HEX_PACKAGES = ['stdlib', 'glance', 'glexer', 'splitter', 'gleam_erlang', 'gleam_otp'];
 /** The packages a BEAM tab may import; the JS build leaves the last two out. */
 const BEAM_PACKAGES = ['stdlib', 'gleam_erlang', 'gleam_otp'];
@@ -210,7 +212,11 @@ const SOURCE_MTIME = new Date('2001-01-01T00:00:00Z');
 const PACKAGE_NAME = 'library';
 const PACKAGE_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'packages', 'engine-gleam');
 const VENDOR_DIRECTORY = path.join(PACKAGE_DIRECTORY, 'vendor');
-const GLANCE_PATCH = path.join(PACKAGE_DIRECTORY, 'glance-fork', 'glance.patch');
+/** Our changes to Hex packages, by package. */
+const PATCHES = {
+  glance: path.join(PACKAGE_DIRECTORY, 'glance-fork', 'glance.patch'),
+  glexer: path.join(PACKAGE_DIRECTORY, 'glance-fork', 'glexer.patch'),
+};
 /** The stdlib's modules in the cache; glance's stay out, the compiler project never gets their sources. */
 const STDLIB_CACHE_FILE = /^gleam@.*\.cache(_meta)?$/;
 
@@ -376,8 +382,10 @@ async function main() {
     untar(files[name], path.join(work, 'hex', name));
     untar(path.join(work, 'hex', name, 'contents.tar.gz'), path.join(work, name), '-z');
   }
-  execFileSync('patch', ['-p1', '-s', '-d', path.join(work, 'glance'), '-i', GLANCE_PATCH]);
-  log('info', 'glance_patched', { patch: path.relative(process.cwd(), GLANCE_PATCH), sha256: sha256(fs.readFileSync(GLANCE_PATCH)) });
+  for (const [name, patch] of Object.entries(PATCHES)) {
+    execFileSync('patch', ['-p1', '-s', '-d', path.join(work, name), '-i', patch]);
+    log('info', 'package_patched', { package: name, patch: path.relative(process.cwd(), patch), sha256: sha256(fs.readFileSync(patch)) });
+  }
 
   log('info', 'phase_started', { phase: 'build_stdlib' });
   // Only the Gleam sources and the JavaScript FFI: the Hex package also carries
@@ -454,7 +462,9 @@ async function main() {
     downloads: Object.fromEntries(Object.entries(DOWNLOADS).map(([name, { url, sha256: hash }]) => [name, { url, sha256: hash }])),
     nativeGleam: NATIVE_GLEAM,
     sboms: SBOMS,
-    glancePatch: { path: 'packages/engine-gleam/glance-fork/glance.patch', sha256: sha256(fs.readFileSync(GLANCE_PATCH)) },
+    patches: Object.fromEntries(
+      Object.entries(PATCHES).map(([name, patch]) => [name, { path: `packages/engine-gleam/glance-fork/${path.basename(patch)}`, sha256: sha256(fs.readFileSync(patch)) }]),
+    ),
     files: hashTree(staging),
   };
   fs.writeFileSync(path.join(staging, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
