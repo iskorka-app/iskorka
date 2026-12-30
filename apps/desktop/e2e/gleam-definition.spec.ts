@@ -127,6 +127,38 @@ test('should open the source with a click on a name, underlined while the key is
   expect(errors).toEqual([]);
 });
 
+test('should open the source from the context menu', async () => {
+  const { window: page, errors } = await launchGleam(LIST_MAP);
+  await expect(outputLine(page, 2)).toHaveText('[2, 4]', { timeout: 15_000 });
+
+  await lineWith(code(page), 'list.map(').getByText('map').first().click({ button: 'right' });
+  // A menu that has just opened lets a click pass: it may be the end of the one that opened it.
+  const item = page.getByRole('menuitem', { name: 'Go to Definition' });
+  await expect(async () => {
+    await item.click({ timeout: 1000 });
+    await expect(item).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+
+  await showsSource(page, 'gleam/list', 'pub fn map(')();
+  // It has the focus, so Esc reaches it.
+  await page.keyboard.press('Escape');
+  await expect(source(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('should stay where it is, and quietly, on the definition itself', async () => {
+  const { window: page, errors } = await launchGleam('fn double(n: Int) -> Int {\n  n * 2\n}\n\ndouble(4)');
+  await expect(outputLine(page, 5)).toHaveText('8', { timeout: 15_000 });
+
+  await clickWord(code(page), 'fn double(', 'double');
+  await page.keyboard.press('F12');
+  await page.waitForTimeout(500);
+
+  await expect(page.locator('.monaco-editor-overlaymessage')).toHaveCount(0);
+  await expectCursorOn(code(page), 'fn double(');
+  expect(errors).toEqual([]);
+});
+
 test('should follow a name inside the source, show its type, and go back step by step', async ({}, testInfo) => {
   const { window: page, errors } = await launchGleam(LIST_MAP);
   await expect(outputLine(page, 2)).toHaveText('[2, 4]', { timeout: 15_000 });

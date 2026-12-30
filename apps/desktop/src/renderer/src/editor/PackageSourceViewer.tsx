@@ -48,6 +48,8 @@ export function PackageSourceViewer({ step, isFirst, appearance, onEditorReady, 
       overviewRulerBorder: false,
       hideCursorInOverviewRuler: true,
       hover: HOVER_OPTIONS,
+      // As in a Gleam tab (CodeEditor.tsx): there are no references to list.
+      gotoLocation: { alternativeDefinitionCommand: '' },
       // No logpoints here, but the code starts where the tab's does.
       glyphMargin: true,
       // Made of the indentation alone, it shows the last line of a long signature: `) -> List(b) {`.

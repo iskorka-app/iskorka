@@ -209,7 +209,7 @@ export class GleamEditorService {
   async definition(query: EditorQuery): Promise<EditorDefinition | null> {
     const { result, module } = await this.#ask('textDocument/definition', query);
     const location: unknown = Array.isArray(result) ? result[0] : result;
-    if (!isObject(location) || typeof location.uri !== 'string') return null;
+    if (!isObject(location) || typeof location.uri !== 'string' || !URL.canParse(location.uri) || new URL(location.uri).protocol !== 'file:') return null;
     const file = fileURLToPath(location.uri);
     if (await isSameFile(file, this.#servers[query.target].moduleFile)) {
       const range = rangeOf(location.range, module);

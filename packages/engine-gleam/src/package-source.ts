@@ -32,18 +32,23 @@ function projectValue(toml: string, key: string): string | undefined {
   return new RegExp(`^\\s*${key}\\s*=\\s*"([^"]*)"`, 'm').exec(head)?.[1];
 }
 
-/** The module in `file`, which is in the `src` of its package; undefined for any other file. */
+/** A file's text; undefined when it cannot be read, as while the packages change. */
+const textOf = (file: string): Promise<string | undefined> => readFile(file, 'utf8').catch(() => undefined);
+
+/** The module in `file`, which is in the `src` of its package; undefined for any other file, and for one that is gone. */
 export async function readPackageSource(file: string): Promise<EditorSource | undefined> {
   if (path.extname(file) !== SOURCE_EXTENSION) return undefined;
+  const text = await textOf(file);
+  if (text === undefined) return undefined;
   const parts = file.split(path.sep);
   // The innermost `src` beside a gleam.toml: a module's own folders may be called src too, and so may one above the package.
   for (let index = parts.lastIndexOf('src'); index > 0; index = parts.lastIndexOf('src', index - 1)) {
-    const toml = await readFile(path.join(parts.slice(0, index).join(path.sep), PROJECT_FILE), 'utf8').catch(() => undefined);
+    const toml = await textOf(path.join(parts.slice(0, index).join(path.sep), PROJECT_FILE));
     const name = toml === undefined ? undefined : projectValue(toml, 'name');
     if (toml === undefined || name === undefined) continue;
     const version = projectValue(toml, 'version');
     const module = parts.slice(index + 1).join('/').slice(0, -SOURCE_EXTENSION.length);
-    return { package: name, module, text: await readFile(file, 'utf8'), ...(version === undefined ? {} : { version }) };
+    return { package: name, module, text, ...(version === undefined ? {} : { version }) };
   }
   return undefined;
 }

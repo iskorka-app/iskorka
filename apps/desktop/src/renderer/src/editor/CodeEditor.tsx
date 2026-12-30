@@ -183,6 +183,11 @@ export function CodeEditor({ drafts, activeId, onChange, onLogpointsChange, onEd
       hover: HOVER_OPTIONS,
     });
     editorRef.current = editor;
+    // On a definition itself Go to Definition lists the references instead; Gleam has none to list, and would say so.
+    editor.onDidChangeModel(() => {
+      const hasReferences = editor.getModel()?.getLanguageId() !== 'gleam';
+      editor.updateOptions({ gotoLocation: { alternativeDefinitionCommand: hasReferences ? 'editor.action.goToReferences' : '' } });
+    });
     // A click in the glyph margin toggles a logpoint, like a breakpoint in a debugger.
     editor.onMouseDown((event) => {
       const line = event.target.position?.lineNumber;

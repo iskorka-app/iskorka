@@ -35,7 +35,12 @@ export function registerGleamEditorIpc(editor: GleamEditorService, isTrustedSend
   };
   answer<EditorCompletion[]>(GLEAM_EDITOR_COMPLETE_CHANNEL, (query) => editor.complete(query), []);
   answer<EditorHover | null>(GLEAM_EDITOR_HOVER_CHANNEL, (query) => editor.hover(query), null);
-  answer<EditorDefinition | null>(GLEAM_EDITOR_DEFINITION_CHANNEL, (query) => editor.definition(query), null);
+  // A source longer than a tab may be could not be asked about in turn.
+  const definition = async (query: EditorQuery): Promise<EditorDefinition | null> => {
+    const found = await editor.definition(query);
+    return found?.source && found.source.text.length > MAX_FILE_LENGTH ? null : found;
+  };
+  answer<EditorDefinition | null>(GLEAM_EDITOR_DEFINITION_CHANNEL, definition, null);
   answer<EditorSignature | null>(GLEAM_EDITOR_SIGNATURE_CHANNEL, (query) => editor.signature(query), null);
 }
 

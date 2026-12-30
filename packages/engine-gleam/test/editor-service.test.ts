@@ -206,6 +206,29 @@ describe('the definition of a name in a Gleam tab', () => {
     expect(lineOf(definition, '')).toBe('pub fn maybe_double(x: Int) -> Option(Int)');
   });
 
+  it('should be found from the source of a package taken from a folder', async () => {
+    const profile = newProfile();
+    writeStore(profile);
+    const service = serviceIn(profile);
+    const text = (await service.definition(queryAt('import points\npoints.ori|@gin()')))?.source?.text ?? '';
+
+    const point = await service.definition({ ...queryAt(text.replace('origin() -> Point', 'origin() -> Po|@int')), isPackageSource: true });
+
+    expect(lineOf(point, text)).toBe('pub type Point {');
+  });
+
+  it('should be nowhere when the source is gone', async () => {
+    const profile = newProfile();
+    writeStore(profile);
+    const service = serviceIn(profile);
+    const query = queryAt('import points\npoints.ori|@gin()');
+    expect(await service.definition(query)).not.toBeNull();
+
+    rmSync(path.join(profile, 'fixtures', 'points', 'src', 'points.gleam'));
+
+    expect(await service.definition(query)).toBeNull();
+  });
+
   it('should be nowhere for a name of the language, a string and an empty line', async () => {
     const service = serviceIn(newProfile());
 
