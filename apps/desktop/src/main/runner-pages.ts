@@ -192,12 +192,15 @@ export function createRunnerPage(key: string, options: RunnerFiles & { preloadPa
     }
     view.setBounds({ x: Math.round(bounds.x), y: Math.round(bounds.y), width: Math.round(bounds.width), height: Math.round(bounds.height) });
   };
+  // As the window closes, its own web contents go before it does, and the
+  // page's before or after them (it depends on the system); a page may also
+  // have closed itself. Asking either for the keyboard would then throw.
   const hide = (): void => {
     if (shownIn && !shownIn.isDestroyed()) {
-      const hadKeyboard = contents.isFocused();
+      const hadKeyboard = !contents.isDestroyed() && contents.isFocused();
       shownIn.contentView.removeChildView(view);
       // Otherwise nothing has the keyboard once the page is gone (another tab shown by a shortcut, say).
-      if (hadKeyboard) shownIn.webContents.focus();
+      if (hadKeyboard && !shownIn.webContents.isDestroyed()) shownIn.webContents.focus();
     }
     shownIn = undefined;
   };
@@ -289,8 +292,9 @@ export function createRunnerPage(key: string, options: RunnerFiles & { preloadPa
       }),
     destroy: () => {
       if (destroyed) return;
-      hide();
       destroyed = true;
+      hide();
+      if (contents.isDestroyed()) return;
       if (contents.debugger.isAttached()) contents.debugger.detach();
       contents.close();
     },
