@@ -53,14 +53,15 @@ const showsSource = (page: Page, module: string, line: string) => async (): Prom
   await expect(lineWith(source(page), line)).toBeVisible();
 };
 
-/** Waits for the cursor to be on the line with `text`. */
+/** Waits for the cursor to be on a line with `text`. A line in view proves no jump: it may have been in view before. */
 const expectCursorOn = (editor: Locator, text: string): Promise<void> =>
   expect
     .poll(async () => {
-      const [cursor, line] = await Promise.all([editor.locator('.cursor').first().boundingBox(), lineWith(editor, text).boundingBox()]);
-      return cursor && line ? Math.round(cursor.y - line.y) : null;
+      const cursor = await editor.locator('.cursor').first().boundingBox();
+      const tops = await lineWith(editor, text).evaluateAll((lines) => lines.map((line) => line.getBoundingClientRect().top));
+      return cursor !== null && tops.some((top) => Math.abs(top - cursor.y) < 1);
     }, { timeout: 15_000 })
-    .toBe(0);
+    .toBe(true);
 
 const LIST_MAP = 'import gleam/list\nlist.map([1, 2], fn(x) { x * 2 })\n';
 
@@ -172,15 +173,14 @@ test('should follow a name inside the source, show its type, and go back step by
   await testInfo.attach('type in the source', { body: await page.screenshot(), contentType: 'image/png' });
   await page.mouse.move(0, 0);
 
-  await goToDefinition(page, source(page), 'map_loop(list, fun, [])', 'map_loop', showsSource(page, 'gleam/list', 'fn map_loop('));
-  await clickWord(source(page), 'reverse(acc)', 'reverse');
-  await page.keyboard.press('F12');
-  await expect(lineWith(source(page), 'pub fn reverse(')).toBeVisible();
+  await goToDefinition(page, source(page), 'map_loop(list, fun, [])', 'map_loop', () => expectCursorOn(source(page), 'fn map_loop('));
+  await goToDefinition(page, source(page), '[] -> reverse(acc)', 'reverse', () => expectCursorOn(source(page), 'pub fn reverse('));
 
+  // Each step back is where it was left: at the name that led on.
   await page.keyboard.press(BACK_KEY);
-  await expect(lineWith(source(page), 'fn map_loop(')).toBeVisible();
+  await expectCursorOn(source(page), '[] -> reverse(acc)');
   await page.getByTestId('package-source-back').click();
-  await expect(lineWith(source(page), 'pub fn map(')).toBeVisible();
+  await expectCursorOn(source(page), 'map_loop(list, fun, [])');
   await page.getByTestId('package-source-back').click();
   await expect(source(page)).toHaveCount(0);
   await page.keyboard.press(LINE_END_KEY);
