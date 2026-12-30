@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import type { CompileTarget } from './compiler.ts';
 import { vendoredPackageVersions } from './vendor.ts';
 import type { VendorLayout, VendorManifest } from './vendor.ts';
 
@@ -35,19 +36,24 @@ async function emptyProject(folder: string): Promise<void> {
 /** Whether the store at `packages` has resolved packages to copy. */
 export const hasPackages = (packages: string): boolean => existsSync(path.join(packages, 'gleam.toml')) && existsSync(path.join(packages, 'manifest.toml'));
 
+/** The line of gleam.toml that says what the project compiles for: Erlang, unless told. */
+const targetLine = (target: CompileTarget): string => `target = "${target}"`;
+
 /**
  * The project at `folder` with the packages of the store. The two folders must
  * be side by side: a package taken from a folder has its path from the store.
  */
-export async function writeStoreProject(folder: string, packages: string): Promise<void> {
+export async function writeStoreProject(folder: string, packages: string, target: CompileTarget): Promise<void> {
   await emptyProject(folder);
-  for (const file of ['gleam.toml', 'manifest.toml']) await copyFile(path.join(packages, file), path.join(folder, file));
+  // First in the file, so it is not in a table.
+  await writeFile(path.join(folder, 'gleam.toml'), `${targetLine(target)}\n${await readFile(path.join(packages, 'gleam.toml'), 'utf8')}`);
+  await copyFile(path.join(packages, 'manifest.toml'), path.join(folder, 'manifest.toml'));
   const sources = path.join(packages, 'build', 'packages');
   if (existsSync(sources)) await cp(sources, path.join(folder, 'build', 'packages'), { recursive: true, filter: (file) => path.basename(file) !== LOCK_FILE });
 }
 
 /** The project at `folder` with the vendored libraries, as if `gleam` had downloaded them. */
-export async function writeVendoredProject(folder: string, vendor: VendorLayout): Promise<void> {
+export async function writeVendoredProject(folder: string, vendor: VendorLayout, target: CompileTarget): Promise<void> {
   await emptyProject(folder);
   const manifest: VendorManifest = JSON.parse(await readFile(vendor.manifest, 'utf8'));
   const versions = vendoredPackageVersions(manifest);
@@ -67,7 +73,7 @@ export async function writeVendoredProject(folder: string, vendor: VendorLayout)
   }
   const pins = VENDORED.map(({ name }) => `${name} = "${versions[name]}"`);
   await writeFile(path.join(packages, 'packages.toml'), ['[packages]', ...pins, ''].join('\n'));
-  await writeFile(path.join(folder, 'gleam.toml'), ['name = "iskorka_editor"', 'version = "1.0.0"', '', '[dependencies]', ...pins, ''].join('\n'));
+  await writeFile(path.join(folder, 'gleam.toml'), ['name = "iskorka_editor"', 'version = "1.0.0"', targetLine(target), '', '[dependencies]', ...pins, ''].join('\n'));
   const locked = VENDORED.map(({ name, requires, download }) => {
     const checksum = manifest.downloads[download]?.sha256.toUpperCase();
     return `  { name = "${name}", version = "${versions[name]}", build_tools = ["gleam"], requirements = ${JSON.stringify(requires)}, otp_app = "${name}", source = "hex", outer_checksum = "${checksum}" },`;

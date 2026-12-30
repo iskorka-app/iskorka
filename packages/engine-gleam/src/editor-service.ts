@@ -1,18 +1,12 @@
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-
 import type { CompileTarget } from './compiler.ts';
 import { editorModule } from './editor-module.ts';
 import type { EditorModule, EditorPosition } from './editor-module.ts';
-import { EDITOR_MODULE_FILE, hasPackages, writeStoreProject, writeVendoredProject } from './editor-project.ts';
-import { LanguageServer } from './language-server.ts';
-import type { VendorLayout } from './vendor.ts';
+import { EditorServer } from './editor-server.ts';
+import type { EditorServerOptions } from './editor-server.ts';
 
 // What the editor of a Gleam tab knows of its code, from the language server
-// of the app's gleam. One server for the app: every request carries the tab's
-// whole text as the one module `main`, so nothing of another tab stays in it.
-// It starts with the first request and answers nothing rather than failing:
-// what is wrong with the code is the run's to say.
+// of the app's gleam (editor-server.ts), in the tab's own lines. Each target
+// has a server: the compiler knows a function by the target it compiles for.
 
 export type { EditorPosition } from './editor-module.ts';
 
@@ -69,27 +63,11 @@ export interface EditorSignature {
   activeParameter: number;
 }
 
-export interface GleamEditorOptions {
-  /** The native gleam. */
-  gleam: string;
-  /** The folder of the server's project, which the service owns; beside `packages`. */
-  folder: string;
-  /** The package store. */
-  packages: string;
-  vendor: VendorLayout;
-  /** For the log: why the editor knows less than it should. */
-  onProblem: (message: string) => void;
+export interface GleamEditorOptions extends Omit<EditorServerOptions, 'folder' | 'target'> {
+  /** The folder of each target's server. */
+  folders: Readonly<Record<CompileTarget, string>>;
 }
 
-const START_TIMEOUT_MS = 30_000;
-const REQUEST_TIMEOUT_MS = 10_000;
-/** A server that keeps dying is not started again until the packages change. */
-const MAX_DEATHS = 5;
-/** The server reads any broken project and then answers nothing: it is good once it knows the stdlib. */
-const CHECK_MODULE = 'import gleam/list\n\npub fn main() {\n  list.x\n}\n';
-const CHECK_POSITION: EditorPosition = { line: 3, character: 7 };
-/** Of code that does not parse the server answers from the last that did; between two tabs that is this. */
-const EMPTY_MODULE = 'pub fn main() {\n  Nil\n}\n';
 /** Modules whose calls do not compile on JavaScript. */
 const BEAM_ONLY_MODULE = /^gleam\/(?:erlang|otp)(?:\/|$)/;
 /** A line up to the cursor that ends in a name being made up: what exists already is no help there. */
@@ -176,31 +154,18 @@ function signatureOf(value: unknown): EditorSignature | null {
 const importsBeamModule = ({ label, kind, module, edits }: EditorCompletion): boolean =>
   (kind === MODULE_KIND && BEAM_ONLY_MODULE.test(label)) || (edits.length > 0 && module !== undefined && BEAM_ONLY_MODULE.test(module));
 
-/** A server and the text it has. */
-interface Running {
-  server: LanguageServer;
-  uri: string;
-  version: number;
-  /** The tab whose text it has. */
-  tab?: string;
-}
-
 export class GleamEditorService {
-  readonly #options: GleamEditorOptions;
-  /** The server, starting or there; null when it cannot be had. */
-  #running: Promise<Running | null> | undefined;
-  /** Settles once the servers stopped before are gone: the next one takes over their folder. */
-  #gone: Promise<void> = Promise.resolve();
-  #deaths = 0;
+  readonly #servers: Readonly<Record<CompileTarget, EditorServer>>;
 
-  constructor(options: GleamEditorOptions) {
-    this.#options = options;
+  constructor({ folders, ...options }: GleamEditorOptions) {
+    const serverFor = (target: CompileTarget): EditorServer => new EditorServer({ ...options, target, folder: folders[target] });
+    this.#servers = { javascript: serverFor('javascript'), erlang: serverFor('erlang') };
   }
 
   async complete(query: EditorQuery): Promise<EditorCompletion[]> {
     if (ENDS_IN_NEW_NAME.test(lineBefore(query))) return [];
     const answer = await this.#ask('textDocument/completion', query);
-    if (!answer || !Array.isArray(answer.result)) return [];
+    if (!Array.isArray(answer.result)) return [];
     return answer.result
       .map((item) => completionOf(item, answer.module))
       .filter((completion) => completion !== undefined)
@@ -210,7 +175,7 @@ export class GleamEditorService {
   /** The type and docs of the name at a place; null when there is none. */
   async hover(query: EditorQuery): Promise<EditorHover | null> {
     const answer = await this.#ask('textDocument/hover', query);
-    return answer && hoverOf(answer.result, answer.module);
+    return hoverOf(answer.result, answer.module);
   }
 
   /** The function whose arguments are being typed at a place; null outside a call. */
@@ -218,7 +183,7 @@ export class GleamEditorService {
     // Right after a call the server still answers with it.
     if (lineBefore(query).endsWith(')')) return null;
     const answer = await this.#ask('textDocument/signatureHelp', query);
-    return answer && signatureOf(answer.result);
+    return signatureOf(answer.result);
   }
 
   /** The installed packages changed, or a change failed half way: the next request has them as they are now. */
@@ -226,90 +191,14 @@ export class GleamEditorService {
     return this.stop();
   }
 
-  /** Ends the server; the next request starts one again. */
-  stop(): Promise<void> {
-    const running = this.#running;
-    this.#running = undefined;
-    this.#deaths = 0;
-    if (running) this.#gone = running.then((there) => there?.server.stop());
-    return this.#gone;
+  /** Ends the servers; the next request starts one again. */
+  async stop(): Promise<void> {
+    await Promise.all(Object.values(this.#servers).map((server) => server.stop()));
   }
 
-  async #ask(method: string, { tab, source, position }: EditorQuery): Promise<{ result: unknown; module: EditorModule } | null> {
-    this.#running ??= this.#start();
-    const running = await this.#running;
-    if (!running) return null;
+  async #ask(method: string, { tab, source, position, target }: EditorQuery): Promise<{ result: unknown; module: EditorModule }> {
     const module = editorModule(source, position);
-    try {
-      if (running.tab !== tab) {
-        running.tab = tab;
-        this.#askAbout(running, EMPTY_MODULE, method, { line: 0, character: 0 }, REQUEST_TIMEOUT_MS).catch(() => undefined);
-      }
-      const result = await this.#askAbout(running, module.text, method, { line: module.toModule(position.line), character: position.character }, REQUEST_TIMEOUT_MS);
-      return { result, module };
-    } catch {
-      // The server ended: its end is logged where it is noticed (onEnd).
-      return null;
-    }
-  }
-
-  /** Text and question go out together, so no other tab's text comes between them. */
-  #askAbout(running: Running, text: string, method: string, position: EditorPosition, timeoutMs: number): Promise<unknown> {
-    const { server, uri } = running;
-    running.version += 1;
-    if (running.version === 1) server.notify('textDocument/didOpen', { textDocument: { uri, languageId: 'gleam', version: running.version, text } });
-    else server.notify('textDocument/didChange', { textDocument: { uri, version: running.version }, contentChanges: [{ text }] });
-    return server.request(method, { textDocument: { uri }, position }, timeoutMs);
-  }
-
-  /** A server with the installed packages, or with the vendored libraries alone when it cannot read those. */
-  async #start(): Promise<Running | null> {
-    await this.#gone;
-    const { folder, packages, vendor, onProblem } = this.#options;
-    const withPackages = hasPackages(packages);
-    if (withPackages) {
-      const started = await this.#startWith(() => writeStoreProject(folder, packages));
-      if ('running' in started) return started.running;
-      onProblem(`the Gleam editor goes without the installed packages: ${started.problem}`);
-    }
-    const started = await this.#startWith(() => writeVendoredProject(folder, vendor));
-    if ('running' in started) return started.running;
-    onProblem(`the Gleam editor has no completion: ${started.problem}`);
-    return null;
-  }
-
-  async #startWith(writeProject: () => Promise<void>): Promise<{ running: Running } | { problem: string }> {
-    const { folder, gleam } = this.#options;
-    let server: LanguageServer | undefined;
-    let isReady = false;
-    try {
-      await writeProject();
-      const started = new LanguageServer({ gleam, root: folder, onEnd: (reason) => isReady && this.#died(started, reason) });
-      server = started;
-      await server.request('initialize', { processId: process.pid, rootUri: pathToFileURL(folder).href, capabilities: { textDocument: { completion: { completionItem: { documentationFormat: ['markdown'] } } } } }, START_TIMEOUT_MS);
-      server.notify('initialized', {});
-      const running: Running = { server, uri: pathToFileURL(path.join(folder, EDITOR_MODULE_FILE)).href, version: 0 };
-      const known = await this.#askAbout(running, CHECK_MODULE, 'textDocument/completion', CHECK_POSITION, START_TIMEOUT_MS);
-      if (Array.isArray(known) && known.length > 0) {
-        isReady = true;
-        return { running };
-      }
-      await server.stop();
-      return { problem: server.lastError ?? 'the language server does not know the stdlib' };
-    } catch (error) {
-      await server?.stop();
-      return { problem: error instanceof Error ? error.message : String(error) };
-    }
-  }
-
-  /** A server that worked is gone: the next request starts another, unless they keep dying. */
-  #died(server: LanguageServer, reason: string): void {
-    this.#options.onProblem(reason);
-    this.#deaths += 1;
-    const running = this.#running;
-    void running?.then((there) => {
-      if (there?.server !== server || this.#running !== running) return;
-      this.#running = this.#deaths < MAX_DEATHS ? undefined : Promise.resolve(null);
-    });
+    const result = await this.#servers[target].ask(method, tab, module.text, { line: module.toModule(position.line), character: position.character });
+    return { result, module };
   }
 }

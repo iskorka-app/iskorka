@@ -70,7 +70,7 @@ The editor knows the code of a Gleam tab, on both targets:
 
 An installed package shows up as soon as it is installed. All this comes from the language server of the `gleam` the app carries: it runs on your computer, needs no Elixir and never uses the network. It works on code that is not finished; while a line elsewhere in the tab cannot be read at all, some names and types may be missing.
 
-The server reads its own copy of the packages, `gleam-editor` in the app's profile. Your folders and files are left alone.
+The server reads its own copies of the packages, `gleam-editor` and `gleam-editor-beam` in the app's profile, one for each target. Your folders and files are left alone.
 
 ## Formatting
 

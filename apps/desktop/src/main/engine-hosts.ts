@@ -4,6 +4,7 @@ import { accessSync, constants, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import type { CompileTarget } from '@iskorka/engine-gleam/compiler';
 import { gleamExecutableName } from '@iskorka/engine-gleam/native-gleam';
 
 import beamHostPath from '../engine/beam-host.ts?modulePath';
@@ -63,8 +64,11 @@ export const gleamExecutable = (): string =>
 /** The Hex packages of Gleam tabs: a Gleam project in the profile (main/gleam-packages.ts). */
 export const gleamPackagesRoot = (): string => path.join(app.getPath('userData'), GLEAM_PACKAGES_DIRECTORY);
 
-/** The language server's project: beside the packages, whose relative paths it shares (engine-gleam, editor-project.ts). */
-export const gleamEditorRoot = (): string => path.join(app.getPath('userData'), 'gleam-editor');
+/** The language servers' projects, one for each target: beside the packages, whose relative paths they share (engine-gleam, editor-project.ts). */
+export const gleamEditorRoots = (): Record<CompileTarget, string> => ({
+  javascript: path.join(app.getPath('userData'), 'gleam-editor'),
+  erlang: path.join(app.getPath('userData'), 'gleam-editor-beam'),
+});
 
 interface GleamCompilerProcess {
   process: UtilityProcess;

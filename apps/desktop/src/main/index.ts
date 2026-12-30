@@ -110,7 +110,7 @@ import {
   broadcastEnvironment,
   connectEngineHost,
   disconnectEngineHost,
-  gleamEditorRoot,
+  gleamEditorRoots,
   gleamExecutable,
   gleamPackagesRoot,
   gleamVendorRoot,
@@ -836,7 +836,7 @@ void app.whenReady().then(() => {
   const gleamManifest: VendorManifest = JSON.parse(readFileSync(vendorLayout(gleamVendorRoot()).manifest, 'utf8'));
   const editorService = new GleamEditorService({
     gleam: gleamExecutable(),
-    folder: gleamEditorRoot(),
+    folders: gleamEditorRoots(),
     packages: gleamPackagesRoot(),
     vendor: vendorLayout(gleamVendorRoot()),
     onProblem: (message) => logMainError(new Error(message), 'gleam:editor'),

@@ -37,7 +37,7 @@ function newProfile(): string {
 function serviceIn(profile: string, gleam = hostGleamPath()): GleamEditorService {
   const service = new GleamEditorService({
     gleam,
-    folder: path.join(profile, 'gleam-editor'),
+    folders: { javascript: path.join(profile, 'gleam-editor'), erlang: path.join(profile, 'gleam-editor-beam') },
     packages: path.join(profile, 'gleam-packages'),
     vendor: vendorPaths,
     onProblem: (message) => logged.push(message),
@@ -160,6 +160,21 @@ describe('types in a Gleam tab', () => {
     expect(signature?.parameters).toHaveLength(2);
     expect(await service.signature(queryAt('let a = 1\na|@'))).toBeNull();
     expect(await service.signature(queryAt('import gleam/int\nint.add(1, 2)|@'))).toBeNull();
+  });
+});
+
+describe('a function that is there on one target only', () => {
+  it('should have its own type on that target', async () => {
+    const profile = newProfile();
+    writeStore(profile);
+    const service = serviceIn(profile);
+
+    const onJavaScript = await service.hover(queryAt('import points\npoints.maybe|@_double(1)'));
+    const onBeam = await service.hover({ ...queryAt('@external(erlang, "a", "a")\nfn beam_only(a: Int) -> Int\n\nbeam|@_only(1)'), target: 'erlang' });
+
+    expect(onJavaScript?.text).toContain('fn(Int) -> option.Option(Int)');
+    expect(onBeam?.text).toContain('fn(Int) -> Int');
+    expect(logged).toEqual([]);
   });
 });
 
