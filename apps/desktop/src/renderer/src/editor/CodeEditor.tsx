@@ -5,20 +5,10 @@ import { environmentOf, languageOf, normalizeLogpoints } from '../../../shared/d
 import type { Language, StoredDraft } from '../../../shared/drafts.ts';
 import { editorOptions, remeasureWhenBundledFontLoads } from './code-font.ts';
 import type { EditorAppearance } from './code-font.ts';
+import { HOVER_OPTIONS } from './hover-options.ts';
 import { loadTypingsFor, monaco, showGlobalsOf } from './monaco.ts';
 import { trackPackageTypings } from './package-typings.ts';
 import type { PackageTypingsTracker } from './package-typings.ts';
-
-// Type hovers open after Monaco's usual 300 ms: a longer wait made every
-// lookup feel sluggish. Below the word, as Monaco puts them in this version,
-// they kept landing under a pointer that read downward; above the line they
-// stay out of its way. Leaving a hover, Monaco waits its hiding delay before
-// it reacts to the next word (300 ms by default); 100 ms is still enough to
-// reach the hover just above, and the next hover comes sooner. The system
-// cursor flicker on macOS 26 is a separate Electron bug (#54817), worked
-// around by the arrow-only cursor (main/arrow-cursor.ts).
-const HOVER_DELAY_MS = 300;
-const HOVER_HIDING_DELAY_MS = 100;
 
 /** Logpoint commands of the application menu, applied to the active draft. */
 export interface CodeEditorControls {
@@ -190,7 +180,7 @@ export function CodeEditor({ drafts, activeId, onChange, onLogpointsChange, onEd
       overviewRulerLanes: 0,
       overviewRulerBorder: false,
       hideCursorInOverviewRuler: true,
-      hover: { delay: HOVER_DELAY_MS, hidingDelay: HOVER_HIDING_DELAY_MS, above: true },
+      hover: HOVER_OPTIONS,
     });
     editorRef.current = editor;
     // A click in the glyph margin toggles a logpoint, like a breakpoint in a debugger.

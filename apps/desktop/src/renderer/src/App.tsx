@@ -18,6 +18,8 @@ import { useRecentFiles } from './drafts/use-recent-files.ts';
 import { CODE_FONT_FAMILIES, fontFeatures } from './editor/code-font.ts';
 import { CodeEditor } from './editor/CodeEditor.tsx';
 import type { CodeEditorControls } from './editor/CodeEditor.tsx';
+import { PackageSourceViewer } from './editor/PackageSourceViewer.tsx';
+import { usePackageSource } from './editor/use-package-source.ts';
 import { FormatNotice } from './editor/FormatNotice.tsx';
 import { formatWithPrettier, prettierOptionsOf } from './editor/prettier.ts';
 import type { FormatResult } from './editor/prettier.ts';
@@ -46,6 +48,8 @@ import { UpdateNotice } from './updates/UpdateNotice.tsx';
 import { MainErrorNotice } from './main-errors/MainErrorNotice.tsx';
 
 const NO_LOGPOINTS: readonly number[] = [];
+/** Commands that change the code where the user looks: not while a package's source covers it. */
+const COMMANDS_ON_SHOWN_CODE: ReadonlySet<MenuCommand> = new Set(['toggle-logpoint', 'clear-logpoints', 'format-document']);
 
 export function App() {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
@@ -133,6 +137,8 @@ export function App() {
     });
     return () => gleamEditor.dispose();
   }, []);
+  // The source of a package, over the code of the tab it was opened from.
+  const packageSource = usePackageSource(editor, activeId);
   const [newSnippet, setNewSnippet] = useState<NewSnippet | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
   const startNewSnippet = useCallback(() => {
@@ -366,8 +372,10 @@ export function App() {
 
   // One place runs the commands, whether the menu sent one or the editor
   // caught its chord (editor/keybindings.ts).
+  const codeIsCovered = packageSource.step !== null;
   const runCommand = useCallback(
     (command: MenuCommand) => {
+      if (codeIsCovered && COMMANDS_ON_SHOWN_CODE.has(command)) return;
       const active = activeId ? sessionsRef.current.get(activeId) : undefined;
       if (command === 'run') active?.runNow();
       else if (command === 'stop') active?.stop();
@@ -393,7 +401,7 @@ export function App() {
         if (shown) void saveDraft(shown, command === 'save-as');
       }
     },
-    [activeId, chooseFolderFor, closeTab, create, current, goToDraft, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory, shown.wordWrap, updateSettings],
+    [activeId, chooseFolderFor, closeTab, codeIsCovered, create, current, goToDraft, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory, shown.wordWrap, updateSettings],
   );
   const runCommandRef = useRef(runCommand);
   runCommandRef.current = runCommand;
@@ -512,16 +520,21 @@ export function App() {
               />
             ) : null}
             {formatNotice && formatNotice.draftId === activeId ? <FormatNotice text={formatNotice.text} {...(formatNotice.detail ? { detail: formatNotice.detail } : {})} onDismiss={() => setFormatNotice(null)} /> : null}
-            <CodeEditor
-              drafts={state?.open ?? []}
-              activeId={activeId}
-              onChange={changeCode}
-              onLogpointsChange={setLogpoints}
-              onEditorReady={setEditor}
-              controlsRef={editorControlsRef}
-              appearance={shown}
-              formatCode={formatCode}
-            />
+            <div className="code-area">
+              <CodeEditor
+                drafts={state?.open ?? []}
+                activeId={activeId}
+                onChange={changeCode}
+                onLogpointsChange={setLogpoints}
+                onEditorReady={setEditor}
+                controlsRef={editorControlsRef}
+                appearance={shown}
+                formatCode={formatCode}
+              />
+              {packageSource.step ? (
+                <PackageSourceViewer step={packageSource.step} isFirst={packageSource.isFirst} appearance={shown} onEditorReady={packageSource.setViewer} onBack={packageSource.back} onClose={packageSource.close} />
+              ) : null}
+            </div>
             <div className="editor-footer" ref={setEditorFooterSlot} />
           </section>
           {showsOutputPane ? (

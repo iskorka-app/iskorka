@@ -131,6 +131,17 @@ test('should complete names in a Gleam tab with the gleam it carries', async () 
   expect(errors).toEqual([]);
 });
 
+// The sources are read from the server's project in the profile.
+test('should find the definition of a stdlib function with the gleam it carries', async () => {
+  const { window: page, errors } = await launchPackaged('import gleam/list\n', 'gleam-js');
+  const definition = await page.evaluate(() =>
+    window.iskorka.gleamDefinition({ draftId: 'any', source: 'import gleam/list\nlist.map([1], fn(x) { x })', position: { line: 1, character: 6 }, target: 'javascript' }),
+  );
+  expect(definition?.source).toMatchObject({ package: 'gleam_stdlib', module: 'gleam/list' });
+  expect(definition?.source?.text.split('\n')[definition.range.start.line]).toMatch(/^pub fn map\(/);
+  expect(errors).toEqual([]);
+});
+
 // The one test where an install from hex.pm reaches a value in a tab: the
 // gleam the app carries adds the package to the profile's store, builds it,
 // and the tab runs again with it.

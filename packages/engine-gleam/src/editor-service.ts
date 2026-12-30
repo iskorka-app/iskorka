@@ -1,14 +1,19 @@
+import { fileURLToPath } from 'node:url';
+
 import type { CompileTarget } from './compiler.ts';
-import { editorModule } from './editor-module.ts';
+import { editorModule, moduleAsItIs } from './editor-module.ts';
 import type { EditorModule, EditorPosition } from './editor-module.ts';
 import { EditorServer } from './editor-server.ts';
 import type { EditorServerOptions } from './editor-server.ts';
+import { isSameFile, readPackageSource } from './package-source.ts';
+import type { EditorSource } from './package-source.ts';
 
 // What the editor of a Gleam tab knows of its code, from the language server
 // of the app's gleam (editor-server.ts), in the tab's own lines. Each target
 // has a server: the compiler knows a function by the target it compiles for.
 
 export type { EditorPosition } from './editor-module.ts';
+export type { EditorSource } from './package-source.ts';
 
 export interface EditorRange {
   start: EditorPosition;
@@ -22,6 +27,8 @@ export interface EditorQuery {
   source: string;
   position: EditorPosition;
   target: CompileTarget;
+  /** The code is not the tab's but a package's, opened from it (EditorSource): a module as it is, never a script. */
+  isPackageSource?: boolean;
 }
 
 export interface EditorCompletion {
@@ -63,6 +70,12 @@ export interface EditorSignature {
   activeParameter: number;
 }
 
+/** Where a name is defined: in the code it was asked about, or in `source`. */
+export interface EditorDefinition {
+  range: EditorRange;
+  source?: EditorSource;
+}
+
 export interface GleamEditorOptions extends Omit<EditorServerOptions, 'folder' | 'target'> {
   /** The folder of each target's server. */
   folders: Readonly<Record<CompileTarget, string>>;
@@ -85,11 +98,17 @@ function positionOf(value: unknown): EditorPosition | undefined {
   return { line: value.line, character: value.character };
 }
 
-/** A range of the module on the tab's lines; undefined when it touches a generated one. */
-function rangeOf(value: unknown, module: EditorModule): EditorRange | undefined {
+function plainRangeOf(value: unknown): EditorRange | undefined {
   if (!isObject(value)) return undefined;
   const [start, end] = [positionOf(value.start), positionOf(value.end)];
-  if (!start || !end) return undefined;
+  return start && end && { start, end };
+}
+
+/** A range of the module on the tab's lines; undefined when it touches a generated one. */
+function rangeOf(value: unknown, module: EditorModule): EditorRange | undefined {
+  const range = plainRangeOf(value);
+  if (!range) return undefined;
+  const { start, end } = range;
   const [startLine, endLine] = [module.toSource(start.line), module.toSource(end.line)];
   return startLine === null || endLine === null ? undefined : { start: { ...start, line: startLine }, end: { ...end, line: endLine } };
 }
@@ -186,6 +205,20 @@ export class GleamEditorService {
     return signatureOf(answer.result);
   }
 
+  /** Where the name at a place is defined; null when that is not known, or nowhere to be seen. */
+  async definition(query: EditorQuery): Promise<EditorDefinition | null> {
+    const { result, module } = await this.#ask('textDocument/definition', query);
+    const location: unknown = Array.isArray(result) ? result[0] : result;
+    if (!isObject(location) || typeof location.uri !== 'string') return null;
+    const file = fileURLToPath(location.uri);
+    if (await isSameFile(file, this.#servers[query.target].moduleFile)) {
+      const range = rangeOf(location.range, module);
+      return range ? { range } : null;
+    }
+    const [range, source] = [plainRangeOf(location.range), await readPackageSource(file)];
+    return range && source ? { range, source } : null;
+  }
+
   /** The installed packages changed, or a change failed half way: the next request has them as they are now. */
   packagesChanged(): Promise<void> {
     return this.stop();
@@ -196,8 +229,8 @@ export class GleamEditorService {
     await Promise.all(Object.values(this.#servers).map((server) => server.stop()));
   }
 
-  async #ask(method: string, { tab, source, position, target }: EditorQuery): Promise<{ result: unknown; module: EditorModule }> {
-    const module = editorModule(source, position);
+  async #ask(method: string, { tab, source, position, target, isPackageSource = false }: EditorQuery): Promise<{ result: unknown; module: EditorModule }> {
+    const module = isPackageSource ? moduleAsItIs(source) : editorModule(source, position);
     const result = await this.#servers[target].ask(method, tab, module.text, { line: module.toModule(position.line), character: position.character });
     return { result, module };
   }

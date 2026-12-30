@@ -3,6 +3,7 @@ import { gleamTargetOf } from '../../../shared/gleam-editor.ts';
 import type { EditorCompletion, EditorRange, GleamEditorRequest } from '../../../shared/gleam-editor.ts';
 import { draftIdOfModel } from './CodeEditor.tsx';
 import { monaco } from './monaco.ts';
+import { packageSourceModel, packageSourceOf } from './package-sources.ts';
 
 // What the editor knows of a Gleam tab's code, from the language server main
 // runs (engine-gleam, editor-service.ts). It counts lines and characters from
@@ -31,6 +32,9 @@ const NAME_TRIGGER = '.';
 const IMPORT_TRIGGERS = [' ', '/', '{'];
 const IMPORT_LINE = /^import\s/;
 
+/** Names the code of packages in a request, where a tab has its draft's id. */
+const PACKAGE_SOURCE_ID = 'package-source';
+
 const rangeOf = ({ start, end }: EditorRange): monaco.IRange => ({
   startLineNumber: start.line + 1,
   startColumn: start.character + 1,
@@ -50,11 +54,18 @@ const itemOf = (completion: EditorCompletion, word: monaco.IRange): monaco.langu
   ...(completion.sortText === undefined ? {} : { sortText: completion.sortText }),
 });
 
-/** Gives Gleam tabs completion, types on hover and the signature of the call being typed; `environmentOf` says where a draft runs. */
+/**
+ * Gives Gleam tabs completion, types on hover, definitions and the signature
+ * of the call being typed; a package's source opened from a tab has types and
+ * definitions too. `environmentOf` says where a draft runs.
+ */
 export function registerGleamEditor(environmentOf: (draftId: string) => Environment | null): monaco.IDisposable {
   const requestAt = (model: monaco.editor.ITextModel, position: monaco.Position): GleamEditorRequest => {
+    const place = { source: model.getValue(), position: { line: position.lineNumber - 1, character: position.column - 1 } };
+    const packageSource = packageSourceOf(model.uri);
+    if (packageSource) return { ...place, draftId: PACKAGE_SOURCE_ID, target: packageSource.target, isPackageSource: true };
     const draftId = draftIdOfModel(model);
-    return { draftId, source: model.getValue(), position: { line: position.lineNumber - 1, character: position.column - 1 }, target: gleamTargetOf(environmentOf(draftId)) };
+    return { ...place, draftId, target: gleamTargetOf(environmentOf(draftId)) };
   };
   const completions = monaco.languages.registerCompletionItemProvider('gleam', {
     triggerCharacters: [NAME_TRIGGER, ...IMPORT_TRIGGERS],
@@ -70,6 +81,16 @@ export function registerGleamEditor(environmentOf: (draftId: string) => Environm
     provideHover: async (model, position) => {
       const hover = await window.iskorka.hoverGleam(requestAt(model, position));
       return hover && { contents: [{ value: hover.text }], ...(hover.range ? { range: rangeOf(hover.range) } : {}) };
+    },
+  });
+  const definitions = monaco.languages.registerDefinitionProvider('gleam', {
+    provideDefinition: async (model, position) => {
+      const request = requestAt(model, position);
+      const definition = await window.iskorka.gleamDefinition(request);
+      if (!definition) return null;
+      // The editor reads the model of the place it goes to, so it has to be there with the answer.
+      const { uri } = definition.source ? packageSourceModel(definition.source, request.target) : model;
+      return { uri, range: rangeOf(definition.range) };
     },
   });
   const signatures = monaco.languages.registerSignatureHelpProvider('gleam', {
@@ -92,5 +113,5 @@ export function registerGleamEditor(environmentOf: (draftId: string) => Environm
       return true;
     },
   });
-  return { dispose: () => [completions, hovers, signatures, links].forEach((registered) => registered.dispose()) };
+  return { dispose: () => [completions, hovers, definitions, signatures, links].forEach((registered) => registered.dispose()) };
 }

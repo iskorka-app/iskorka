@@ -58,6 +58,11 @@ export class EditorServer {
     this.#options = options;
   }
 
+  /** The file the server takes the asked text for. */
+  get moduleFile(): string {
+    return path.join(this.#options.folder, EDITOR_MODULE_FILE);
+  }
+
   /** What the server answers about a place in `text`, the code of `tab`; null when there is no server. */
   async ask(method: string, tab: string, text: string, position: EditorPosition): Promise<unknown> {
     this.#running ??= this.#start();
@@ -119,7 +124,7 @@ export class EditorServer {
       server = started;
       await server.request('initialize', { processId: process.pid, rootUri: pathToFileURL(folder).href, capabilities: { textDocument: { completion: { completionItem: { documentationFormat: ['markdown'] } } } } }, START_TIMEOUT_MS);
       server.notify('initialized', {});
-      const running: Running = { server, uri: pathToFileURL(path.join(folder, EDITOR_MODULE_FILE)).href, version: 0 };
+      const running: Running = { server, uri: pathToFileURL(this.moduleFile).href, version: 0 };
       const known = await this.#askAbout(running, CHECK_MODULE, 'textDocument/completion', CHECK_POSITION, START_TIMEOUT_MS);
       if (Array.isArray(known) && known.length > 0) {
         isReady = true;

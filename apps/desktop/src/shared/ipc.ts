@@ -9,7 +9,7 @@ import type { PrettierConfig } from './formatting.ts';
 import type { Snippet, SnippetFields, SnippetsExportResult, SnippetsImportResult, SnippetsResult } from './snippets.ts';
 import type { InstalledPackage, PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from './packages.ts';
 import type { GleamPackage, GleamPackagesProgress, GleamPackagesResult, GleamSearchResult, GleamVersionsResult } from './gleam-packages.ts';
-import type { EditorCompletion, EditorHover, EditorSignature, GleamEditorRequest, GleamFormatResult } from './gleam-editor.ts';
+import type { EditorCompletion, EditorDefinition, EditorHover, EditorSignature, GleamEditorRequest, GleamFormatResult } from './gleam-editor.ts';
 import type { Settings } from './settings.ts';
 import type { UpdateNotice } from './updates.ts';
 import type { MainErrorNotice } from './main-errors.ts';
@@ -228,6 +228,8 @@ export interface IskorkaApi {
   completeGleam: (request: GleamEditorRequest) => Promise<EditorCompletion[]>;
   /** The type and docs of the name at a place in a Gleam tab. */
   hoverGleam: (request: GleamEditorRequest) => Promise<EditorHover | null>;
+  /** Where the name at a place is defined: in the same code, or in a package's source, which comes with the answer. */
+  gleamDefinition: (request: GleamEditorRequest) => Promise<EditorDefinition | null>;
   /** The function whose arguments are typed at a place in a Gleam tab. */
   gleamSignature: (request: GleamEditorRequest) => Promise<EditorSignature | null>;
   /** A Gleam tab's code as `gleam format` writes it, or why it cannot be formatted. */

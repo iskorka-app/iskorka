@@ -126,6 +126,9 @@ function itemsOf(lines: readonly string[], cursorLine: number): Item[] {
   return items;
 }
 
+/** A module that needs nothing done to it. */
+export const moduleAsItIs = (text: string): EditorModule => ({ text, isScript: false, toModule: (line) => line, toSource: (line) => line });
+
 /** `source`, in which the cursor or the pointer is at `position`, as a module that parses if it can be made to. */
 export function editorModule(source: string, position: EditorPosition): EditorModule {
   const lines = source.split(/\r?\n/);
@@ -138,7 +141,7 @@ export function editorModule(source: string, position: EditorPosition): EditorMo
       lines[line] = text[index] ?? '';
     });
   }
-  if (lines.some((line) => OWN_MAIN.test(line))) return { text: lines.join('\n'), isScript: false, toModule: (line) => line, toSource: (line) => line };
+  if (lines.some((line) => OWN_MAIN.test(line))) return moduleAsItIs(lines.join('\n'));
 
   const linesOf = (isDefinition: boolean): number[] => items.filter((item) => item.isDefinition === isDefinition).flatMap((item) => item.lines);
   const statements = linesOf(false);

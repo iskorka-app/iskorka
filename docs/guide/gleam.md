@@ -72,6 +72,20 @@ An installed package shows up as soon as it is installed. All this comes from th
 
 The server reads its own copies of the packages, `gleam-editor` and `gleam-editor-beam` in the app's profile, one for each target. Your folders and files are left alone.
 
+## Go to definition
+
+**⌘-click** a name (Ctrl+click on Windows and Linux), press **F12** on it, or pick **Go to Definition** in its context menu.
+
+- **A name of the tab**, such as a function, a type, a field or a variable: the cursor goes to the line that defines it.
+- **A name of the standard library or an installed package:** the source of its module opens over your code, at the definition, to be read and not changed. The bar above it names the module, the package and its version. Your code keeps running, and its output stays beside.
+- **A module**, in an `import` or before a dot: its source opens at the top.
+
+In a source you can go on in the same way, private functions included, and rest the pointer on a name to see its type. The arrow in the bar goes one step back (⌃-; Alt+Left on Windows and Linux); **Esc** goes straight back to your code, with the cursor where you left it. A click on a line of the output or on another tab closes the source too.
+
+**Peek Definition** (⌥F12; Alt+F12 on Windows, Ctrl+Shift+F10 on Linux) shows the definition under the line instead.
+
+What the language has built in, such as `Int` and `Ok`, has no source to show. As with types, nothing may be found while a line of the tab cannot be read at all.
+
 ## Formatting
 
 **Edit → Format Document** (⇧⌥F; Shift+Alt+F on Windows and Linux) formats a Gleam tab with `gleam format`, of the `gleam` the app carries. Settings → Formatting → **Format on save** does it before each save. `gleam format` has no options: those in the settings are Prettier's, for JavaScript and TypeScript tabs.

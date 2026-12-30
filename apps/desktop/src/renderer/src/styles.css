@@ -86,7 +86,60 @@ body,
   outline: none;
 }
 
+.code-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .code-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+/* A package's source, over the code it was opened from and what Monaco draws on that. */
+.package-source {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.package-source-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.package-source-module {
+  overflow: hidden;
+  font-family: var(--code-font, monospace);
+  text-overflow: ellipsis;
+}
+
+.package-source-package {
+  overflow: hidden;
+  flex: 1;
+  color: var(--muted-text);
+  text-overflow: ellipsis;
+}
+
+.package-source-read-only {
+  flex: none;
+  color: var(--muted-text);
+}
+
+.package-source-code {
   flex: 1;
   min-height: 0;
 }

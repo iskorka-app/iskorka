@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CompileTarget } from '../src/compiler.ts';
 import { GleamEditorService } from '../src/editor-service.ts';
-import type { EditorCompletion, EditorQuery } from '../src/editor-service.ts';
+import type { EditorCompletion, EditorDefinition, EditorQuery } from '../src/editor-service.ts';
 import { hostGleamPath } from '../src/native-gleam.ts';
 import { vendorPaths } from '../src/vendor.ts';
 import { writeStdlibPackage } from './helpers/stdlib-package.ts';
@@ -160,6 +160,71 @@ describe('types in a Gleam tab', () => {
     expect(signature?.parameters).toHaveLength(2);
     expect(await service.signature(queryAt('let a = 1\na|@'))).toBeNull();
     expect(await service.signature(queryAt('import gleam/int\nint.add(1, 2)|@'))).toBeNull();
+  });
+});
+
+describe('the definition of a name in a Gleam tab', () => {
+  /** The line it starts on: of the source it is in, or of the tab. */
+  const lineOf = (definition: EditorDefinition | null, tab: string): string | undefined => definition ? (definition.source?.text ?? tab).split('\n')[definition.range.start.line] : undefined;
+
+  it("should be on the tab's own line for a name of the tab", async () => {
+    const service = serviceIn(newProfile());
+    const code = 'let users = [User("Ann")]\npub type User {\n  User(name: String)\n}\nfn first(all) {\n  let assert [one, ..] = all\n  one\n}\nfirst(users).name';
+    const definitionAt = async (marked: string): Promise<[string | undefined, boolean]> => {
+      const definition = await service.definition(queryAt(marked));
+      return [lineOf(definition, code), definition?.source === undefined];
+    };
+
+    expect(await definitionAt(code.replace('first(users)', 'fi|@rst(users)'))).toEqual(['fn first(all) {', true]);
+    expect(await definitionAt(code.replace('first(users)', 'first(us|@ers)'))).toEqual(['let users = [User("Ann")]', true]);
+    expect(await definitionAt(code.replace('[User(', '[Us|@er('))).toEqual(['  User(name: String)', true]);
+    expect(await definitionAt(code.replace(').name', ').na|@me'))).toEqual(['  User(name: String)', true]);
+    expect(await definitionAt(code.replace('  one\n', '  on|@e\n'))).toEqual(['  let assert [one, ..] = all', true]);
+  });
+
+  it('should be in the source of its module for a name of the stdlib', async () => {
+    const service = serviceIn(newProfile());
+
+    const map = await service.definition(queryAt('import gleam/list\nlist.m|@ap([1], fn(x) { x })'));
+    expect(map?.source).toMatchObject({ package: 'gleam_stdlib', version: '1.3.2', module: 'gleam/list' });
+    expect(lineOf(map, '')).toMatch(/^pub fn map\(/);
+
+    const module = await service.definition(queryAt('import gleam/li|@st\nlist.map([1], fn(x) { x })'));
+    expect(module).toMatchObject({ source: { module: 'gleam/list' }, range: { start: { line: 0, character: 0 } } });
+
+    const spawn = await service.definition({ ...queryAt('import gleam/erlang/process\nprocess.spa|@wn(fn() { 1 })'), target: 'erlang' });
+    expect(spawn?.source).toMatchObject({ package: 'gleam_erlang', module: 'gleam/erlang/process' });
+  });
+
+  it('should be in the source of an installed package, taken from a folder too', async () => {
+    const profile = newProfile();
+    writeStore(profile);
+
+    const definition = await serviceIn(profile).definition(queryAt('import points\npoints.maybe|@_double(1)'));
+
+    expect(definition?.source).toMatchObject({ package: 'points', module: 'points' });
+    expect(lineOf(definition, '')).toBe('pub fn maybe_double(x: Int) -> Option(Int)');
+  });
+
+  it('should be nowhere for a name of the language, a string and an empty line', async () => {
+    const service = serviceIn(newProfile());
+
+    for (const marked of ['let a: In|@t = 1\na', '"te|@xt"', 'let a = 1\n|@\n']) expect(await service.definition(queryAt(marked))).toBeNull();
+  });
+
+  it('should be found from the source of a package too, with the types there', async () => {
+    const service = serviceIn(newProfile());
+    const list = (await service.definition(queryAt('import gleam/list\nlist.m|@ap([1], fn(x) { x })')))?.source;
+    const text = list?.text ?? '';
+    const at = (name: string, line: string): EditorQuery => ({ ...queryAt(text.replace(line, line.replace(name, `${name.slice(0, 1)}|@${name.slice(1)}`))), isPackageSource: true });
+
+    const loop = await service.definition(at('map_loop', '  map_loop(list, fun, [])'));
+    expect(loop?.source).toBeUndefined();
+    expect(lineOf(loop, text)).toMatch(/^fn map_loop\(/);
+    expect((await service.hover(at('map_loop', '  map_loop(list, fun, [])')))?.text).toContain('fn(List(a), fn(a) -> b, List(b)) -> List(b)');
+
+    const order = await service.definition(at('order', 'import gleam/order'));
+    expect(order?.source).toMatchObject({ package: 'gleam_stdlib', module: 'gleam/order' });
   });
 });
 
