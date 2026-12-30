@@ -14,6 +14,22 @@ const WINDOW_VISIBLE_TIMEOUT_MS = 15_000;
 // window, until the process ends. Ending it after this wait keeps the dialog
 // up for seconds, not for the whole test timeout.
 const FIRST_WINDOW_TIMEOUT_MS = 20_000;
+/** Starts each line main prints for an uncaught error (main/main-errors.ts). */
+const UNCAUGHT_MARK = '[iskorka:uncaught]';
+/** A process the app left behind may hold its stderr open; close() does not wait for that one. */
+const STDERR_END_TIMEOUT_MS = 2000;
+
+/** Settles once the stream has given all it had, or after a while. */
+function endOf(stream: NodeJS.ReadableStream | null): Promise<void> {
+  if (!stream || !stream.readable) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, STDERR_END_TIMEOUT_MS);
+    stream.once('end', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
 
 export interface LaunchedApp {
   app: ElectronApplication;
@@ -22,7 +38,7 @@ export interface LaunchedApp {
   userDataDirectory: string;
   /** Console errors, page errors and CSP violations seen so far. */
   errors: string[];
-  /** Closes the app and deletes its profile unless the caller provided it. */
+  /** Closes the app and deletes its profile unless the caller provided it. Fails on an uncaught error of main left in `errors`. */
   close: () => Promise<void>;
 }
 
@@ -83,9 +99,11 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
     options.executablePath === undefined ? { args: [MAIN_ENTRY, ...switches], env } : { executablePath: options.executablePath, args: switches, env },
   );
   const errors: string[] = [];
+  // Taken now: Playwright has no process to give once the app has quit by itself.
+  const { stderr } = app.process();
   // Main's uncaught exceptions (main/index.ts prints them instead of a dialog).
-  app.process().stderr?.on('data', (chunk: Buffer) => {
-    for (const line of chunk.toString().split('\n')) if (line.startsWith('[iskorka:uncaught]')) errors.push(line);
+  stderr?.on('data', (chunk: Buffer) => {
+    for (const line of chunk.toString().split('\n')) if (line.startsWith(UNCAUGHT_MARK)) errors.push(line);
   });
   if (process.env.CI) {
     // In CI the app's own logs are the only clue when a window misbehaves.
@@ -125,8 +143,12 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
         dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false });
       });
     }
+    const stderrEnded = endOf(stderr);
     await app.close();
+    await stderrEnded;
     if (ownsProfile) rmSync(userDataDirectory, { recursive: true, force: true });
+    // A test looks at `errors` before it closes the app; what main throws while it closes shows only here.
+    expect(errors.filter((error) => error.startsWith(UNCAUGHT_MARK)), 'uncaught errors of main').toEqual([]);
   };
   return { app, window, userDataDirectory, errors, close };
 }
