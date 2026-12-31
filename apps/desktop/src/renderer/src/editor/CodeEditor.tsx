@@ -174,9 +174,7 @@ export function CodeEditor({ drafts, activeId, onChange, onLogpointsChange, onEd
       // Enter starts a new line when the list has only what is typed already.
       acceptSuggestionOnEnter: 'smart',
       glyphMargin: true,
-      // The theme colours the code; Monaco's own bracket colours and the
-      // overview ruler beside the scroll bar only add noise to a scratchpad.
-      bracketPairColorization: { enabled: false },
+      // The overview ruler beside the scroll bar only adds noise to a scratchpad.
       overviewRulerLanes: 0,
       overviewRulerBorder: false,
       hideCursorInOverviewRuler: true,
