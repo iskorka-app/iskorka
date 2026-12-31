@@ -58,6 +58,8 @@ export interface Settings {
   lineNumbers: boolean;
   /** Highlight the line the cursor is on. */
   highlightActiveLine: boolean;
+  /** Colour each pair of brackets by how deep it is nested. */
+  bracketColours: boolean;
   /** Long lines of code and long values in the output wrap instead of running past the edge. */
   wordWrap: boolean;
   /** Which limit stops a loop that runs synchronously for too long; `off` leaves only Stop. */
@@ -126,6 +128,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   fontLigatures: true,
   lineNumbers: false,
   highlightActiveLine: true,
+  bracketColours: true,
   wordWrap: true,
   loopGuardMode: 'time',
   loopGuardTimeMs: 1000,

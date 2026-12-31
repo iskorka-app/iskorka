@@ -71,6 +71,7 @@ const VALIDATORS: { [Key in keyof Settings]: (value: unknown) => value is Settin
   lineNumbers: isBoolean,
   wordWrap: isBoolean,
   highlightActiveLine: isBoolean,
+  bracketColours: isBoolean,
   loopGuardMode: isOneOf(LOOP_GUARD_MODES),
   loopGuardTimeMs: (value): value is number => isIntegerWithin(LOOP_GUARD_TIME_MS_RANGE, value),
   loopGuardIterations: (value): value is number => isIntegerWithin(LOOP_GUARD_ITERATIONS_RANGE, value),

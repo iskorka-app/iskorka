@@ -77,10 +77,10 @@ export function PackageSourceViewer({ step, isFirst, appearance, onEditorReady, 
     editor.focus();
   }, [step]);
 
-  const { codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, wordWrap } = appearance;
+  const { codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, bracketColours, wordWrap } = appearance;
   useEffect(() => {
-    editorRef.current?.updateOptions(editorOptions({ codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, wordWrap }));
-  }, [codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, wordWrap]);
+    editorRef.current?.updateOptions(editorOptions({ codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, bracketColours, wordWrap }));
+  }, [codeFont, fontSize, fontLigatures, lineNumbers, highlightActiveLine, bracketColours, wordWrap]);
 
   const source = packageSourceOf(step.model.uri);
   return (

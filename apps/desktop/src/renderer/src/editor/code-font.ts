@@ -16,7 +16,13 @@ export const CODE_FONT_FAMILIES: Record<CodeFont, string> = {
   system: SYSTEM_MONOSPACE,
 };
 
-export type EditorAppearance = Pick<Settings, 'codeFont' | 'fontSize' | 'fontLigatures' | 'lineNumbers' | 'highlightActiveLine' | 'wordWrap'>;
+export type EditorAppearance = Pick<Settings, 'codeFont' | 'fontSize' | 'fontLigatures' | 'lineNumbers' | 'highlightActiveLine' | 'bracketColours' | 'wordWrap'>;
+
+/**
+ * Monaco keeps bracket colours in its models, and only the dotted key of its
+ * settings reaches them: it drops the nested object its typings ask for.
+ */
+const bracketColourOptions = (enabled: boolean) => ({ 'bracketPairColorization.enabled': enabled });
 
 export function editorOptions(appearance: EditorAppearance): monaco.editor.IEditorOptions {
   return {
@@ -32,6 +38,7 @@ export function editorOptions(appearance: EditorAppearance): monaco.editor.IEdit
     showFoldingControls: appearance.lineNumbers ? 'mouseover' : 'never',
     lineDecorationsWidth: appearance.lineNumbers ? 2 : 4,
     renderLineHighlight: appearance.highlightActiveLine ? 'line' : 'none',
+    ...bracketColourOptions(appearance.bracketColours),
     // At the editor's width; a wrapped line goes on at its own indentation.
     wordWrap: appearance.wordWrap ? 'on' : 'off',
     wrappingIndent: 'same',

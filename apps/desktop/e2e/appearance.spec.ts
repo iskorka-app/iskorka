@@ -178,6 +178,61 @@ test('should apply font, size, ligatures, line numbers and the active line at on
   expect(launched.errors).toEqual([]);
 });
 
+const NESTED_BRACKETS = [
+  { id: 'typescript', code: 'const a = [{ b: [(1 + 2) * 3] }]' },
+  { id: 'elixir', code: 'a = [%{b: [{1, (2 + 3) * 4}]}]', environment: 'beam' },
+  { id: 'gleam', code: 'let a = [#(1, [{ 2 + 3 }])]', environment: 'gleam-js' },
+];
+
+/** The colours the brackets of the shown code are drawn in. */
+const bracketColours = (window: Page): Promise<string[]> =>
+  viewLines(window).evaluate((lines) => {
+    const colours = new Set<string>();
+    const texts = document.createTreeWalker(lines, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const { textContent, parentElement } = texts.currentNode;
+      if (parentElement && /[()[\]{}]/.test(textContent ?? '')) colours.add(getComputedStyle(parentElement).color);
+    }
+    return [...colours];
+  });
+
+test('should draw brackets in the colour of the code in every language once their colours are off, and keep that after a restart', async ({}, testInfo) => {
+  const directory = seedProfile('');
+  writeFileSync(path.join(directory, 'drafts.json'), JSON.stringify({ open: NESTED_BRACKETS, activeId: 'typescript', closed: [] }));
+  writeFileSync(path.join(directory, 'settings.json'), JSON.stringify({ version: 2, theme: 'one-dark' }));
+  launched = await launchApp({ userDataDirectory: directory });
+  const { app, window } = launched;
+  const showTab = async (page: Page, index: number): Promise<void> => {
+    await page.getByTestId('draft-tab').nth(index).click();
+    await expect(viewLines(page)).toContainText(NESTED_BRACKETS[index]?.code.split(' = ')[0] ?? '');
+  };
+  for (const index of NESTED_BRACKETS.keys()) {
+    await showTab(window, index);
+    await expect.poll(async () => (await bracketColours(window)).length, { message: NESTED_BRACKETS[index]?.id }).toBeGreaterThan(1);
+  }
+
+  await openSettings(app, window, 'appearance');
+  await expect(window.getByTestId('bracket-colours')).toBeChecked();
+  await window.getByTestId('bracket-colours').uncheck();
+  await testInfo.attach('appearance section', { body: await window.screenshot(), contentType: 'image/png' });
+  await window.keyboard.press('Escape');
+  const plain = await window.getByTestId('code-editor').locator('.monaco-editor').first().evaluate((element) => getComputedStyle(element).color);
+  for (const index of NESTED_BRACKETS.keys()) {
+    await showTab(window, index);
+    await expect.poll(() => bracketColours(window), { message: NESTED_BRACKETS[index]?.id }).toEqual([plain]);
+  }
+  expect(launched.errors).toEqual([]);
+  await launched.close();
+
+  launched = await launchApp({ userDataDirectory: directory });
+  await expect.poll(() => bracketColours((launched as LaunchedApp).window)).toEqual([plain]);
+  await openSettings(launched.app, launched.window, 'appearance');
+  await expect(launched.window.getByTestId('bracket-colours')).not.toBeChecked();
+  await launched.window.getByTestId('bracket-colours').check();
+  await expect.poll(async () => (await bracketColours((launched as LaunchedApp).window)).length).toBeGreaterThan(1);
+  expect(launched.errors).toEqual([]);
+});
+
 test('should move between settings sections with the arrow keys', async () => {
   launched = await launchApp();
   const { app, window } = launched;

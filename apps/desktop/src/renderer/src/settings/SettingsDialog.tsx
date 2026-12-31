@@ -330,6 +330,12 @@ function AppearanceSection({ settings, onChange }: SectionProps) {
           onChange={(highlightActiveLine) => onChange({ highlightActiveLine })}
         />
         <Checkbox
+          label="Colour brackets by depth"
+          checked={settings.bracketColours}
+          testId="bracket-colours"
+          onChange={(bracketColours) => onChange({ bracketColours })}
+        />
+        <Checkbox
           label="Colour values in the output with the theme"
           checked={settings.outputHighlight}
           testId="output-highlight"

@@ -24,6 +24,9 @@ function monacoTheme({ kind, palette: p }: ThemeDefinition): monaco.editor.IStan
       { token: 'delimiter', foreground: bare(p.operator) },
       { token: 'delimiter.bracket', foreground: bare(p.foreground) },
       { token: 'delimiter.parenthesis', foreground: bare(p.foreground) },
+      // Square brackets in TypeScript, curly ones in Elixir; without a rule they take the operators' colour.
+      { token: 'delimiter.square', foreground: bare(p.foreground) },
+      { token: 'delimiter.curly', foreground: bare(p.foreground) },
     ],
     colors: {
       'editor.background': p.background,
