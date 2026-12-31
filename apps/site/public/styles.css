@@ -30,6 +30,8 @@ code, pre { font-family: 'JetBrains Mono', ui-monospace, monospace; }
 .lp .links { display: flex; gap: 22px; font-weight: 500; }
 .lp .links a { color: var(--ink); text-decoration: none; border-bottom: 2px solid transparent; }
 .lp .links a:hover, .lp .links a[aria-current=page] { border-color: var(--ink); }
+/* GitHub's own mark, unchanged, from its logo files (brand.github.com). On phones it stands in for the GitHub link */
+.lp .repo-mark { display: none; }
 
 /* Hero */
 .lp .hero {
@@ -226,7 +228,6 @@ code, pre { font-family: 'JetBrains Mono', ui-monospace, monospace; }
   .lp .themes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "text text" "left right"; gap: 28px 16px; }
 }
 @media (max-width: 820px) {
-  .lp .links { display: none; }
   .lp .feat, .lp .split, .lp .free .wrap { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .lp .extras-list { grid-template-columns: minmax(0, 1fr); }
   .lp .soon-item { grid-template-columns: 30px minmax(0, 1fr); gap: 6px 16px; }
@@ -238,11 +239,25 @@ code, pre { font-family: 'JetBrains Mono', ui-monospace, monospace; }
   .lp .snip .out { border-left: none; border-top: 1px solid var(--rule); }
   .lp .snip .out .pad { display: none; }
 }
-/* A phone is narrower than the command: smaller type, Copy moves under it, and the command wraps at its spaces */
-@media (max-width: 560px) {
+/* Phones. GitHub becomes its mark across from the logo, and the other links go on a line of their own. The install command is wider than the screen:
+   smaller type, Copy moves under it, and the command wraps at its spaces */
+@media (max-width: 640px) {
+  .lp .nav { flex-wrap: wrap; gap: 14px 16px; padding: 18px 0 0; }
+  .lp .links { flex: 1 0 100%; gap: 14px 22px; border-top: 1px solid var(--rule); font-size: 15px; white-space: nowrap; }
+  .lp .links a { padding: 14px 0 2px; margin-bottom: 4px; }
+  .lp .links .repo { display: none; }
+  /* A finger's 44 px around a 28 px mark, whose right edge stays on the margin */
+  .lp .repo-mark { display: grid; place-items: center; width: 44px; height: 44px; margin: -4px -8px -4px 0; border-radius: var(--radius); }
+  .lp .repo-mark svg { display: block; width: 28px; height: auto; fill: #000; }
+  .lp .repo-mark:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; }
   .lp .cmd { flex-wrap: wrap; font-size: 13px; line-height: 21px; }
   .lp .cmd code { flex-basis: 0; white-space: normal; overflow-wrap: break-word; }
   .lp .cmd .copy { flex: 1 0 100%; padding: 10px 16px; border-left: 0; border-top: 1px solid #4b4458; border-radius: 0 0 4px 4px; }
+}
+
+/* The narrowest phones: the three links still fit in one line, closer together */
+@media (max-width: 350px) {
+  .lp .links { gap: 14px; }
 }
 
 /* Reduced motion: the spark is a still picture, the videos show their last frame, the carousel moves only on a click */

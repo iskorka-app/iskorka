@@ -7,7 +7,7 @@
  *   plays or loads under reduced motion; the server answers Range requests like a real host. Then the Features page
  *   too, and links between the pages; then the Features page's recordings; then the link preview tags and og.png;
  *   2026-12-16: pages by their addresses without .html, a canonical link, the old features.html address still opens;
- *   2026-12-25: the line with the latest release)
+ *   2026-12-25: the line with the latest release; 2026-12-31: the header's links on phones)
  * Status: active
  *
  * Purpose:
@@ -24,6 +24,8 @@
  *   Then the Features page's recordings: each keeps its row's height before it loads, its poster and each source
  *   match its declared size, it is a muted loop, and one plays once scrolled to and pauses once scrolled away.
  *   With reduced motion nothing loads or plays, on either page.
+ *   In the header, at phone and tablet widths, on both pages: every link is on screen, on one line and inside the
+ *   margins, and there is exactly one to the repository: GitHub's mark on phones, the word on wider screens.
  *   Saves full-page screenshots for a human look.
  *
  * Context:
@@ -63,6 +65,14 @@ import { fileURLToPath } from 'node:url';
 
 const WIDTHS = [1280, 768, 375];
 const PAGES = [{ name: 'index', path: '' }, { name: 'features', path: 'features' }];
+// The header's own widths: small phones, a common one, and both sides of the styles' breakpoints.
+const NAV_WIDTHS = [320, 360, 375, 430, 600, 640, 641, 820, 821];
+const NAV_LINKS = ['How it works', 'Features', 'Languages', 'GitHub'];
+const REPOSITORY = 'https://github.com/iskorka-app/iskorka';
+// Up to this width the header shows GitHub's mark instead of the word.
+const PHONE_MAX = 640;
+// The mark's tap area reaches past the margin by the empty space around the mark.
+const MARK_OVERHANG = 8.5;
 const SETTLE_MS = 800;
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -157,6 +167,16 @@ const watch = (page) => {
   page.on('request', (request) => !request.url().startsWith(origin) && !request.url().startsWith('data:') && problems.push(`external request: ${request.url()}`));
   page.on('response', (response) => response.status() >= 400 && problems.push(`HTTP ${response.status()}: ${response.url()}`));
 };
+/** The header's links a finger can reach right now: whole inside the header's margins, on one line, with nothing over them. */
+function reachableNavLinks(page) {
+  return page.evaluate((overhang) => [...document.querySelectorAll('.nav a:not(.brand)')].filter((link) => {
+    const box = link.getBoundingClientRect();
+    const nav = document.querySelector('.nav').getBoundingClientRect();
+    if (!box.width || box.left < nav.left - 0.5 || box.top < 0 || box.right > nav.right + (link.matches('.repo-mark') ? overhang : 0.5) || box.bottom > innerHeight) return false;
+    if (link.getClientRects().length > 1) return false;
+    return link.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  }).map((link) => ({ name: link.textContent.trim() || 'mark', href: link.href })), MARK_OVERHANG);
+}
 const isMedia = (url) => /\.(mp4|webm)$/.test(new URL(url).pathname);
 
 /**
@@ -280,6 +300,19 @@ try {
       const file = path.join(outDir, `site-${page.name}-${width}.png`);
       await tab.screenshot({ path: file, fullPage: true });
       log('screenshot_written', { page: page.name, width, path: file });
+    }
+    for (const width of NAV_WIDTHS) {
+      await tab.setViewportSize({ width, height: 900 });
+      await tab.goto(`${origin}/${page.path}`);
+      await tab.evaluate(() => document.fonts.ready);
+      const shown = await reachableNavLinks(tab);
+      const expected = width <= PHONE_MAX ? ['mark', ...NAV_LINKS.filter((name) => name !== 'GitHub')] : NAV_LINKS;
+      const names = shown.map((link) => link.name);
+      if (names.join() !== expected.join()) problems.push(`header links on ${page.name} at ${width}px: ${names.join(', ')}; expected ${expected.join(', ')}`);
+      const toRepository = shown.filter((link) => link.href === REPOSITORY).length;
+      if (toRepository !== 1) problems.push(`${toRepository} header links to the repository on ${page.name} at ${width}px, not 1`);
+      const overflow = await tab.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 0) problems.push(`header overflows by ${overflow}px on ${page.name} at ${width}px`);
     }
     const command = (await tab.locator('#install-command').textContent()) ?? '';
     if (!INSTALL_COMMAND.test(command)) problems.push(`install command on ${page.name} looks wrong: ${command}`);
