@@ -255,9 +255,11 @@ code, pre { font-family: 'JetBrains Mono', ui-monospace, monospace; }
   .lp .cmd .copy { flex: 1 0 100%; padding: 10px 16px; border-left: 0; border-top: 1px solid #4b4458; border-radius: 0 0 4px 4px; }
 }
 
-/* The narrowest phones: the three links still fit in one line, closer together */
+/* The narrowest phones: the three links still fit in one line, smaller and closer together, with room to spare where
+   the system draws text wider; a long piece of code in a row's text wraps instead of leaving the screen */
 @media (max-width: 350px) {
-  .lp .links { gap: 14px; }
+  .lp .links { gap: 12px; font-size: 14px; }
+  .lp .row-text code, .lp .extras-list code { white-space: normal; }
 }
 
 /* Reduced motion: the spark is a still picture, the videos show their last frame, the carousel moves only on a click */
