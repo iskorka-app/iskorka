@@ -304,7 +304,8 @@ test('should stop a run whose code closed the page and run the next code', async
   const runButton = window.getByTestId('run-button');
   await expect(outputLine(window, 1)).toHaveText('42');
   await expect.poll(() => runnerPageCount(app)).toBe(0);
-  await expect(runButton).toHaveAttribute('data-status', 'running');
+  // The button turns from Run to Stop only once the run has gone a moment; a click before that runs the code again.
+  await expect(runButton).toHaveAccessibleName('Stop');
   await runButton.click();
   await expect(runButton).toHaveAttribute('data-status', 'stopped');
 
