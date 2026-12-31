@@ -115,8 +115,13 @@ async function heightOf(locator: ReturnType<Page['locator']>): Promise<number> {
   return box.height;
 }
 
-/** Height of one row of code: any row the editor draws. */
-const rowHeight = (window: Page) => heightOf(window.getByTestId('code-editor').locator('.view-line').first());
+/** Height of one row of code: any row the editor draws. It may be drawing them anew right now, so a miss is tried again. */
+async function rowHeight(window: Page): Promise<number> {
+  const row = window.getByTestId('code-editor').locator('.view-line').first();
+  let height = 0;
+  await expect.poll(async () => (height = (await row.boundingBox())?.height ?? 0)).toBeGreaterThan(0);
+  return height;
+}
 
 test('should keep a value opposite its line when a line above it wraps', async () => {
   launched = await launchApp();

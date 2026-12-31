@@ -156,9 +156,10 @@ const tokenColours = (window: Page): Promise<Record<string, string>> =>
 test('should colour Gleam code by its kinds of words', async ({}, testInfo) => {
   const { window, errors } = await launchGleam('let name = "Ann" // greeting\npub type User { User(Int) }\nUser(1)');
   await expect(outputLine(window, 3)).toHaveText('User(1)', { timeout: 15_000 });
+  // The rows are drawn plain first, as one word each, and coloured a moment later.
+  await expect.poll(async () => (await tokenColours(window))['name']).toBeDefined();
   const colours = await tokenColours(window);
   const plain = colours['name'];
-  expect(plain).toBeDefined();
   for (const word of ['let', '"Ann"', '// greeting', 'User', '1']) expect(colours[word], word).not.toBe(plain);
   expect(colours['let']).not.toBe(colours['"Ann"']);
   await testInfo.attach('gleam highlighting', { body: await window.screenshot(), contentType: 'image/png' });
