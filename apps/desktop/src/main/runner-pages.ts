@@ -31,6 +31,10 @@ import type { ViewBounds } from '../shared/ipc.ts';
 //   domains (without waiting: a page paused in DevTools never answers), then
 //   the top document drops the run's frame; if it does not answer in time, the
 //   renderer is crashed and the top document loaded again, out of the window.
+//
+// `top.close()` does nothing (runner/frame-host.ts), but code can still close
+// the page with another window's `close`, and main cannot refuse that. The
+// next run, or Stop, then gets a new page in its place.
 
 /** After Runtime.terminateExecution the top document answers within milliseconds; one still running code does not answer at all. */
 const RESET_TIMEOUT_MS = 1000;
@@ -86,8 +90,6 @@ const PAGE_HEADERS = {
 };
 
 export interface RunnerPage {
-  readonly view: WebContentsView;
-  readonly contents: WebContents;
   /** Shows the page over this part of the window (the web view panel), or hides it with null. */
   place: (window: BrowserWindow, bounds: ViewBounds | null) => void;
   /** Stops whatever runs in the page and loads a fresh document unless it is one already. */
@@ -148,33 +150,42 @@ function loadWithin(contents: WebContents, ms: number): Promise<boolean> {
 export function createRunnerPage(key: string, options: RunnerFiles & { preloadPath: string; nodeIntegration: boolean }): RunnerPage {
   const partition = `runner-${key}`;
   serveRunnerFiles(session.fromPartition(partition), options);
-  const view = new WebContentsView({
-    webPreferences: {
-      partition,
-      preload: options.preloadPath,
-      sandbox: !options.nodeIntegration,
-      contextIsolation: !options.nodeIntegration,
-      nodeIntegration: options.nodeIntegration,
-      // The page runs while it is not shown; its timers must keep their pace.
-      backgroundThrottling: false,
-    },
-  });
-  const contents = view.webContents;
   let canTerminate = false;
-  try {
-    contents.debugger.attach('1.3');
-    canTerminate = true;
-  } catch (error) {
-    console.warn('the Browser page has no debugger; Stop will crash its renderer instead', error);
-  }
-  contents.debugger.on('detach', (_event, reason) => {
+
+  const createView = (): WebContentsView => {
+    const created = new WebContentsView({
+      webPreferences: {
+        partition,
+        preload: options.preloadPath,
+        sandbox: !options.nodeIntegration,
+        contextIsolation: !options.nodeIntegration,
+        nodeIntegration: options.nodeIntegration,
+        // The page runs while it is not shown; its timers must keep their pace.
+        backgroundThrottling: false,
+      },
+    });
+    const own = created.webContents;
     canTerminate = false;
-    console.warn(`the Browser page's debugger detached (${reason}); Stop will crash its renderer instead`);
-  });
-  // The run's frame stays on the run document; the top document is held by lockDownWebContents.
-  contents.on('will-frame-navigate', (event) => {
-    if (event.frame?.parent === contents.mainFrame && event.url !== RUNNER_RUN_URL) event.preventDefault();
-  });
+    try {
+      own.debugger.attach('1.3');
+      canTerminate = true;
+    } catch (error) {
+      console.warn('the Browser page has no debugger; Stop will crash its renderer instead', error);
+    }
+    own.debugger.on('detach', (_event, reason) => {
+      // A page that closed itself has nothing left to stop, and may have been replaced by now.
+      if (own !== contents || own.isDestroyed()) return;
+      canTerminate = false;
+      console.warn(`the Browser page's debugger detached (${reason}); Stop will crash its renderer instead`);
+    });
+    // The run's frame stays on the run document; the top document is held by lockDownWebContents.
+    own.on('will-frame-navigate', (event) => {
+      if (event.frame?.parent === own.mainFrame && event.url !== RUNNER_RUN_URL) event.preventDefault();
+    });
+    return created;
+  };
+  let view = createView();
+  let contents = view.webContents;
 
   let destroyed = false;
   let shownIn: BrowserWindow | undefined;
@@ -183,7 +194,8 @@ export function createRunnerPage(key: string, options: RunnerFiles & { preloadPa
   let topReady = false;
 
   const show = (): void => {
-    if (destroyed || !topReady || !wanted || wanted.window.isDestroyed()) return;
+    // A page the code closed cannot go into a window; the next run's page goes where the panel wants it by then.
+    if (destroyed || contents.isDestroyed() || !topReady || !wanted || wanted.window.isDestroyed()) return;
     const { window, bounds } = wanted;
     if (shownIn !== window) {
       hide();
@@ -234,10 +246,25 @@ export function createRunnerPage(key: string, options: RunnerFiles & { preloadPa
     await Promise.race([gone, sleep(CRASH_TIMEOUT_MS)]);
   };
 
+  /** After the code closed the page: a new one, in the same session, so what the code stored stays. */
+  const replacePage = (): void => {
+    hide();
+    view = createView();
+    contents = view.webContents;
+    codeMayRun = false;
+    fresh = true;
+    topLoaded = loadTop();
+  };
+
   /** The way out when the page does not answer: a new renderer and the top document again. */
   const restartPage = async (): Promise<void> => {
-    await crashRenderer();
-    topLoaded = loadTop();
+    // It may have closed itself while it was asked to drop the run.
+    if (contents.isDestroyed()) {
+      replacePage();
+    } else {
+      await crashRenderer();
+      topLoaded = loadTop();
+    }
     if (!(await topLoaded)) throw new Error('the Browser page did not load after a crash');
   };
 
@@ -253,6 +280,7 @@ export function createRunnerPage(key: string, options: RunnerFiles & { preloadPa
 
   const resetNow = async (): Promise<void> => {
     if (destroyed) throw new Error('the Browser page is gone');
+    if (contents.isDestroyed()) replacePage();
     if (!(await topLoaded)) await restartPage();
     if (fresh) return;
     if (codeMayRun && canTerminate) {
@@ -272,8 +300,6 @@ export function createRunnerPage(key: string, options: RunnerFiles & { preloadPa
   };
 
   return {
-    view,
-    contents,
     place(window, bounds) {
       if (destroyed) return;
       wanted = bounds ? { window, bounds } : undefined;

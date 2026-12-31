@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication, FrameLocator, Page } from '@playwright/test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -27,6 +27,12 @@ function seedProfile(code: string, environment = 'browser'): string {
 }
 
 const outputLine = (window: Page, line: number) => window.locator(`[data-testid="output-line"][data-line="${line}"]`);
+
+async function replaceCode(window: Page, code: string): Promise<void> {
+  await window.getByTestId('code-editor').locator('.view-lines').click();
+  await window.keyboard.press('ControlOrMeta+A');
+  await window.keyboard.type(code);
+}
 
 /** The draft's page, as Playwright sees every web contents of the app. */
 async function draftPage(app: ElectronApplication): Promise<Page> {
@@ -227,4 +233,83 @@ test('should keep the keyboard in the editor while a Browser draft runs after ea
     await window.waitForTimeout(300);
     expect(await focus()).toEqual({ editor: true, page: false });
   }
+});
+
+// `top.close()` itself does nothing; the frame's own `close`, called on the top window, closes the page.
+const runnerPageCount = (app: ElectronApplication): Promise<number> =>
+  app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((contents) => contents.getURL().startsWith('runner://')).length);
+
+for (const { name, environment } of [
+  { name: 'Browser', environment: 'browser' },
+  { name: 'Browser + Node', environment: 'browser-node' },
+]) {
+  test(`should keep the page and the window of a ${name} draft whose code calls top.close()`, async () => {
+    const code = "40 + 2\nsetTimeout(() => { top.close(); setTimeout(() => console.log('still here'), 500) }, 300)";
+    launched = await launchApp({ userDataDirectory: seedProfile(code, environment) });
+    const { app, window, errors } = launched;
+    await expect(outputLine(window, 2)).toContainText('still here');
+    expect(await runnerPageCount(app)).toBe(1);
+    expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+
+    await replaceCode(window, '50 + 3');
+    await expect(outputLine(window, 1)).toHaveText('53');
+    expect(errors).toEqual([]);
+  });
+
+  test(`should run a ${name} draft again each time its code closed the page`, async () => {
+    const closing = (value: string): string => `${value}\nsetTimeout(() => close.call(top), 300)`;
+    const directory = seedProfile(closing('40 + 2'), environment);
+    launched = await launchApp({ userDataDirectory: directory });
+    const { app, window, errors } = launched;
+    await expect(outputLine(window, 1)).toHaveText('42');
+    await expect.poll(() => runnerPageCount(app)).toBe(0);
+
+    // Meanwhile the panel still moves, hides and shows what is left of the page.
+    await window.getByTestId('web-view-toggle').click();
+    await expect.poll(async () => (await shownPages(app)).length).toBe(0);
+    await window.getByTestId('web-view-toggle').click();
+    await expect(window.getByTestId('web-view-slot')).toBeVisible();
+    const { width } = await slotBounds(window);
+    await app.evaluate(({ BrowserWindow }) => {
+      const shown = BrowserWindow.getAllWindows()[0];
+      const [contentWidth = 0, contentHeight = 0] = shown?.getContentSize() ?? [];
+      shown?.setContentSize(contentWidth - 120, contentHeight - 80);
+    });
+    await expect.poll(async () => (await slotBounds(window)).width).toBeLessThan(width);
+
+    // Another value each time: the old output must not pass for the new run's.
+    for (const { code, value } of [
+      { code: closing('50 + 3'), value: '53' },
+      { code: closing('60 + 4'), value: '64' },
+    ]) {
+      await replaceCode(window, code);
+      await expect(outputLine(window, 1)).toHaveText(value);
+      await expect.poll(() => runnerPageCount(app)).toBe(0);
+    }
+
+    await replaceCode(window, '70 + 5');
+    await expect(outputLine(window, 1)).toHaveText('75');
+    await expect(window.getByTestId('run-button')).toHaveAttribute('data-status', 'completed');
+    await expect.poll(() => runnerPageCount(app)).toBe(1);
+    await expect.poll(() => pageOverSlot(app, window)).toBe('over the slot');
+    await expect(window.getByTestId('line-error')).toHaveCount(0);
+    expect(errors).toEqual([]);
+    expect(existsSync(path.join(directory, 'logs', 'main.log'))).toBe(false);
+  });
+}
+
+test('should stop a run whose code closed the page and run the next code', async () => {
+  launched = await launchApp({ userDataDirectory: seedProfile('40 + 2\nsetTimeout(() => close.call(top), 300)\nawait new Promise(() => undefined)') });
+  const { app, window, errors } = launched;
+  const runButton = window.getByTestId('run-button');
+  await expect(outputLine(window, 1)).toHaveText('42');
+  await expect.poll(() => runnerPageCount(app)).toBe(0);
+  await expect(runButton).toHaveAttribute('data-status', 'running');
+  await runButton.click();
+  await expect(runButton).toHaveAttribute('data-status', 'stopped');
+
+  await replaceCode(window, '50 + 3');
+  await expect(outputLine(window, 1)).toHaveText('53');
+  await expect(runButton).toHaveAttribute('data-status', 'completed');
+  expect(errors).toEqual([]);
 });

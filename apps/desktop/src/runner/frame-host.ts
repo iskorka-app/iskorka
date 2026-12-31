@@ -25,6 +25,10 @@ function shareNode(target: Window): void {
 
 globalThis[RUNNER_DROP_RUN_FUNCTION] = dropRun;
 
+// A browser ignores `close()` on a page no script opened, and so does this one.
+// Electron would close the page and, in Browser + Node, the app's own window.
+window.close = () => undefined;
+
 // The preload posts the port to the engine host once per run; it goes into a fresh frame.
 window.addEventListener('message', (event) => {
   const { type } = (event.data ?? {}) as { type?: unknown };

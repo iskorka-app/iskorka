@@ -51,7 +51,7 @@ for (const { name, code, before } of [
   { name: 'has the keyboard', code: '40 + 2', before: giveKeyboardToPage },
   {
     name: 'closed itself',
-    code: '40 + 2\nsetTimeout(() => top.close(), 300)',
+    code: '40 + 2\nsetTimeout(() => close.call(top), 300)',
     before: async (app: ElectronApplication) => expect.poll(() => pageCount(app)).toBe(0),
   },
 ]) {
