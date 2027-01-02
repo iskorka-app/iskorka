@@ -161,6 +161,21 @@ test('should have no button and no menu item to press when the values are only i
   expect(errors).toEqual([]);
 });
 
+test('should do nothing on its shortcut when the values are only in the editor', async () => {
+  const { app, window, errors } = await launchWith([{ id: 'only', code: '1 + 2' }], { outputMode: 'inline', keybindings: { 'toggle-output-order': 'Alt+O' } });
+  await window.getByTestId('code-editor').locator('.view-lines').click();
+  await window.keyboard.press('Alt+O');
+  await openSettings(app, window, 'general');
+  await window.getByTestId('output-mode-both').check();
+  await window.keyboard.press('Escape');
+  await expect(toggle(window)).toHaveAttribute('aria-pressed', 'false');
+  // The same press with a pane to order, so the one above did reach the command.
+  await window.getByTestId('code-editor').locator('.view-lines').click();
+  await window.keyboard.press('Alt+O');
+  await expect(toggle(window)).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
+
 test('should tick View → Chronological Output for the shown tab and toggle it from there', async () => {
   const launchedApp = await launchWith(TWO_TABS);
   const { app, window, errors } = launchedApp;
