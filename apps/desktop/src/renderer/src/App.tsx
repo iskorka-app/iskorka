@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 
 import type { AppInfo, MenuCommand } from '../../shared/ipc.ts';
 import { GO_TO_DRAFT_COMMANDS, chordOf, displayChord, isGoToDraftCommand } from '../../shared/keybindings.ts';
-import { draftTitle, environmentOf, environmentsFor, fileNameOf, folderOf, isGleamEnvironment, languageOf, neighbourDraftId, runsInPage, suggestedFileName } from '../../shared/drafts.ts';
+import { draftTitle, environmentOf, environmentsFor, fileNameOf, folderOf, isGleamEnvironment, languageOf, neighbourDraftId, outputOrderOf, runsInPage, suggestedFileName } from '../../shared/drafts.ts';
 import type { DraftsState, StoredDraft } from '../../shared/drafts.ts';
 import { DEFAULT_OUTPUT_SHARE, DEFAULT_SETTINGS } from '../../shared/settings.ts';
 import { snippetLanguageOf } from '../../shared/snippets.ts';
@@ -13,6 +13,7 @@ import { TabBar } from './drafts/TabBar.tsx';
 import { useDrafts } from './drafts/use-drafts.ts';
 import { DraftsPanel } from './drafts/DraftsPanel.tsx';
 import { EnvironmentPicker } from './drafts/EnvironmentPicker.tsx';
+import { OutputOrderButton } from './drafts/OutputOrderButton.tsx';
 import { FileChangedBanner } from './drafts/FileChangedBanner.tsx';
 import { useRecentFiles } from './drafts/use-recent-files.ts';
 import { CODE_FONT_FAMILIES, fontFeatures } from './editor/code-font.ts';
@@ -85,6 +86,7 @@ export function App() {
     setLogpoints,
     setWorkingDirectory,
     setEnvironment,
+    toggleOutputOrder,
     openFiles,
     markSaved,
     isUnsaved,
@@ -96,6 +98,13 @@ export function App() {
   const activeRunsInPage = activeDraft ? runsInPage(environmentOf(activeDraft)) : false;
   // A Browser draft's page lives in the output pane, so the pane stays even in inline mode.
   const showsOutputPane = shown.outputMode !== 'inline' || (activeRunsInPage && shown.showWebView);
+  // The shown tab's order; null until the settings are loaded, and without an output
+  // pane to order (inline mode: a Browser draft's pane then holds only the page).
+  const activeOutputOrder = activeDraft && settings && settings.outputMode !== 'inline' ? outputOrderOf(activeDraft, shown.outputOrder) : null;
+  useEffect(() => window.iskorka.setMenuOutputOrder(activeOutputOrder), [activeOutputOrder]);
+  const toggleActiveOutputOrder = useCallback(() => {
+    if (activeId && activeOutputOrder !== null) toggleOutputOrder(activeId, shown.outputOrder);
+  }, [activeId, activeOutputOrder, shown.outputOrder, toggleOutputOrder]);
   // The page of a Browser draft is drawn over the window: a dialog, the environment list or a dragged splitter needs it away.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [environmentListOpen, setEnvironmentListOpen] = useState(false);
@@ -395,13 +404,14 @@ export function App() {
       else if (command === 'open-file') openFromDisk();
       else if (command === 'format-document' && activeId) void editorControlsRef.current?.format(activeId);
       else if (command === 'toggle-word-wrap') updateSettings({ wordWrap: !shown.wordWrap });
+      else if (command === 'toggle-output-order') toggleActiveOutputOrder();
       else if (command === 'save' || command === 'save-as') {
         const latest = current();
         const shown = latest?.open.find((draft) => draft.id === latest.activeId);
         if (shown) void saveDraft(shown, command === 'save-as');
       }
     },
-    [activeId, chooseFolderFor, closeTab, codeIsCovered, create, current, goToDraft, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory, shown.wordWrap, updateSettings],
+    [activeId, chooseFolderFor, closeTab, codeIsCovered, create, current, goToDraft, openAbout, openFromDisk, openSettings, reopen, saveDraft, setWorkingDirectory, shown.wordWrap, toggleActiveOutputOrder, updateSettings],
   );
   const runCommandRef = useRef(runCommand);
   runCommandRef.current = runCommand;
@@ -444,6 +454,9 @@ export function App() {
             onRename={rename}
           />
         ) : null}
+        {activeOutputOrder === null ? null : (
+          <OutputOrderButton order={activeOutputOrder} shortcut={shortcutLabel('toggle-output-order')} onToggle={toggleActiveOutputOrder} />
+        )}
         {activeDraft ? (
           <EnvironmentPicker
             environment={environmentOf(activeDraft)}
@@ -460,8 +473,6 @@ export function App() {
           onStop={() => activeSession()?.stop()}
           panel={panel}
           onTogglePanel={(id) => setPanel((current) => (current === id ? null : id))}
-          {...(shown.outputMode !== 'inline' ? { chronological: settings?.outputOrder === 'chronological' } : {})}
-          onToggleChronological={() => updateSettings({ outputOrder: settings?.outputOrder === 'chronological' ? 'by-line' : 'chronological' })}
           {...(activeRunsInPage ? { webView: shown.showWebView } : {})}
           onToggleWebView={() => updateSettings({ showWebView: !shown.showWebView })}
           {...(window.iskorka.platform === 'darwin' ? {} : { onOpenMenu: (x: number, y: number) => window.iskorka.openAppMenu(x, y) })}
@@ -558,6 +569,7 @@ export function App() {
                 // A file tab runs in its file's folder unless the user chose another.
                 workingDirectory={draft.workingDirectory ?? (draft.file ? folderOf(draft.file) : undefined)}
                 environment={environmentOf(draft)}
+                outputOrder={outputOrderOf(draft, settings.outputOrder)}
                 active={draft.id === activeId}
                 editor={editor}
                 controlsRef={sessionRef(draft.id)}

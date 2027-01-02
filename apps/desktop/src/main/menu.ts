@@ -5,6 +5,7 @@ import { MENU_COMMAND_CHANNEL } from '../shared/ipc.ts';
 import type { MenuCommand } from '../shared/ipc.ts';
 import { COMMANDS, GO_TO_DRAFT_COMMANDS, acceleratorOf, chordOf, secondChordOf } from '../shared/keybindings.ts';
 import type { Keybindings } from '../shared/keybindings.ts';
+import type { OutputOrder } from '../shared/settings.ts';
 
 // The single app window gets the command even when it is not focused.
 const sendCommand = (id: MenuCommand) => (): void =>
@@ -102,6 +103,8 @@ export interface ApplicationMenuState {
   keybindings: Keybindings;
   /** The Word Wrap setting, ticked in View. */
   wordWrap: boolean;
+  /** The output order of the shown tab, ticked in View; null when no output pane shows one. */
+  outputOrder: OutputOrder | null;
   /** A shortcut is being recorded in the settings: the menu must not run what the user presses. */
   recording: boolean;
 }
@@ -112,14 +115,15 @@ export interface ApplicationMenuState {
 // About, in the app menu on macOS and in Help elsewhere, opens the settings'
 // About section, with the app's version and licenses, instead of Electron's panel;
 // Check for Updates… follows it.
-// Installed again whenever the recent files, the keybindings or Word Wrap change.
+// Installed again whenever the recent files, the keybindings, Word Wrap or the
+// output order of the shown tab change.
 //
 // The menu runs the commands' shortcuts, even with the focus
 // in a Browser draft's page. The editor knows the same chords
 // (renderer/editor/keybindings.ts): a key goes to the page first, so where
 // the editor would take a chord for itself, it runs the command instead and
 // the menu stays silent. Either way a command runs once.
-export function installApplicationMenu({ recent, updates, keybindings, wordWrap, recording }: ApplicationMenuState): void {
+export function installApplicationMenu({ recent, updates, keybindings, wordWrap, outputOrder, recording }: ApplicationMenuState): void {
   const isMac = process.platform === 'darwin';
   const { platform } = process;
   const shortcutOf: ShortcutOf = (id) => (recording ? undefined : acceleratorOf(chordOf(id, keybindings, platform)));
@@ -173,6 +177,7 @@ export function installApplicationMenu({ recent, updates, keybindings, wordWrap,
         },
         { type: 'separator' },
         { ...command('toggle-word-wrap', shortcutOf), type: 'checkbox', checked: wordWrap },
+        { ...command('toggle-output-order', shortcutOf), type: 'checkbox', checked: outputOrder === 'chronological', enabled: outputOrder !== null },
         { type: 'separator' },
         ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as const]),
         { role: 'togglefullscreen' },

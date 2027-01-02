@@ -15,6 +15,7 @@ import {
 } from '../shared/drafts.ts';
 import { allowWriting, readCodeFile } from './code-files.ts';
 import type { DraftsState, StoredDraft } from '../shared/drafts.ts';
+import { OUTPUT_ORDERS } from '../shared/settings.ts';
 import { readJsonOrSetAside, writeJsonAtomically } from './json-file.ts';
 
 const STATE_FILE = 'drafts.json';
@@ -41,7 +42,7 @@ export function isFolderPath(value: unknown): value is string {
 
 function parseDraft(value: unknown): StoredDraft {
   if (typeof value !== 'object' || value === null) throw new InvalidDraftsStateError('draft is not an object');
-  const { id, code, title, logpoints, workingDirectory, environment, file } = value as Record<string, unknown>;
+  const { id, code, title, logpoints, workingDirectory, environment, outputOrder, file } = value as Record<string, unknown>;
   if (typeof id !== 'string' || !DRAFT_ID_PATTERN.test(id)) throw new InvalidDraftsStateError(`bad draft id ${String(id)}`);
   if (typeof code !== 'string' || code.length > MAX_CODE_LENGTH) throw new InvalidDraftsStateError(`bad code in draft ${id}`);
   if (title !== undefined && typeof title !== 'string') throw new InvalidDraftsStateError(`bad title in draft ${id}`);
@@ -57,6 +58,10 @@ function parseDraft(value: unknown): StoredDraft {
   // opens the draft in the default instead of setting the whole file aside.
   if (environment !== undefined && !isEnvironment(environment)) console.warn(`draft ${id}: unknown environment ${String(environment)}, using ${DEFAULT_ENVIRONMENT}`);
   else if (environment !== undefined && environment !== DEFAULT_ENVIRONMENT) draft.environment = environment;
+  // Same for an order of the output this version does not know: the tab follows the setting.
+  const order = OUTPUT_ORDERS.find((candidate) => candidate === outputOrder);
+  if (order) draft.outputOrder = order;
+  else if (outputOrder !== undefined) console.warn(`draft ${id}: unknown output order ${String(outputOrder)}, following the setting`);
   return draft;
 }
 

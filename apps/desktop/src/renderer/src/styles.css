@@ -586,6 +586,31 @@ body,
   scrollbar-width: none;
 }
 
+.title-bar-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.title-bar-button:hover {
+  color: var(--fg);
+  background: var(--hover);
+}
+
+.title-bar-button[aria-pressed='true'] {
+  color: var(--accent);
+}
+
 .environment-picker {
   display: inline-flex;
   flex: none;

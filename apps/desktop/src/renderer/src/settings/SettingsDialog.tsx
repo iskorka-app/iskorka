@@ -210,8 +210,8 @@ function GeneralSection({ settings, onChange }: SectionProps) {
             {OUTPUT_MODE_LABELS[mode]}
           </label>
         ))}
-        <div className="settings-row" role="radiogroup" aria-label="Order in the pane">
-          Order in the pane:
+        <div className="settings-row" role="radiogroup" aria-label="Default order in the pane">
+          Default order in the pane:
           {OUTPUT_ORDERS.map((order) => (
             <label key={order} className="settings-row">
               <input

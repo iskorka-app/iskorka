@@ -106,8 +106,10 @@ test('should keep the new tab button in sight, beside the tabs and not over them
   const { window } = await launchWithManyTabs(0);
   const button = await window.getByTestId('new-draft').boundingBox();
   const visible = await strip(window).boundingBox();
+  const order = await window.getByTestId('output-order-toggle').boundingBox();
   const picker = await window.getByTestId('environment-picker').boundingBox();
-  if (!button || !visible || !picker) throw new Error('the title bar is not drawn');
+  if (!button || !visible || !order || !picker) throw new Error('the title bar is not drawn');
   expect(button.x).toBeGreaterThanOrEqual(visible.x + visible.width);
-  expect(button.x + button.width).toBeLessThan(picker.x);
+  expect(button.x + button.width).toBeLessThan(order.x);
+  expect(order.x + order.width).toBeLessThanOrEqual(picker.x);
 });

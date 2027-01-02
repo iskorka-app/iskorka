@@ -1,7 +1,8 @@
-import { AppWindow, Braces, Files, ListOrdered, Menu, Package, Play, Settings, Square, Variable } from 'lucide-react';
+import { AppWindow, Braces, Files, Menu, Package, Play, Settings, Square, Variable } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { MouseEvent } from 'react';
 
+import { withShortcut } from '../controls/with-shortcut.ts';
 import type { RunnerState } from '../engine/use-runner.ts';
 import { useHeld } from '../engine/use-held.ts';
 
@@ -43,9 +44,6 @@ interface ActivityBarProps {
   onStop: () => void;
   panel: SidePanelId | null;
   onTogglePanel: (panel: SidePanelId) => void;
-  /** Absent when the output pane is hidden (inline mode). */
-  chronological?: boolean;
-  onToggleChronological: () => void;
   /** Absent unless the shown draft runs in a page (Browser): whether its web view is shown. */
   webView?: boolean;
   onToggleWebView: () => void;
@@ -56,8 +54,6 @@ interface ActivityBarProps {
   shortcuts: { run: string; stop: string; settings: string };
 }
 
-const withShortcut = (label: string, shortcut: string): string => (shortcut ? `${label} (${shortcut})` : label);
-
 // The strip of icons on the left: run and stop, the side panels, settings.
 export function ActivityBar({
   runStatus,
@@ -65,8 +61,6 @@ export function ActivityBar({
   onStop,
   panel,
   onTogglePanel,
-  chronological,
-  onToggleChronological,
   webView,
   onToggleWebView,
   onOpenMenu,
@@ -112,15 +106,6 @@ export function ActivityBar({
         onClick={() => onTogglePanel('environment')}
       />
       {webView === undefined ? null : <ActivityButton icon={AppWindow} label="Web view" testId="web-view-toggle" pressed={webView} onClick={onToggleWebView} />}
-      {chronological === undefined ? null : (
-        <ActivityButton
-          icon={ListOrdered}
-          label="Output in the order it appeared"
-          testId="output-order-toggle"
-          pressed={chronological}
-          onClick={onToggleChronological}
-        />
-      )}
       <span className="activity-spacer" />
       <ActivityButton icon={Settings} label={withShortcut('Settings', shortcuts.settings)} testId="activity-settings" onClick={onOpenSettings} />
     </nav>

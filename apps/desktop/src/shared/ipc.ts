@@ -10,7 +10,7 @@ import type { Snippet, SnippetFields, SnippetsExportResult, SnippetsImportResult
 import type { InstalledPackage, PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from './packages.ts';
 import type { GleamPackage, GleamPackagesProgress, GleamPackagesResult, GleamSearchResult, GleamVersionsResult } from './gleam-packages.ts';
 import type { EditorCompletion, EditorDefinition, EditorHover, EditorSignature, GleamEditorRequest, GleamFormatResult } from './gleam-editor.ts';
-import type { Settings } from './settings.ts';
+import type { OutputOrder, Settings } from './settings.ts';
 import type { UpdateNotice } from './updates.ts';
 import type { MainErrorNotice } from './main-errors.ts';
 
@@ -57,6 +57,8 @@ export const CHOOSE_FOLDER_CHANNEL = 'dialog:choose-folder';
 export const CLIPBOARD_WRITE_CHANNEL = 'clipboard:write-text';
 /** Renderer → main: a shortcut is being recorded in the settings (true) or no longer (false). */
 export const SHORTCUT_RECORDING_CHANNEL = 'menu:recording-shortcut';
+/** Renderer → main: the output order of the shown tab, ticked in View (payload: OutputOrder); null when no output pane shows one. */
+export const MENU_OUTPUT_ORDER_CHANNEL = 'menu:output-order';
 /** Main → renderer: an application menu command. */
 export const MENU_COMMAND_CHANNEL = 'menu:command';
 
@@ -83,6 +85,7 @@ export type MenuCommand =
   | 'save-as'
   | 'format-document'
   | 'toggle-word-wrap'
+  | 'toggle-output-order'
   /** About in the app's menu: the settings, on their About section. No shortcut, so not in the keybindings. */
   | 'open-about';
 
@@ -247,6 +250,8 @@ export interface IskorkaApi {
   onBeamStatusChange: (listener: (status: BeamStatus) => void) => () => void;
   /** The menu runs no shortcut while one is being recorded. */
   setRecordingShortcut: (recording: boolean) => void;
+  /** The menu ticks the order of the shown tab; null turns its item off. */
+  setMenuOutputOrder: (order: OutputOrder | null) => void;
   /** Subscribes to menu commands; returns an unsubscribe function. */
   onMenuCommand: (listener: (command: MenuCommand) => void) => () => void;
   /** The licenses of what the app ships from others, for Settings → About. */

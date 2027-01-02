@@ -62,6 +62,7 @@ import {
   ARROW_CURSOR_ARGUMENT,
   NATIVE_APPEARANCES,
   NATIVE_APPEARANCE_CHANNEL,
+  MENU_OUTPUT_ORDER_CHANNEL,
   SHORTCUT_RECORDING_CHANNEL,
   TITLE_BAR_COLORS_CHANNEL,
   TITLE_BAR_HEIGHT,
@@ -91,7 +92,7 @@ import {
 } from '../shared/packages.ts';
 import type { PackageSearchResult, PackageTypes, PackageVersionsResult, PackagesResult } from '../shared/packages.ts';
 import { GLEAM_PACKAGES_CHANGED_CHANNEL, GLEAM_PACKAGES_PROGRESS_CHANNEL } from '../shared/gleam-packages.ts';
-import { SETTINGS_LOAD_CHANNEL, SETTINGS_SAVE_CHANNEL } from '../shared/settings.ts';
+import { OUTPUT_ORDERS, SETTINGS_LOAD_CHANNEL, SETTINGS_SAVE_CHANNEL } from '../shared/settings.ts';
 import type { Settings } from '../shared/settings.ts';
 import { registerAboutIpc } from './about.ts';
 import { needsArrowCursor } from './arrow-cursor.ts';
@@ -379,13 +380,14 @@ function openRecentFile(recent: RecentFiles, file: string, window: BrowserWindow
   }
 }
 
-// The application menu follows the recent files, the keybindings, Word Wrap
-// and the recording of a shortcut.
+// The application menu follows the recent files, the keybindings, Word Wrap,
+// the output order of the shown tab and the recording of a shortcut.
 let menuState: ApplicationMenuState = {
   recent: { files: [], open: () => undefined, clear: () => undefined },
   updates: { enabled: false, check: () => undefined },
   keybindings: {},
   wordWrap: true,
+  outputOrder: null,
   recording: false,
 };
 
@@ -591,6 +593,11 @@ function registerIpc(drafts: DraftsStore, settings: SettingsStore, environment: 
   guardedOn(SHORTCUT_RECORDING_CHANNEL, (event, recording: unknown) => {
     if (!isTrustedSender(event.senderFrame) || typeof recording !== 'boolean') return;
     if (recording !== menuState.recording) updateApplicationMenu({ recording });
+  });
+  guardedOn(MENU_OUTPUT_ORDER_CHANNEL, (event, order: unknown) => {
+    if (!isTrustedSender(event.senderFrame)) return;
+    const outputOrder = order === null ? null : OUTPUT_ORDERS.find((known) => known === order);
+    if (outputOrder !== undefined && outputOrder !== menuState.outputOrder) updateApplicationMenu({ outputOrder });
   });
   guardedOn(NATIVE_APPEARANCE_CHANNEL, (event, appearance: unknown) => {
     if (!isTrustedSender(event.senderFrame) || !NATIVE_APPEARANCES.some((known) => known === appearance)) return;

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { DEFAULT_ENVIRONMENT, MAX_RECENTLY_CLOSED, fileNameOf, isGleamEnvironment, isGleamFile } from '../../../shared/drafts.ts';
+import { DEFAULT_ENVIRONMENT, MAX_RECENTLY_CLOSED, fileNameOf, isGleamEnvironment, isGleamFile, withOutputOrderToggled } from '../../../shared/drafts.ts';
 import type { DraftsState, Environment, StoredDraft } from '../../../shared/drafts.ts';
+import type { OutputOrder } from '../../../shared/settings.ts';
 import type { OpenedFile } from '../../../shared/files.ts';
 
 /** Saves wait for a pause in typing; pagehide saves the last change synchronously. */
@@ -30,6 +31,8 @@ export interface DraftsController {
   /** A chosen folder, or null for the draft's own one. */
   setWorkingDirectory: (id: string, folder: string | null) => void;
   setEnvironment: (id: string, environment: Environment) => void;
+  /** Shows the tab's output in the other order; `defaultOrder` is the setting, which a tab without an order of its own follows. */
+  toggleOutputOrder: (id: string, defaultOrder: OutputOrder) => void;
   /** Opens files as file tabs; a file already open in a tab only makes that tab active. */
   openFiles: (files: readonly OpenedFile[]) => void;
   /** The tab's code is in this file now (Save or Save As): the tab becomes, or stays, a file tab. */
@@ -234,6 +237,10 @@ export function useDrafts(newDraftEnvironment: Environment): DraftsController {
             return { ...rest, title: fileNameOf(file) };
           }),
         ),
+      [change],
+    ),
+    toggleOutputOrder: useCallback(
+      (id: string, defaultOrder: OutputOrder) => change((current) => updateDraft(current, id, (draft) => withOutputOrderToggled(draft, defaultOrder))),
       [change],
     ),
     setEnvironment: useCallback(

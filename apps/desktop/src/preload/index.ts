@@ -36,6 +36,7 @@ import {
   ENGINE_PORT_CHANNEL,
   ENGINE_PORT_MESSAGE,
   MENU_COMMAND_CHANNEL,
+  MENU_OUTPUT_ORDER_CHANNEL,
   SHORTCUT_RECORDING_CHANNEL,
   RUNNER_VIEW_CHANNEL,
 } from '../shared/ipc.ts';
@@ -143,6 +144,7 @@ const api: IskorkaApi = {
   updateSnippet: (id, name, description) => ipcRenderer.invoke(SNIPPET_UPDATE_CHANNEL, id, name, description) as Promise<SnippetsResult>,
   deleteSnippet: (id, name) => ipcRenderer.invoke(SNIPPET_DELETE_CHANNEL, id, name) as Promise<boolean>,
   setRecordingShortcut: (recording) => ipcRenderer.send(SHORTCUT_RECORDING_CHANNEL, recording),
+  setMenuOutputOrder: (order) => ipcRenderer.send(MENU_OUTPUT_ORDER_CHANNEL, order),
   beamStatus: () => ipcRenderer.invoke(BEAM_STATUS_CHANNEL) as Promise<BeamStatus>,
   checkBeam: () => ipcRenderer.invoke(BEAM_CHECK_CHANNEL) as Promise<BeamStatus>,
   onBeamStatusChange: (listener) => {

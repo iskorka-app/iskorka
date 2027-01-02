@@ -6,7 +6,7 @@ import type { Entry } from '@iskorka/engine-protocol';
 
 import { isGleamEnvironment, isJsEnvironment, runsInPage, runsOnBeam } from '../../../shared/drafts.ts';
 import type { Environment } from '../../../shared/drafts.ts';
-import type { Settings } from '../../../shared/settings.ts';
+import type { OutputOrder, Settings } from '../../../shared/settings.ts';
 import { useLineActions } from '../editor/line-actions.ts';
 import type { monaco } from '../editor/monaco.ts';
 import { useRunErrorMarker } from '../editor/run-error-marker.ts';
@@ -46,6 +46,8 @@ interface DraftSessionProps {
   /** A folder the user chose to run the draft in; absent for the draft's own folder. */
   workingDirectory: string | undefined;
   environment: Environment;
+  /** The order of this tab's output: its own, or the setting's. */
+  outputOrder: OutputOrder;
   active: boolean;
   editor: monaco.editor.IStandaloneCodeEditor | null;
   controlsRef: Ref<DraftSessionControls>;
@@ -69,6 +71,7 @@ export function DraftSession({
   logpoints,
   workingDirectory,
   environment,
+  outputOrder,
   active,
   editor,
   controlsRef,
@@ -179,7 +182,7 @@ export function DraftSession({
   const longRun = useHeld(state.status === 'running');
   useRunErrorMarker(active ? editor : null, state.stale.error && longRun ? null : state.error, ownChecks);
   useRunDiagnosticMarkers(active && ownChecks ? editor : null, state.diagnostics, elixir ? 'Elixir' : 'Gleam');
-  const { outputMode, outputOrder, showUndefined } = settings;
+  const { outputMode, showUndefined } = settings;
   const entries = useMemo(() => splitEntries(state.entries, showUndefined), [state.entries, showUndefined]);
   const chronological = useMemo(
     () => (outputOrder === 'chronological' ? state.entries.filter((entry) => !isHiddenEntry(entry, showUndefined)) : []),

@@ -3,6 +3,8 @@
 // app keeps only its path: the code lives in the file. Both share this record,
 // the file tab marked by `file`.
 
+import type { OutputOrder } from './settings.ts';
+
 export const DRAFTS_LOAD_CHANNEL = 'drafts:load';
 export const DRAFTS_SAVE_CHANNEL = 'drafts:save';
 /** Synchronous save for the page's last moments; see IskorkaApi.saveDraftsNow. */
@@ -96,6 +98,8 @@ export interface StoredDraft {
   workingDirectory?: string;
   /** Absent for the default, Node. */
   environment?: Environment;
+  /** The tab's own order of the output; absent while the tab follows the setting. */
+  outputOrder?: OutputOrder;
   /** A file tab's file (absolute). Its code is read from the file, not stored with the tab. */
   file?: string;
 }
@@ -170,6 +174,16 @@ export function environmentOf(draft: StoredDraft): Environment {
   const stored = draft.environment ?? DEFAULT_ENVIRONMENT;
   const allowed = environmentsFor(draft);
   return allowed.includes(stored) ? stored : (allowed[0] ?? DEFAULT_ENVIRONMENT);
+}
+
+/** The order a tab shows its output in: its own, or the setting's until it has one. */
+export const outputOrderOf = (draft: StoredDraft, defaultOrder: OutputOrder): OutputOrder => draft.outputOrder ?? defaultOrder;
+
+/** The tab in the other order than it shows now. Back at the setting's order, it follows the setting again. */
+export function withOutputOrderToggled(draft: StoredDraft, defaultOrder: OutputOrder): StoredDraft {
+  const toggled: OutputOrder = outputOrderOf(draft, defaultOrder) === 'chronological' ? 'by-line' : 'chronological';
+  const { outputOrder: _previous, ...rest } = draft;
+  return toggled === defaultOrder ? rest : { ...rest, outputOrder: toggled };
 }
 
 export interface DraftsState {
